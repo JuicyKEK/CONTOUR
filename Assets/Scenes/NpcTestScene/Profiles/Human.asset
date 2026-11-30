@@ -15,16 +15,25 @@ MonoBehaviour:
   m_Entries:
   - Key: AttackHit
     AnimatorTrigger: 
-    Sound: {fileID: 8300000, guid: d078e852df96c044aaaa99d1a597a2a3, type: 3}
-    LoopSound: 0
+    Sounds:
+    - Clip: {fileID: 8300000, guid: d078e852df96c044aaaa99d1a597a2a3, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
   - Key: Knock
     AnimatorTrigger: 
-    Sound: {fileID: 8300000, guid: 4f514ebe122995247bc95a514148ad49, type: 3}
-    LoopSound: 0
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 4f514ebe122995247bc95a514148ad49, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
   - Key: DoorLockedTry
     AnimatorTrigger: 
-    Sound: {fileID: 8300000, guid: 4f514ebe122995247bc95a514148ad49, type: 3}
-    LoopSound: 0
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 4f514ebe122995247bc95a514148ad49, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
   m_FootstepsFromAnimation: 0
   m_WalkSteps:
   - {fileID: 8300000, guid: 4918a3ca0c06fd344b8f8f572b5a8234, type: 3}
@@ -53,5 +62,8 @@ MonoBehaviour:
     MinInterval: 0
     MaxInterval: 0
     Volume: 0.4
+  m_DoorwayClips: []
+  m_KillClips: []
+  m_KillEyeBone: PlayerEye
   m_MinDistance: 1
   m_MaxDistance: 20

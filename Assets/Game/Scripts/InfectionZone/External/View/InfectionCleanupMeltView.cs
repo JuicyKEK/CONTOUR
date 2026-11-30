@@ -2,6 +2,7 @@
 using DG.Tweening;
 using Game.Scripts.InfectionZone.External.Controllers;
 using Game.Scripts.InfectionZone.Runtime.Controllers;
+using Game.Scripts.InfectionZone.Runtime.Interfaces;
 using R3;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -12,12 +13,13 @@ namespace Game.Scripts.InfectionZone.External.View
     /// Очищенная аномалия плавится (шейдер Custom/Cleanse/Melt) и исчезает. На время плавления материалы объекта
     /// заменяются копиями материала плавления с текстурами и цветом объекта; объект стекает на пол под собой, лужа
     /// темнеет и пузырится (пузыри - эффект Cleanse_MeltBubbles), испаряется, и объект выключается. Коллайдеры
-    /// выключаются сразу - сквозь лужу можно пройти. Выключенный объект возвращается к своим материалам: снова
+    /// выключаются сразу (или с доли плавления PassableFrom) - сквозь лужу можно пройти. Выключенный объект возвращается к своим материалам: снова
     /// появившаяся аномалия - целая. Стоит на корне аномалии рядом с <see cref="InfectionCleanupObject"/>.
-    /// Так же исчезает цель <see cref="InfectionRangeObject"/> из его списка целей, исчезающих через вид, когда
-    /// заражение выходит из диапазона.
+    /// Так же исчезает объект из списка <see cref="InfectionRangeObject"/>, когда заражение выходит из его диапазона
+    /// (<see cref="IInfectionObjectAnimation"/>); вернулось в диапазон, пока объект плавился, - плавление прерывается,
+    /// объект снова целый.
     /// </summary>
-    public class InfectionCleanupMeltView : MonoBehaviour
+    public class InfectionCleanupMeltView : MonoBehaviour, IInfectionObjectAnimation
     {
         private static readonly int s_Progress = Shader.PropertyToID("_CleanseProgress");
         private static readonly int s_BaseMap = Shader.PropertyToID("_BaseMap");
@@ -38,9 +40,6 @@ namespace Game.Scripts.InfectionZone.External.View
         [Tooltip("Аномалия: когда она очищена, объект плавится. Пусто - плавление запускают вызовом Melt() (сцена эффектов).")]
         [SerializeField] private InfectionCleanupObject m_Cleanup;
 
-        [Tooltip("Объект диапазона заражения, у которого этот объект в списке целей, исчезающих через вид: заражение вышло из диапазона - объект плавится.")]
-        [SerializeField] private InfectionRangeObject m_Range;
-
         [Tooltip("Материал плавления (шейдер Custom/Cleanse/Melt): цвета и сила плавления - из него, текстуры и цвет - из материалов объекта.")]
         [SerializeField] private Material m_MeltMaterial;
 
@@ -49,6 +48,10 @@ namespace Game.Scripts.InfectionZone.External.View
 
         [Tooltip("Сколько секунд объект плавится и испаряется.")]
         [SerializeField] private float m_Duration = 5f;
+
+        [Tooltip("С какой доли плавления сквозь объект можно пройти (выключаются его коллайдеры). 0 - сразу, как только " +
+                 "его очистили; 1 - только когда он расплавился совсем (например мембрана держит проход, пока тает).")]
+        [SerializeField, Range(0f, 1f)] private float m_PassableFrom;
 
         [Tooltip("С какой доли плавления на луже начинают лопаться пузыри.")]
         [SerializeField, Range(0f, 1f)] private float m_BubblesFrom = 0.4f;
@@ -69,11 +72,13 @@ namespace Game.Scripts.InfectionZone.External.View
         private readonly List<(Renderer renderer, Material[] materials)> m_Originals = new();
         private readonly List<Material> m_MeltMaterials = new();
         private readonly List<Collider> m_DisabledColliders = new();
+        private readonly List<ParticleSystem> m_StoppedParticles = new();
         private readonly List<Vector3> m_BubblePoints = new();
 
         private Bounds m_Bounds;
         private float m_FloorY;
         private float m_Progress;
+        private bool m_IsPassable;
         private float m_BubblesPerSecond;
         private float m_BubbleDebt;
         private ParticleSystem m_Bubbles;
@@ -85,11 +90,39 @@ namespace Game.Scripts.InfectionZone.External.View
             {
                 m_Cleanup.IsCleaned.Skip(1).Subscribe(OnCleanedChanged).AddTo(m_Disposables);
             }
+        }
 
-            if (m_Range != null)
+        /// <summary>
+        /// Объект снова в диапазоне заражения (его уже включили). Если он как раз плавился - плавление прерывается.
+        /// </summary>
+        public void PlayAppear()
+        {
+            if (m_Tween == null)
             {
-                m_Range.IsInRange.Skip(1).Subscribe(OnInRangeChanged).AddTo(m_Disposables);
+                return;
             }
+
+            m_Tween.Kill();
+            m_Tween = null;
+            StopBubbles();
+
+            foreach (ParticleSystem particles in m_StoppedParticles)
+            {
+                if (particles != null)
+                {
+                    particles.Play(false);
+                }
+            }
+
+            Restore();
+        }
+
+        /// <summary>
+        /// Объект вышел из диапазона заражения: плавится и в конце выключается.
+        /// </summary>
+        public void PlayDisappear()
+        {
+            Melt();
         }
 
         private void OnDisable()
@@ -114,14 +147,6 @@ namespace Game.Scripts.InfectionZone.External.View
             }
         }
 
-        private void OnInRangeChanged(bool isInRange)
-        {
-            if (!isInRange && gameObject.activeInHierarchy)
-            {
-                Melt();
-            }
-        }
-
         public void Melt()
         {
             if (m_Tween != null)
@@ -135,18 +160,25 @@ namespace Game.Scripts.InfectionZone.External.View
                 return;
             }
 
-            foreach (Collider collider in GetComponentsInChildren<Collider>())
+            m_IsPassable = false;
+
+            if (m_PassableFrom <= 0f)
             {
-                if (collider.enabled)
+                DisableColliders();
+            }
+
+            // запоминаем, какие эффекты шли, - если плавление прервут (объект снова в диапазоне), они запустятся опять
+            foreach (ParticleSystem particles in GetComponentsInChildren<ParticleSystem>())
+            {
+                if (particles.isPlaying)
                 {
-                    collider.enabled = false;
-                    m_DisabledColliders.Add(collider);
+                    m_StoppedParticles.Add(particles);
                 }
             }
 
-            foreach (ParticleSystem particles in GetComponentsInChildren<ParticleSystem>())
+            foreach (ParticleSystem particles in m_StoppedParticles)
             {
-                particles.Stop(true, ParticleSystemStopBehavior.StopEmitting);
+                particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             }
 
             m_FloorY = FindFloor();
@@ -311,6 +343,24 @@ namespace Game.Scripts.InfectionZone.External.View
             {
                 material.SetFloat(s_Progress, value);
             }
+
+            if (!m_IsPassable && value >= m_PassableFrom)
+            {
+                DisableColliders();
+            }
+        }
+
+        private void DisableColliders()
+        {
+            m_IsPassable = true;
+            foreach (Collider collider in GetComponentsInChildren<Collider>())
+            {
+                if (collider.enabled)
+                {
+                    collider.enabled = false;
+                    m_DisabledColliders.Add(collider);
+                }
+            }
         }
 
         // Точки пузырей - вершины объекта, сдвинутые так же, как растекается лужа: пузыри только там, где она есть.
@@ -435,6 +485,7 @@ namespace Game.Scripts.InfectionZone.External.View
             }
 
             m_DisabledColliders.Clear();
+            m_StoppedParticles.Clear();
         }
     }
 }
