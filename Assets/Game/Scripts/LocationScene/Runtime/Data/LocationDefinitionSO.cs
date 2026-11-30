@@ -1,5 +1,5 @@
 using System.Collections.Generic;
-using Game.Scripts.Story;
+using GBS;
 using UnityEngine;
 
 namespace Game.Scripts.LocationScene.Runtime.Data

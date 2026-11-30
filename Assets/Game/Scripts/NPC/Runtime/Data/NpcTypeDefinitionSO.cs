@@ -1,6 +1,6 @@
 ﻿using System;
 using Game.Scripts.InteractionObjects.Interfaces;
-using Game.Scripts.Story;
+using GBS;
 using UnityEngine;
 
 namespace Game.Scripts.NPC.Runtime.Data

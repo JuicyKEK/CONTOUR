@@ -24,6 +24,9 @@ namespace Game.Scripts.InteractionObjects.Controllers
         /// </summary>
         public bool IsRestoringState => m_IsRestoringState;
 
+        public float LookLimitLeft => m_LookLimitLeft;
+        public float LookLimitRight => m_LookLimitRight;
+
         [Tooltip("Сколько секунд держать E, чтобы действие выполнилось.")]
         [SerializeField, Min(0.1f)] private float m_HoldDuration = 12f;
 
@@ -33,6 +36,13 @@ namespace Game.Scripts.InteractionObjects.Controllers
 
         [Tooltip("Действие уже выполнено с самого начала.")]
         [SerializeField] private bool m_IsCompletedOnStart;
+
+        [Tooltip("Пока держат E, игрок может повернуть голову влево не дальше стольких градусов от направления, " +
+                 "в котором начал (дальше - пока не отпустит E или действие не выполнится).")]
+        [SerializeField, Range(0f, 180f)] private float m_LookLimitLeft = 45f;
+
+        [Tooltip("...и вправо - не дальше стольких градусов.")]
+        [SerializeField, Range(0f, 180f)] private float m_LookLimitRight = 30f;
 
         private ReactiveProperty<float> m_HoldProgress;
         private ReactiveProperty<bool> m_IsHolding;

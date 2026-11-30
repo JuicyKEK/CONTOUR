@@ -4,7 +4,7 @@ using Cysharp.Threading.Tasks;
 using GBS.Steps;
 using Game.Scripts.NPC.Runtime.Controllers;
 using Game.Scripts.NPC.Runtime.Core;
-using Game.Scripts.Story;
+using GBS;
 using UnityEngine;
 
 namespace Game.Scripts.NPC.Story

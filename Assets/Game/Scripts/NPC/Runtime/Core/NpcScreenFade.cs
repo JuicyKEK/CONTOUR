@@ -1,6 +1,6 @@
 ﻿using System.Threading;
 using Cysharp.Threading.Tasks;
-using Game.Scripts.Story;
+using GBS;
 using JuicyDI;
 using UnityEngine;
 using UnityEngine.SceneManagement;

@@ -10,7 +10,7 @@ using Game.Scripts.NPC.Runtime.Data;
 using Game.Scripts.NPC.Runtime.Interfaces;
 using Game.Scripts.NPC.Runtime.States;
 using Game.Scripts.Player.External.Controllers;
-using Game.Scripts.Story;
+using GBS;
 using JuicyDI;
 using JuicyDI.Attributes;
 using UnityEngine;
@@ -107,14 +107,6 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         [Tooltip("Через сколько секунд после убийства бот возвращается к спокойному поведению (если сюжет не дал ему " +
                  "другую команду). 0 - стоит, пока не придёт команда. Нужно, когда смерть показывает сюжет без перезагрузки.")]
         [SerializeField, Min(0f)] private float m_CalmDownAfterKillDelay;
-
-        [Header("Сюжетные события - устаревшие SO-каналы (используйте сигналы выше)")]
-        [Tooltip("Раздаётся при любой удачной атаке бота (удар или убийство).")]
-        [SerializeField] private StoryEventChannelSO m_OnPlayerCaughtChannel;
-        [Tooltip("Раздаётся в момент начала преследования (полезно для катсцен/скримеров).")]
-        [SerializeField] private StoryEventChannelSO m_OnChaseStartedChannel;
-        [Tooltip("Раздаётся один раз, когда бот дошёл до последней точки НЕзацикленного маршрута патрулирования (NpcPatrolRoute.Loop == false).")]
-        [SerializeField] private StoryEventChannelSO m_OnPatrolRouteCompletedChannel;
 
         [Header("Зона заражения")]
         [Tooltip("Компонент, реализующий IInfectionZone - зона бота (агрессия от заражения, шкала злости, поиск по зоне). " +
@@ -902,7 +894,6 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             PlayAnimationSound("AttackHit");
             StorySignals.Raise(m_PlayerCaughtSignal);
             StorySignals.Raise(m_PlayerHitSignal);
-            m_OnPlayerCaughtChannel?.Raise();
             m_OnPlayerHit?.Invoke();
             PlayerHit?.Invoke();
         }
@@ -930,7 +921,6 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
             StorySignals.Raise(m_PlayerCaughtSignal);
             StorySignals.Raise(m_PlayerKilledSignal);
-            m_OnPlayerCaughtChannel?.Raise();
             m_OnPlayerKilled?.Invoke();
             PlayerKilled?.Invoke();
 
@@ -1158,7 +1148,6 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         public void RaiseReachedChaseStart()
         {
             StorySignals.Raise(m_ChaseStartedSignal);
-            m_OnChaseStartedChannel?.Raise();
         }
 
         /// <summary>Вызывается NpcPatrolState, когда бот дошёл до конца незацикленного маршрута патрулирования.</summary>

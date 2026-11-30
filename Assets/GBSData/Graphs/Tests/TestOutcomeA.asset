@@ -1,0 +1,85 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11887c1e3c753f140bb3b94f0c944a2e, type: 3}
+  m_Name: TestOutcomeA
+  m_EditorClassIdentifier: GBS::GBS.Data.GBSGraphSO
+  m_GraphId: 4c5cb740-7aa1-4e65-b965-c61da6843573
+  m_GraphName: TestOutcomeA
+  m_Nodes:
+  - rid: 801378642040193372
+  - rid: 801378642040193373
+  - rid: 801378642040193374
+  - rid: 801378642040193375
+  m_Edges:
+  - m_FromNodeId: a-start
+    m_FromPortId: out
+    m_ToNodeId: a-choice
+    m_ToPortId: in
+  - m_FromNodeId: a-choice
+    m_FromPortId: a-left
+    m_ToNodeId: a-end-left
+    m_ToPortId: in
+  - m_FromNodeId: a-choice
+    m_FromPortId: a-right
+    m_ToNodeId: a-end-right
+    m_ToPortId: in
+  references:
+    version: 2
+    RefIds:
+    - rid: 801378642040193372
+      type: {class: GBSStartNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: a-start
+        m_NodeName: Start
+        m_Position: {x: 0, y: 0}
+    - rid: 801378642040193373
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: a-choice
+        m_NodeName: "\u0412\u044B\u0431\u043E\u0440 \u0438\u0433\u0440\u043E\u043A\u0430"
+        m_Position: {x: 0, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: a-left
+          m_BranchName: "\u041D\u0430\u043B\u0435\u0432\u043E"
+          m_InlineCondition:
+            rid: 801378642040193376
+        - m_Id: a-right
+          m_BranchName: "\u041D\u0430\u043F\u0440\u0430\u0432\u043E"
+          m_InlineCondition:
+            rid: 801378642040193377
+    - rid: 801378642040193374
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: a-end-left
+        m_NodeName: "End: \u043D\u0430\u043B\u0435\u0432\u043E"
+        m_Position: {x: 0, y: 0}
+        m_OutcomeKey: Test/Outcome/Left
+        m_OnCompleteActions: []
+    - rid: 801378642040193375
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: a-end-right
+        m_NodeName: "End: \u043D\u0430\u043F\u0440\u0430\u0432\u043E"
+        m_Position: {x: 0, y: 0}
+        m_OutcomeKey: Test/Outcome/Right
+        m_OnCompleteActions: []
+    - rid: 801378642040193376
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Test/Choice/Left
+        m_Expected: 1
+    - rid: 801378642040193377
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Test/Choice/Right
+        m_Expected: 1

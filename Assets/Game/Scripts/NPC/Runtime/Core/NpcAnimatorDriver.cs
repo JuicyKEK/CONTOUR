@@ -34,6 +34,10 @@ namespace Game.Scripts.NPC.Runtime.Core
         private RuntimeAnimatorController m_BoundController;
         private int m_ReturnStateHash; // куда вернуться, когда бот пойдёт после действия-состояния (0 - некуда)
 
+        // Бот успел остановиться после начала действия. Пока нет - скорость не значит "пошёл": в кадре остановки
+        // агент ещё отдаёт прежнюю скорость (удар сразу после погони), и действие сорвалось бы возвратом.
+        private bool m_HasStoppedSinceAction;
+
         public Animator Animator => m_Animator;
 
         public void Bind(Animator animator)
@@ -42,6 +46,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_BoundController = null;
             m_Parameters.Clear();
             m_ReturnStateHash = 0;
+            m_HasStoppedSinceAction = false;
         }
 
         public void Update(float speed, NpcStateId state, bool isAggressive, float anger)
@@ -51,10 +56,17 @@ namespace Game.Scripts.NPC.Runtime.Core
                 return;
             }
 
-            if (m_ReturnStateHash != 0 && speed > MovingSpeed)
+            if (m_ReturnStateHash != 0)
             {
-                m_Animator.CrossFadeInFixedTime(m_ReturnStateHash, StateFadeSeconds, 0);
-                m_ReturnStateHash = 0;
+                if (speed <= MovingSpeed)
+                {
+                    m_HasStoppedSinceAction = true;
+                }
+                else if (m_HasStoppedSinceAction)
+                {
+                    m_Animator.CrossFadeInFixedTime(m_ReturnStateHash, StateFadeSeconds, 0);
+                    m_ReturnStateHash = 0;
+                }
             }
 
             SetFloat(s_SpeedHash, speed);
@@ -99,6 +111,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             {
                 int current = m_Animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
                 m_ReturnStateHash = current != stateHash ? current : 0;
+                m_HasStoppedSinceAction = false;
             }
             else if (m_ReturnStateHash == stateHash)
             {

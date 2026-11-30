@@ -1,5 +1,5 @@
 using Game.Scripts.LocationScene.Runtime.Interfaces;
-using Game.Scripts.Story;
+using GBS;
 using JuicyDI.Attributes;
 using UnityEngine;
 

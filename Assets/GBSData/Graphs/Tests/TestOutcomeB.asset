@@ -1,0 +1,132 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11887c1e3c753f140bb3b94f0c944a2e, type: 3}
+  m_Name: TestOutcomeB
+  m_EditorClassIdentifier: GBS::GBS.Data.GBSGraphSO
+  m_GraphId: b3eb289c-e89a-4cb2-9e75-2d8a78d7d87d
+  m_GraphName: TestOutcomeB
+  m_Nodes:
+  - rid: 801378642040193299
+  - rid: 801378642040193300
+  - rid: 801378642040193301
+  - rid: 801378642040193302
+  - rid: 801378642040193303
+  - rid: 801378642040193304
+  m_Edges:
+  - m_FromNodeId: b-start
+    m_FromPortId: out
+    m_ToNodeId: b-wait-a
+    m_ToPortId: in
+  - m_FromNodeId: b-wait-a
+    m_FromPortId: a-end-left#outcomeFlow
+    m_ToNodeId: b-left
+    m_ToPortId: in
+  - m_FromNodeId: b-wait-a
+    m_FromPortId: a-end-right#outcomeFlow
+    m_ToNodeId: b-right
+    m_ToPortId: in
+  - m_FromNodeId: b-wait-a
+    m_FromPortId: flowOut
+    m_ToNodeId: b-any
+    m_ToPortId: in
+  - m_FromNodeId: b-left
+    m_FromPortId: b-left-next
+    m_ToNodeId: b-end
+    m_ToPortId: in
+  - m_FromNodeId: b-right
+    m_FromPortId: b-right-next
+    m_ToNodeId: b-end
+    m_ToPortId: in
+  - m_FromNodeId: b-any
+    m_FromPortId: b-any-next
+    m_ToNodeId: b-end
+    m_ToPortId: in
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 801378642040193299
+      type: {class: GBSStartNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: b-start
+        m_NodeName: Start
+        m_Position: {x: 0, y: 0}
+    - rid: 801378642040193300
+      type: {class: GBSGraphCompletedNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: b-wait-a
+        m_NodeName: "\u0416\u0434\u0451\u043C A"
+        m_Position: {x: 0, y: 0}
+        m_TargetGraph: {fileID: 11400000, guid: 5ead303218adb01439755a543daf0b5a, type: 2}
+    - rid: 801378642040193301
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: b-left
+        m_NodeName: "B: A \u0443\u0448\u0451\u043B \u043D\u0430\u043B\u0435\u0432\u043E"
+        m_Position: {x: 0, y: 0}
+        m_Actions:
+        - rid: 801378642040193305
+        m_Branches:
+        - m_Id: b-left-next
+          m_BranchName: "\u0414\u0430\u043B\u044C\u0448\u0435"
+          m_InlineCondition:
+            rid: -2
+    - rid: 801378642040193302
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: b-right
+        m_NodeName: "B: A \u0443\u0448\u0451\u043B \u043D\u0430\u043F\u0440\u0430\u0432\u043E"
+        m_Position: {x: 0, y: 0}
+        m_Actions:
+        - rid: 801378642040193306
+        m_Branches:
+        - m_Id: b-right-next
+          m_BranchName: "\u0414\u0430\u043B\u044C\u0448\u0435"
+          m_InlineCondition:
+            rid: -2
+    - rid: 801378642040193303
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: b-any
+        m_NodeName: "B: \u0438\u0441\u0445\u043E\u0434 \u0431\u0435\u0437 \u0438\u043C\u0435\u043D\u0438"
+        m_Position: {x: 0, y: 0}
+        m_Actions:
+        - rid: 801378642040193307
+        m_Branches:
+        - m_Id: b-any-next
+          m_BranchName: "\u0414\u0430\u043B\u044C\u0448\u0435"
+          m_InlineCondition:
+            rid: -2
+    - rid: 801378642040193304
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: b-end
+        m_NodeName: End
+        m_Position: {x: 0, y: 0}
+        m_OutcomeKey: 
+        m_OnCompleteActions: []
+    - rid: 801378642040193305
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Test/B/Left
+        m_Value: 1
+    - rid: 801378642040193306
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Test/B/Right
+        m_Value: 1
+    - rid: 801378642040193307
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Test/B/Any
+        m_Value: 1
