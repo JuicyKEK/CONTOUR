@@ -15,24 +15,39 @@ MonoBehaviour:
   m_Entries:
   - Key: Kill
     AnimatorTrigger: 
-    Sound: {fileID: 8300000, guid: e145182201cacd0499113c0d2e40b10d, type: 3}
-    LoopSound: 0
+    Sounds:
+    - Clip: {fileID: 8300000, guid: e145182201cacd0499113c0d2e40b10d, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
   - Key: Transform
     AnimatorTrigger: 
-    Sound: {fileID: 8300000, guid: 0b029ac776e5b3b4bbb29125f3bb7c93, type: 3}
-    LoopSound: 0
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 0b029ac776e5b3b4bbb29125f3bb7c93, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
   - Key: Rage
     AnimatorTrigger: 
-    Sound: {fileID: 8300000, guid: 959f04e18f1bb4e498765dabb26455b1, type: 3}
-    LoopSound: 0
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 959f04e18f1bb4e498765dabb26455b1, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
   - Key: DoorLockedTry
     AnimatorTrigger: 
-    Sound: {fileID: 8300000, guid: 4f514ebe122995247bc95a514148ad49, type: 3}
-    LoopSound: 0
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 4f514ebe122995247bc95a514148ad49, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
   - Key: Knock
     AnimatorTrigger: 
-    Sound: {fileID: 8300000, guid: 4f514ebe122995247bc95a514148ad49, type: 3}
-    LoopSound: 0
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 4f514ebe122995247bc95a514148ad49, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
   m_FootstepsFromAnimation: 0
   m_WalkSteps:
   - {fileID: 8300000, guid: 4918a3ca0c06fd344b8f8f572b5a8234, type: 3}
@@ -68,5 +83,8 @@ MonoBehaviour:
     MinInterval: 2.5
     MaxInterval: 4
     Volume: 1
+  m_DoorwayClips: []
+  m_KillClips: []
+  m_KillEyeBone: PlayerEye
   m_MinDistance: 1
   m_MaxDistance: 20

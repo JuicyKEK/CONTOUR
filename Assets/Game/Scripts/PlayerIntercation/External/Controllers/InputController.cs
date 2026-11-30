@@ -11,6 +11,7 @@ namespace Game.Scripts.InputController
     {
         private Action m_PressingButtonF;
         private Action m_PressingButtonE;
+        private Action m_ReleasingButtonE;
         private Action m_PressingButtonR;
         private Action m_PressingButtonTab;
         private Action m_PressingMouseLeftButtonDown;
@@ -42,7 +43,14 @@ namespace Game.Scripts.InputController
             {
                 m_PressingButtonESC?.Invoke();
             }
-            
+
+            // Отпускание E приходит и без управления: иначе удержание E (толкать стеллаж) не закончится, если
+            // управление отобрали, пока кнопку держали.
+            if (Input.GetKeyUp(KeyCode.E))
+            {
+                m_ReleasingButtonE?.Invoke();
+            }
+
             if (!m_IsControlEnabled)
             {
                 return;
@@ -104,6 +112,11 @@ namespace Game.Scripts.InputController
         public void AddPressingButtonEAction(Action action)
         {
             m_PressingButtonE += action;
+        }
+
+        public void AddReleasingButtonEAction(Action action)
+        {
+            m_ReleasingButtonE += action;
         }
 
         public void AddPressingMouseLeftButtonDownAction(Action action)

@@ -1,4 +1,5 @@
-﻿using System.IO;
+﻿using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using Game.Scripts.NPC.Runtime.Controllers;
 using Game.Scripts.NPC.Runtime.Core;
@@ -12,6 +13,7 @@ namespace Game.Scripts.NPC.Editor
     /// Инспектор бота: поля самого бота, а ниже - настройки его типа (NpcTypeDefinitionSO) прямо здесь, без перехода
     /// в ассет. Тип общий для всех ботов с ним - об этом предупреждение и кнопка "сделать отдельный тип для этого бота".
     /// В Play Mode сверху - текущее состояние бота и кнопки команд для отладки.
+    /// Анимации убийства игрока - галочками из профилей анимаций, которые бот может взять при поимке.
     /// </summary>
     [CustomEditor(typeof(NpcController))]
     [CanEditMultipleObjects]
@@ -34,7 +36,7 @@ namespace Game.Scripts.NPC.Editor
                 DrawRuntime(npc);
             }
 
-            DrawDefaultInspector();
+            DrawOwnFields(npc);
 
             if (targets.Length > 1)
             {
@@ -164,6 +166,251 @@ namespace Game.Scripts.NPC.Editor
             }
 
             EditorGUILayout.Space(6f);
+        }
+
+        /// <summary>
+        /// Поля самого бота - как в обычном инспекторе, только анимации убийства (m_KillAnimations) списком галочек.
+        /// </summary>
+        private void DrawOwnFields(NpcController npc)
+        {
+            serializedObject.Update();
+            var property = serializedObject.GetIterator();
+            bool enterChildren = true;
+
+            while (property.NextVisible(enterChildren))
+            {
+                enterChildren = false;
+
+                if (property.name == "m_KillAnimations" && targets.Length == 1)
+                {
+                    DrawKillAnimations(npc, property.Copy());
+                    continue;
+                }
+
+                using (new EditorGUI.DisabledScope(property.propertyPath == "m_Script"))
+                {
+                    EditorGUILayout.PropertyField(property, true);
+                }
+            }
+
+            serializedObject.ApplyModifiedProperties();
+        }
+
+        /// <summary>
+        /// Галочки анимаций убийства: все анимации убийства из профилей, которые бот может взять при поимке. Отмеченные,
+        /// которых больше нет ни в одном профиле, показаны отдельно - чтобы снять с них галочку.
+        /// </summary>
+        private static void DrawKillAnimations(NpcController npc, SerializedProperty selected)
+        {
+            EditorGUILayout.LabelField(new GUIContent(selected.displayName, selected.tooltip));
+            var profiles = CollectKillProfiles(npc, selected.serializedObject);
+            var known = new List<string>();
+
+            using (new EditorGUI.IndentLevelScope())
+            {
+                if (profiles.Count == 0)
+                {
+                    Hint("Нет профиля анимаций ни у типа бота, ни у обликов - при поимке бот играет действие 'Kill'.");
+                }
+
+                foreach (var profile in profiles)
+                {
+                    EditorGUILayout.LabelField(new GUIContent($"{profile.Profile.name}: {string.Join(", ", profile.Users)}",
+                        AssetDatabase.GetAssetPath(profile.Profile)), EditorStyles.miniBoldLabel);
+                    var names = GetKillAnimations(profile.Profile);
+
+                    if (names.Count == 0)
+                    {
+                        Hint("В профиле нет анимаций убийства - при поимке бот играет действие 'Kill'.");
+                        continue;
+                    }
+
+                    foreach (string state in names)
+                    {
+                        KillToggle(selected, state, state);
+                        known.Add(state);
+                    }
+                }
+
+                var missing = new List<string>();
+
+                for (int i = 0; i < selected.arraySize; i++)
+                {
+                    string state = selected.GetArrayElementAtIndex(i).stringValue;
+
+                    if (!known.Contains(state) && !missing.Contains(state))
+                    {
+                        missing.Add(state);
+                    }
+                }
+
+                if (missing.Count > 0)
+                {
+                    EditorGUILayout.HelpBox("Отмечены анимации, которых нет ни в одном профиле бота - при поимке их не выбрать. " +
+                                            "Снимите галочку, чтобы убрать.", MessageType.Warning);
+
+                    foreach (string state in missing)
+                    {
+                        KillToggle(selected, state, string.IsNullOrEmpty(state) ? "(пустое имя)" : state);
+                    }
+                }
+
+                Hint(selected.arraySize == 0
+                    ? "Ничего не отмечено - при поимке случайная из всех анимаций убийства профиля (как раньше)."
+                    : "При поимке - случайная из отмеченных, которые есть в профиле текущего облика и которым хватает места; " +
+                      "таких нет - бот играет действие 'Kill'.");
+            }
+        }
+
+        /// <summary>
+        /// Профиль анимаций и кто из бота им пользуется (тип бота, облики).
+        /// </summary>
+        private sealed class KillProfile
+        {
+            public NpcAnimationSoundProfileSO Profile;
+            public readonly List<string> Users = new();
+        }
+
+        /// <summary>
+        /// Профили, из которых бот берёт анимацию убийства (как NpcController.CurrentProfile): профиль облика NpcAppearance,
+        /// а у облика без своего профиля или у бота без обликов - профиль типа бота.
+        /// </summary>
+        private static List<KillProfile> CollectKillProfiles(NpcController npc, SerializedObject serializedNpc)
+        {
+            var result = new List<KillProfile>();
+            var definition = serializedNpc.FindProperty("m_Definition").objectReferenceValue as NpcTypeDefinitionSO;
+            var typeProfile = definition != null ? definition.AnimationSoundProfile : null;
+            var appearance = serializedNpc.FindProperty("m_Appearance").objectReferenceValue as NpcAppearance;
+
+            if (appearance == null)
+            {
+                appearance = npc.GetComponent<NpcAppearance>();
+            }
+
+            if (appearance == null)
+            {
+                AddKillProfileUser(result, typeProfile, "тип бота");
+                return result;
+            }
+
+            using (var serializedAppearance = new SerializedObject(appearance))
+            {
+                var forms = serializedAppearance.FindProperty("m_Forms");
+
+                if (forms == null || forms.arraySize == 0)
+                {
+                    AddKillProfileUser(result, typeProfile, "тип бота");
+                    return result;
+                }
+
+                for (int i = 0; i < forms.arraySize; i++)
+                {
+                    var form = forms.GetArrayElementAtIndex(i);
+                    string key = form.FindPropertyRelative("Key").stringValue;
+                    string user = string.IsNullOrEmpty(key) ? $"облик {i + 1}" : $"облик '{key}'";
+                    var formProfile = form.FindPropertyRelative("SoundProfile").objectReferenceValue as NpcAnimationSoundProfileSO;
+
+                    if (formProfile != null)
+                    {
+                        AddKillProfileUser(result, formProfile, user);
+                    }
+                    else
+                    {
+                        AddKillProfileUser(result, typeProfile, user + " (профиль типа)");
+                    }
+                }
+            }
+
+            return result;
+        }
+
+        private static void AddKillProfileUser(List<KillProfile> profiles, NpcAnimationSoundProfileSO profile, string user)
+        {
+            if (profile == null)
+            {
+                return;
+            }
+
+            var entry = profiles.FirstOrDefault(p => p.Profile == profile);
+
+            if (entry == null)
+            {
+                entry = new KillProfile { Profile = profile };
+                profiles.Add(entry);
+            }
+
+            entry.Users.Add(user);
+        }
+
+        /// <summary>
+        /// Имена анимаций убийства профиля (состояния аниматора, без пустых и повторов).
+        /// </summary>
+        private static List<string> GetKillAnimations(NpcAnimationSoundProfileSO profile)
+        {
+            var names = new List<string>();
+
+            using (var serializedProfile = new SerializedObject(profile))
+            {
+                var clips = serializedProfile.FindProperty("m_KillClips");
+
+                for (int i = 0; clips != null && i < clips.arraySize; i++)
+                {
+                    string state = clips.GetArrayElementAtIndex(i).FindPropertyRelative("AnimatorState").stringValue;
+
+                    if (!string.IsNullOrEmpty(state) && !names.Contains(state))
+                    {
+                        names.Add(state);
+                    }
+                }
+            }
+
+            return names;
+        }
+
+        /// <summary>
+        /// Галочка одной анимации убийства: отметить - имя добавляется в список, снять - убираются все его копии.
+        /// </summary>
+        private static void KillToggle(SerializedProperty selected, string animatorState, string label)
+        {
+            int index = IndexOf(selected, animatorState);
+            bool isOn = index >= 0;
+            bool newOn = EditorGUILayout.ToggleLeft(label, isOn);
+
+            if (newOn == isOn)
+            {
+                return;
+            }
+
+            if (newOn)
+            {
+                selected.InsertArrayElementAtIndex(selected.arraySize);
+                selected.GetArrayElementAtIndex(selected.arraySize - 1).stringValue = animatorState;
+                return;
+            }
+
+            while (index >= 0)
+            {
+                selected.DeleteArrayElementAtIndex(index);
+                index = IndexOf(selected, animatorState);
+            }
+        }
+
+        private static int IndexOf(SerializedProperty selected, string animatorState)
+        {
+            for (int i = 0; i < selected.arraySize; i++)
+            {
+                if (selected.GetArrayElementAtIndex(i).stringValue == animatorState)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        private static void Hint(string text)
+        {
+            EditorGUILayout.LabelField(text, EditorStyles.wordWrappedMiniLabel);
         }
 
         private static NpcTypeDefinitionSO CreateDefinition(NpcController npc)

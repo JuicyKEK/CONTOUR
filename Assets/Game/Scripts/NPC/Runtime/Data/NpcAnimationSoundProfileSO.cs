@@ -5,6 +5,30 @@ using UnityEngine;
 
 namespace Game.Scripts.NPC.Runtime.Data
 {
+    /// <summary>
+    /// Одна дорожка звука действия. Дорожек у анимации может быть несколько (например сопение и бряканье тарелками):
+    /// все начинаются вместе с анимацией, каждая через свою задержку.
+    /// </summary>
+    [Serializable]
+    public struct NpcActionSound
+    {
+        [Tooltip("Звук дорожки.")]
+        public AudioClip Clip;
+
+        [Tooltip("Через сколько секунд от начала анимации звучит дорожка. 0 - сразу. Если до этого началось другое " +
+                 "действие со звуком, дорожка не прозвучит.")]
+        [Min(0f)] public float Delay;
+
+        [Tooltip("Громкость. 0 - полная (как 1).")]
+        [Range(0f, 1f)] public float Volume;
+
+        [Tooltip("Зациклить (например 'дыхание' в покое или 'бег' в погоне) - звучит, пока не начнётся другое действие " +
+                 "с зацикленной дорожкой. Разовые звуки других действий играют поверх.")]
+        public bool Loop;
+
+        public float EffectiveVolume => Volume > 0f ? Volume : 1f;
+    }
+
     [Serializable]
     public struct NpcAnimationSoundEntry
     {
@@ -15,11 +39,53 @@ namespace Game.Scripts.NPC.Runtime.Data
                  "триггер с именем ключа, сработает он.")]
         public string AnimatorTrigger;
 
-        [Tooltip("Опциональный звук, проигрываемый одновременно с анимацией.")]
-        public AudioClip Sound;
+        [Tooltip("Звуки, проигрываемые вместе с анимацией: одна дорожка или несколько (например сопение и бряканье " +
+                 "тарелками). Пусто - анимация без звука.")]
+        public NpcActionSound[] Sounds;
 
-        [Tooltip("Зациклить звук (например 'дыхание' в покое или 'бег' в погоне) - звучит, пока не придёт другой ключ со звуком.")]
-        public bool LoopSound;
+        /// <summary>Есть хотя бы одна дорожка со звуком.</summary>
+        public bool HasSounds
+        {
+            get
+            {
+                if (Sounds == null)
+                {
+                    return false;
+                }
+
+                foreach (var sound in Sounds)
+                {
+                    if (sound.Clip != null)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        /// <summary>Есть хотя бы одна зацикленная дорожка со звуком.</summary>
+        public bool HasLoop
+        {
+            get
+            {
+                if (Sounds == null)
+                {
+                    return false;
+                }
+
+                foreach (var sound in Sounds)
+                {
+                    if (sound.Clip != null && sound.Loop)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
     }
 
     /// <summary>

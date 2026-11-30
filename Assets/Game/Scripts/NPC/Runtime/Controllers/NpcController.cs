@@ -91,6 +91,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         [Tooltip("Бот подошёл на расстояние удара (атака 'Убийство') - у игрока сразу отбирается управление (движение, " +
                  "обзор, взаимодействие), камера поворачивается к боту, бот играет поедание ('Kill').")]
         [SerializeField] private bool m_CapturePlayerOnKill = true;
+        [Tooltip("Анимации убийства игрока (состояния аниматора из профиля анимаций бота), из которых при поимке берётся " +
+                 "случайная, если ей хватает места. Ничего не отмечено - случайная из всех анимаций убийства профиля, как " +
+                 "раньше. Отмеченных нет в профиле текущего облика или ни одной не хватает места - бот играет действие 'Kill'.")]
+        [SerializeField] private string[] m_KillAnimations = Array.Empty<string>();
         [Tooltip("После поедания - затемнение экрана и возврат к последнему сохранению (через IPlayerCheckpointService). " +
                  "Выключите, если смерть показывает сюжет сам (тогда он же возвращает управление: PlayerCaptureController.Release).")]
         [SerializeField] private bool m_ReturnToLastSaveOnKill = true;
@@ -985,8 +989,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// (без ядра игры с сохранениями - перезагрузка сцены).
         /// </summary>
         /// <summary>
-        /// Анимация убийства из профиля (случайная) и кость глаз игрока в скелете бота. False - анимаций нет или в
-        /// скелете нет такой кости (тогда убийство как раньше).
+        /// Анимация убийства из профиля (случайная из отмеченных в m_KillAnimations) и кость глаз игрока в скелете бота.
+        /// False - подходящих анимаций нет или в скелете нет такой кости (тогда убийство как раньше).
         /// </summary>
         private bool TryGetKillClip(out NpcKillClip clip, out Transform eye)
         {
@@ -994,7 +998,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             eye = null;
             var profile = CurrentProfile;
 
-            if (profile == null || m_Animator == null || !profile.TryGetRandomKillClip(HasRoomForKill, out clip))
+            if (profile == null || m_Animator == null || !profile.TryGetRandomKillClip(FitsKill, out clip))
             {
                 return false;
             }
@@ -1031,6 +1035,22 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
                 return Time.time - startTime;
             };
+        }
+
+        /// <summary>
+        /// Анимация убийства подходит: отмечена в инспекторе (ничего не отмечено - подходит любая) и ей хватает места.
+        /// </summary>
+        private bool FitsKill(NpcKillClip clip)
+        {
+            return IsKillAnimationChosen(clip.AnimatorState) && HasRoomForKill(clip);
+        }
+
+        /// <summary>
+        /// Анимация убийства отмечена в m_KillAnimations. Ничего не отмечено - подходит любая.
+        /// </summary>
+        private bool IsKillAnimationChosen(string animatorState)
+        {
+            return m_KillAnimations == null || m_KillAnimations.Length == 0 || Array.IndexOf(m_KillAnimations, animatorState) >= 0;
         }
 
         /// <summary>

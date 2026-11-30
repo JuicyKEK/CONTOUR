@@ -15,24 +15,31 @@ MonoBehaviour:
   m_Entries:
   - Key: Idle
     AnimatorTrigger: Idle
-    Sound: {fileID: 8300000, guid: 386a5dba6be6de24cbbf85c18d227121, type: 3}
-    LoopSound: 1
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 386a5dba6be6de24cbbf85c18d227121, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 1
   - Key: Chase
     AnimatorTrigger: Chase
-    Sound: {fileID: 8300000, guid: 1fb3519d543671741b8cd3716a0d7a76, type: 3}
-    LoopSound: 1
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 1fb3519d543671741b8cd3716a0d7a76, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 1
   - Key: Patrol
     AnimatorTrigger: Patrol
-    Sound: {fileID: 8300000, guid: 050f5a03931345440b90449fd1040bcb, type: 3}
-    LoopSound: 1
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 050f5a03931345440b90449fd1040bcb, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 1
   - Key: Knock
     AnimatorTrigger: Door_Knock
-    Sound: {fileID: 0}
-    LoopSound: 0
+    Sounds: []
   - Key: DoorLockedTry
     AnimatorTrigger: Door_Knock_Aggressive
-    Sound: {fileID: 0}
-    LoopSound: 0
+    Sounds: []
   m_FootstepsFromAnimation: 0
   m_WalkSteps: []
   m_RunSteps: []
