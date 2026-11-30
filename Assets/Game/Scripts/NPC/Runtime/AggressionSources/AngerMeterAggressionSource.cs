@@ -1,7 +1,7 @@
 ﻿using System;
 using Game.Scripts.NPC.Runtime.Data;
 using Game.Scripts.NPC.Runtime.Interfaces;
-using Game.Scripts.Story;
+using GBS;
 using R3;
 using UnityEngine;
 

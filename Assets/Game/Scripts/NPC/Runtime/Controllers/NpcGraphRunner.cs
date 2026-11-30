@@ -5,7 +5,6 @@ using Cysharp.Threading.Tasks;
 using GBS;
 using GBS.Data;
 using GBS.Runtime;
-using Game.Scripts.Story;
 using UnityEngine;
 
 namespace Game.Scripts.NPC.Runtime.Controllers
@@ -174,17 +173,21 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 // Бот запускается JuicyDI (MethodStart) - граф ждёт его, чтобы команды не уходили в пустоту.
                 await UniTask.WaitUntil(() => m_Npc.IsInitialized, cancellationToken: token);
 
-                var starter = StorySignals.Current as GBSStarter;
+                var state = StorySignals.Current;
 
-                if (starter == null)
+                if (state == null)
                 {
                     Debug.LogWarning($"[NPC] {name}: в сцене нет GBSStarter - граф бота работает со своим пустым состоянием сюжета " +
                                      "(флаги и сигналы основного сюжета ему не видны).", this);
                 }
 
-                var state = starter != null ? starter.State : new StoryState();
-                var context = new StoryContext(state, new NpcGraphResolver(this, new GBSDependencyResolver()));
-                var runner = new GBSGraphRunner(m_Graph, context, new ProgressProvider(starter));
+                // Состояние и прогресс основного сюжета - через интерфейсы модуля GBS.
+                var baseResolver = new GBSDependencyResolver();
+                var context = new StoryContext(state ?? new StoryState(), new NpcGraphResolver(this, baseResolver));
+                var runner = new GBSGraphRunner(m_Graph, context, baseResolver.Resolve<IGBSGraphProgressProvider>());
+                var recorder = baseResolver.Resolve<IGBSGraphProgressRecorder>();
+                // Исход графа бота попадает в общий прогресс: его видят другие графы и сейв.
+                runner.Completed += completed => recorder?.RecordGraphCompleted(completed.Graph, completed.Outcome);
                 runner.NodeEntered += OnNodeEntered;
                 m_Runner = runner;
                 TakeSnapshot();
@@ -265,24 +268,6 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             public List<T> ResolveAll<T>() where T : class
             {
                 return m_Base?.ResolveAll<T>() ?? new List<T>();
-            }
-        }
-
-        /// <summary>
-        /// Нода "Graph Completed" в графе бота видит графы основного сюжета.
-        /// </summary>
-        private sealed class ProgressProvider : IGBSGraphProgressProvider
-        {
-            private readonly GBSStarter m_Starter;
-
-            public ProgressProvider(GBSStarter starter)
-            {
-                m_Starter = starter;
-            }
-
-            public bool IsGraphCompleted(GBSGraphSO graph)
-            {
-                return m_Starter != null && m_Starter.IsGraphCompleted(graph);
             }
         }
     }

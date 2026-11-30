@@ -1,6 +1,6 @@
 ﻿using System.Collections.Generic;
 using Game.Scripts.InteractionObjects.Interfaces;
-using Game.Scripts.Story;
+using GBS;
 using UnityEngine;
 
 namespace Game.Scripts.NPC.Runtime.Controllers
@@ -15,9 +15,6 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         [Tooltip("Необязательно: сигнал сюжета при достижении этой точки (для сюжетных триггеров вида 'бот дошёл до точки X').")]
         [StoryKey(StoryKeyKind.Signal)] public string ArrivalSignal;
-
-        [Tooltip("Устаревший SO-канал (используйте ArrivalSignal): при достижении точки бот вызовет ArrivalEventChannel.Raise().")]
-        public StoryEventChannelSO ArrivalEventChannel;
 
         [Tooltip("Необязательно: сколько секунд бот задерживается на точке (например мимик 'чинит механизм' или 'моет посуду'). 0 - сразу идёт дальше.")]
         [Min(0f)] public float WaitSeconds;

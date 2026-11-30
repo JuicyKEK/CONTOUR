@@ -3,7 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Game.Scripts.ItemInspection;
 using Game.Scripts.NPC.Runtime.Interfaces;
-using Game.Scripts.Story;
+using GBS;
 using JuicyDI.Attributes;
 using UnityEngine;
 
@@ -15,10 +15,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
     /// GameObject рядом с NpcInteractionPoint и указывается в его m_Behaviour.
     ///
     /// Ничего не знает про FSM бота напрямую - только просит NpcController
-    /// проиграть анимацию/звук по ключу и поднимает нужный StoryEventChannelSO,
-    /// чтобы сюжет мог сделать развилку (StoryEventCondition на канал).
+    /// проиграть анимацию/звук по ключу и поднимает нужный сигнал сюжета,
+    /// чтобы сюжет мог сделать развилку (условие графа "Signal Raised").
     /// Дальнейшую реакцию (SetAggressiveOn+ForceChase у мимика и т.д.) обычно
-    /// вешают через StoryEventChannelListener на этот же канал - не здесь.
+    /// вешают через реакции сцены (StorySceneReactions) - не здесь.
     ///
     /// Показ документов (назначены m_Documents): бот достаёт документы и протягивает их (m_ShowAnimationKey),
     /// через m_ShowDuration игрок их осматривает (<see cref="IItemInspection.TryInspectAndReturn"/> - при каждой
@@ -55,13 +55,6 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         [Tooltip("Ключ анимации (NpcAnimationSoundProfile) или имя состояния аниматора: бот убирает документы туда, " +
                  "откуда доставал.")]
         [SerializeField] private string m_PutAwayAnimationKey = "Docs_PutAway";
-
-        [Header("Устаревшие SO-каналы (используйте сигналы выше)")]
-        [Tooltip("Раздаётся, когда документы в порядке.")]
-        [SerializeField] private StoryEventChannelSO m_OnDocumentsValidChannel;
-
-        [Tooltip("Раздаётся, когда документы поддельные/испорченные.")]
-        [SerializeField] private StoryEventChannelSO m_OnDocumentsForgedChannel;
 
         [Inject] private IItemInspection m_Inspection;
 
@@ -124,12 +117,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             if (m_HasForgedDocuments)
             {
                 StorySignals.Raise(m_DocumentsForgedSignal);
-                m_OnDocumentsForgedChannel?.Raise();
             }
             else
             {
                 StorySignals.Raise(m_DocumentsValidSignal);
-                m_OnDocumentsValidChannel?.Raise();
             }
         }
     }

@@ -1,7 +1,7 @@
 ﻿using Game.Scripts.InteractionObjects.Interfaces;
 using Game.Scripts.NPC.Runtime.Controllers;
 using Game.Scripts.NPC.Runtime.Core;
-using Game.Scripts.Story;
+using GBS;
 using UnityEngine;
 
 namespace Game.Scripts.NPC.Runtime.States
@@ -303,12 +303,11 @@ namespace Game.Scripts.NPC.Runtime.States
                 return;
             }
 
-            // ВАЖНО: сигнал/канал точки может СИНХРОННО вызвать NpcController.SetPatrolRoute
-            // (например, через StoryEventChannelListener), который подменит маршрут и сбросит
+            // ВАЖНО: сигнал точки может СИНХРОННО вызвать NpcController.SetPatrolRoute
+            // (например, через реакцию сцены StorySceneReactions), который подменит маршрут и сбросит
             // индекс прямо во время этого вызова. Поэтому после Raise маршрут и индекс перечитываются.
             var reachedPoint = routeBeforeEvent.Points[blackboard.CurrentPatrolIndex];
             StorySignals.Raise(reachedPoint.ArrivalSignal);
-            reachedPoint.ArrivalEventChannel?.Raise();
 
             var route = blackboard.PatrolRoute;
 

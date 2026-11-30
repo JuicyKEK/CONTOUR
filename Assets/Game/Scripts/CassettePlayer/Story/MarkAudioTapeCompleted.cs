@@ -4,7 +4,7 @@ using Cysharp.Threading.Tasks;
 using GBS.Steps;
 using Game.Scripts.Instructions.Data;
 using Game.Scripts.Instructions.Interfaces;
-using Game.Scripts.Story;
+using GBS;
 using UnityEngine;
 
 namespace Game.Scripts.Instructions.Story

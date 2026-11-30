@@ -3,7 +3,6 @@ using System.Collections.Generic;
 using Game.Scripts.Inventory;
 using Game.Scripts.Player.Runtime.Interfaces;
 using Game.Scripts.Player.View;
-using Game.Scripts.Story;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;

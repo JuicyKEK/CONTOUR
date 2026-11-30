@@ -4,7 +4,6 @@ using AZE.AdvancedFirstPerson;
 using DG.Tweening;
 using Game.Scripts.InputController;
 using Game.Scripts.ItemInspection.View;
-using Game.Scripts.Story;
 using JuicyDI;
 using JuicyDI.Attributes;
 using UnityEngine;

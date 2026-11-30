@@ -3,7 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using GBS.Steps;
 using Game.Scripts.LocationScene.Runtime.Interfaces;
-using Game.Scripts.Story;
+using GBS;
 using UnityEngine;
 
 namespace Game.Scripts.LocationScene.Story

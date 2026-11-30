@@ -20,15 +20,42 @@ MonoBehaviour:
   m_LineOfSightObstacles:
     serializedVersion: 2
     m_Bits: 0
+  m_EyeHeight: 1.6
   m_AggressionMode: 1
   m_StartsAggressive: 0
   m_InfectionAggressionThreshold: 60
+  m_AngerRisePerSecond: 0.1
+  m_AngerDecayPerSecond: 0
+  m_AngerInfectionMultiplier: 3
+  m_InstantAggressionInfectionLevel: 101
+  m_AngerActions: []
+  m_AngerAfterCalm: 0
+  m_KeepAngerAfterChase: 0
+  m_HeadLookAngerThreshold: 0.7
+  m_ThreatDuration: 0
+  m_ThreatCalmThreshold: 0.7
+  m_RoarPreludeKey: 
+  m_RoarPreludeDuration: 0
+  m_RoarDuration: 2
   m_PatrolSpeed: 1.6
+  m_SearchSpeed: 2.8
   m_ChaseSpeed: 4.5
   m_PanicSpeed: 5
   m_CatchDistance: 1.2
+  m_AttackKind: 0
+  m_AttackHitDelay: 1
+  m_AttackDuration: 2.3
+  m_AttackCooldown: 1.5
+  m_AfterHit: 0
   m_LoseSightGiveUpDelay: 5
   m_ChaseStopsOnlyByStory: 0
+  m_SearchRadius: 6
+  m_LocalSearchDuration: 15
+  m_SearchLookAroundMin: 1
+  m_SearchLookAroundMax: 3
+  m_ZoneSearchInfectionLevel: 70
+  m_ZoneSearchDuration: 60
+  m_ZoneSearchFallbackRadius: 25
   m_CanOpenDoors: 1
   m_KnockInterval: 1.5
   m_DoorDetectionMask:
@@ -37,6 +64,7 @@ MonoBehaviour:
   m_DoorDetectionDistance: 2
   m_DoorDetectionRadius: 0.4
   m_LockedDoorGiveUpDelay: 3
+  m_LockedDoorTriesWhenCalm: 2
   m_PatrolDoorOpenerKind: 0
   m_ChaseDoorOpenerKind: 0
   m_WanderRadius: 6
