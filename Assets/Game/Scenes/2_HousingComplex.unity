@@ -703,6 +703,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_CapturePlayerOnKill: 1
+  m_KillAnimations: []
   m_ReturnToLastSaveOnKill: 1
   m_ReturnToLastSaveDelay: 3
   m_KillFadeDuration: 1.2
@@ -4842,6 +4843,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_CapturePlayerOnKill: 1
+  m_KillAnimations: []
   m_ReturnToLastSaveOnKill: 1
   m_ReturnToLastSaveDelay: 3
   m_KillFadeDuration: 1.2
@@ -21889,6 +21891,7 @@ PrefabInstance:
     - {fileID: 5461042190828764359, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
     - {fileID: 3242418294639099361, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
     - {fileID: 7778201080029695032, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
+    - {fileID: 3122277322640239779, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
     m_RemovedGameObjects:
     - {fileID: 2150463162675082022, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
     - {fileID: 4877708144807726894, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
@@ -22246,6 +22249,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 7309548100769634512, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
       insertIndex: -1
       addedObject: {fileID: 344356251}
+    - targetCorrespondingSourceObject: {fileID: 5396068694233681623, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 589935440}
     - targetCorrespondingSourceObject: {fileID: 7706610704012295247, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
       insertIndex: 5
       addedObject: {fileID: 1871584272}
@@ -43915,6 +43921,80 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 579910133}
   m_Mesh: {fileID: -5532667646195262311, guid: 7647ebb4431884946ba982a728bf9180, type: 3}
+--- !u!1001 &589935439
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 779333710}
+    m_Modifications:
+    - target: {fileID: 3436093034083277170, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_HoldDuration
+      value: 7
+      objectReference: {fileID: 0}
+    - target: {fileID: 3436093034083277170, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LookLimitLeft
+      value: 70
+      objectReference: {fileID: 0}
+    - target: {fileID: 4581088860597056606, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_FallAngle
+      value: 55.3
+      objectReference: {fileID: 0}
+    - target: {fileID: 7881439291073001991, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_Name
+      value: PushableShelf
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: -1.659
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 41.581
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: -0.7729173
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0.63450694
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: -0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: -78.767
+      objectReference: {fileID: 0}
+    - target: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents: []
+  m_SourcePrefab: {fileID: 100100000, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+--- !u!4 &589935440 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7950963980853429366, guid: 0256998321e198d459bdc01923ab6656, type: 3}
+  m_PrefabInstance: {fileID: 589935439}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &593072857
 GameObject:
   m_ObjectHideFlags: 0
@@ -51600,6 +51680,11 @@ MonoBehaviour:
   m_ShadowLayerMask: 1
   m_RenderingLayers: 1
   m_ShadowRenderingLayers: 1
+--- !u!4 &779333710 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 5396068694233681623, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
+  m_PrefabInstance: {fileID: 348929740}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &780221248
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -66252,6 +66337,7 @@ MonoBehaviour:
   m_MeltMaterial: {fileID: 2100000, guid: fa81908ed6f07ef4092e2ba19abd7ef0, type: 2}
   m_BubblesPrefab: {fileID: 2983601160909510901, guid: 7d829dd608ea62740908d593aafc0f05, type: 3}
   m_Duration: 5
+  m_PassableFrom: 0
   m_BubblesFrom: 0.4
   m_BubblesTo: 0.8
   m_BubblesPerSquareMeter: 70
@@ -72255,6 +72341,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_CapturePlayerOnKill: 1
+  m_KillAnimations: []
   m_ReturnToLastSaveOnKill: 1
   m_ReturnToLastSaveDelay: 3
   m_KillFadeDuration: 1.2
@@ -81193,6 +81280,7 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_CapturePlayerOnKill: 1
+  m_KillAnimations: []
   m_ReturnToLastSaveOnKill: 1
   m_ReturnToLastSaveDelay: 3
   m_KillFadeDuration: 1.2

@@ -16,8 +16,9 @@ namespace Game.Scripts.InputController
     /// в коллайдер с <see cref="IInteraction"/>, показывает значок взаимодействия и разрешает
     /// взаимодействие по кнопке E. После Interact оповещает <see cref="IInteractionListener"/> на том же
     /// объекте (например StorySignalInteract - сигнал сюжету). Если на объекте есть <see cref="IHoldInteraction"/>,
-    /// после нажатия, пока E держат и объект перед игроком, каждый кадр вызывает HoldTick, а потом HoldEnd; что сейчас
-    /// держат и сколько сделано - <see cref="IPlayerHoldState"/> (на это подписаны виды игрока).
+    /// после нажатия, пока E держат и игрок рядом (объект может уйти из прицела), каждый кадр вызывает HoldTick, а потом
+    /// HoldEnd; поворот головы на это время ограничен углами объекта (<see cref="IPlayerYawLimit"/>). Что сейчас держат
+    /// и сколько сделано - <see cref="IPlayerHoldState"/> (на это подписаны виды игрока).
     ///
     /// Луч на 2 м стоит единицы микросекунд, поэтому его пускают постоянно, без предварительного
     /// триггера вокруг игрока: триггер не дешевле (физика обрабатывает все коллайдеры, пересекающие
@@ -30,16 +31,14 @@ namespace Game.Scripts.InputController
     {
         [Inject] private IInputActions m_InputActions;
         [Inject] private PlayerInteractiveView m_PlayerInteractiveView;
+        [Inject] private IPlayerYawLimit m_YawLimit;
 
         [SerializeField] private Camera m_Camera;
         [SerializeField] private float m_RaycastDistance = 1.3f;
 
-        [Tooltip("Начатое удержание E не прерывается, пока объект не дальше дальности луча плюс этот запас, м...")]
+        [Tooltip("Начатое удержание E не прерывается, даже если объект ушёл из прицела, пока он не дальше дальности " +
+                 "луча плюс этот запас, м (отошёл дальше - удержание закончилось).")]
         [SerializeField, Min(0f)] private float m_HoldReachMargin = 0.4f;
-
-        [Tooltip("...и не дальше этого угла от центра взгляда, градусы: пока держат E, объект может повернуть камеру " +
-                 "(своим видом через IPlayerCameraOffset), и луч соскальзывает с объекта.")]
-        [SerializeField, Range(0f, 90f)] private float m_HoldViewAngle = 35f;
 
         private IInteraction m_CurrentInteractable;
         private IHoldInteraction m_HoldInteraction;
@@ -142,8 +141,8 @@ namespace Game.Scripts.InputController
         }
 
         /// <summary>
-        /// Нажали E на объекте, с которым взаимодействуют удержанием: пока E держат и объект перед игроком, он получает
-        /// HoldTick. Уже выполненное действие заново не начинается.
+        /// Нажали E на объекте, с которым взаимодействуют удержанием: пока E держат и игрок рядом, объект получает
+        /// HoldTick, а повернуться можно только на его углы. Уже выполненное действие заново не начинается.
         /// </summary>
         private void StartHold(IInteraction interactable)
         {
@@ -157,6 +156,7 @@ namespace Game.Scripts.InputController
             m_HoldInteraction = hold;
             m_HoldCollider = component.GetComponent<Collider>();
             m_HoldProgressSubscription = hold.HoldProgress.Subscribe(progress => m_HoldProgress.Value = progress);
+            m_YawLimit?.SetYawLimit(hold.LookLimitLeft, hold.LookLimitRight);
             m_IsHolding.Value = true;
         }
 
@@ -167,8 +167,8 @@ namespace Game.Scripts.InputController
                 return;
             }
 
-            // Отвернулся или отошёл - удержание закончилось, даже если E ещё держат.
-            if (!IsHoldTargetInFront())
+            // Отошёл - удержание закончилось, даже если E ещё держат. Объект просто ушёл из прицела - продолжается.
+            if (!IsHoldTargetInReach())
             {
                 EndHold();
                 return;
@@ -184,9 +184,9 @@ namespace Game.Scripts.InputController
         }
 
         /// <summary>
-        /// Объект удержания ещё перед игроком: луч на нём или объект в пределах досягаемости и почти по центру взгляда.
+        /// Объект удержания ещё рядом: луч на нём или объект не дальше дальности луча плюс запас (куда смотрят - неважно).
         /// </summary>
-        private bool IsHoldTargetInFront()
+        private bool IsHoldTargetInReach()
         {
             if (ReferenceEquals(m_HoldInteraction, m_CurrentInteractable))
             {
@@ -199,14 +199,7 @@ namespace Game.Scripts.InputController
             }
 
             Vector3 eye = m_Camera.transform.position;
-            Vector3 toTarget = m_HoldCollider.ClosestPoint(eye) - eye;
-
-            if (toTarget.magnitude > m_RaycastDistance + m_HoldReachMargin)
-            {
-                return false;
-            }
-
-            return toTarget.sqrMagnitude < 0.0001f || Vector3.Angle(m_Camera.transform.forward, toTarget) <= m_HoldViewAngle;
+            return (m_HoldCollider.ClosestPoint(eye) - eye).magnitude <= m_RaycastDistance + m_HoldReachMargin;
         }
 
         private void EndHold()
@@ -216,6 +209,7 @@ namespace Game.Scripts.InputController
             m_HoldCollider = null;
             m_HoldProgressSubscription?.Dispose();
             m_HoldProgressSubscription = null;
+            m_YawLimit?.ClearYawLimit();
             m_IsHolding.Value = false;
 
             // Объект могли удалить (выгрузка сцены) - сообщать некому.

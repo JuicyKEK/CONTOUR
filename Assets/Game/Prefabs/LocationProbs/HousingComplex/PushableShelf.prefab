@@ -219,6 +219,7 @@ GameObject:
   - component: {fileID: 5238994577138213963}
   - component: {fileID: 6946605097155761298}
   - component: {fileID: 3276406575780030697}
+  - component: {fileID: 7376477136187798346}
   m_Layer: 0
   m_Name: PushableShelf
   m_TagString: Untagged
@@ -487,6 +488,30 @@ MonoBehaviour:
   m_Delay: 0.55
   m_MassPerCubicMeter: 25
   m_MinMass: 0.3
+--- !u!114 &7376477136187798346
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1893647664123341330}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 08e1956c87c63d641bb7dcc37c4a4519, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionObjects.View.InteractionHoldFallenColliderView
+  m_Hold: {fileID: 6379522232978098535}
+  m_Collider: {fileID: 1146303649146745194}
+  m_Forward: {x: 0, y: 0, z: 1}
+  m_FallenHeight: 0.25
+  m_Delay: 0.9
+  m_DisableWhenFallen:
+  - {fileID: 6900562286963418856}
+  - {fileID: 8557140946388745053}
+  - {fileID: 3257844679565381243}
+  - {fileID: 2656213715820974239}
+  - {fileID: 269971791725549002}
+  - {fileID: 8522749250697857917}
 --- !u!1 &2349849275890807070
 GameObject:
   m_ObjectHideFlags: 0
@@ -939,6 +964,8 @@ MonoBehaviour:
   m_HoldDuration: 12
   m_ResetOnRelease: 1
   m_IsCompletedOnStart: 0
+  m_LookLimitLeft: 45
+  m_LookLimitRight: 30
 --- !u!1 &8259026462690583595
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,9 +1,13 @@
+using Game.Scripts.Player.Runtime.Interfaces;
+using JuicyDI.Attributes;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
 namespace AZE.AdvancedFirstPerson
 {
-    public class PlayerCameraController : MonoBehaviour
+    // Бин JuicyDI ради IPlayerYawLimit: пока держат E на объекте с удержанием, поворот влево-вправо ограничен.
+    [JDIMonoController]
+    public class PlayerCameraController : MonoBehaviour, IPlayerYawLimit
     {
         [Header("Settings")]
         [Range(0f, 100f)] public float SensitivityX = 20f;
@@ -18,6 +22,11 @@ namespace AZE.AdvancedFirstPerson
         private float _cameraPitch = 0f;
         private bool _cameraActive = true;
 
+        private bool _isYawLimited;
+        private float _yawLimitCenter;
+        private float _yawLimitLeft;
+        private float _yawLimitRight;
+
         private void Awake()
         {
             Cursor.lockState = CursorLockMode.Locked;
@@ -27,6 +36,7 @@ namespace AZE.AdvancedFirstPerson
         private void LateUpdate()
         {
             HandleRotation();
+            ClampYaw();
         }
 
         private void HandleRotation()
@@ -35,7 +45,7 @@ namespace AZE.AdvancedFirstPerson
             {
                 return;
             }
-            
+
             Vector2 lookInput = inputHandler.LookInput;
             if (lookInput.sqrMagnitude < 0.0001f) return;
 
@@ -69,6 +79,38 @@ namespace AZE.AdvancedFirstPerson
         public void SetCameraActive(bool active)
         {
             _cameraActive = active;
+        }
+
+        public void SetYawLimit(float left, float right)
+        {
+            _isYawLimited = true;
+            _yawLimitCenter = transform.eulerAngles.y;
+            _yawLimitLeft = Mathf.Max(0f, left);
+            _yawLimitRight = Mathf.Max(0f, right);
+        }
+
+        public void ClearYawLimit()
+        {
+            _isYawLimited = false;
+        }
+
+        // Повернулся дальше разрешённого - возвращаем на границу (вправо угол растёт, влево - уменьшается).
+        private void ClampYaw()
+        {
+            if (!_isYawLimited)
+            {
+                return;
+            }
+
+            Vector3 angles = transform.eulerAngles;
+            float offset = Mathf.DeltaAngle(_yawLimitCenter, angles.y);
+            float clamped = Mathf.Clamp(offset, -_yawLimitLeft, _yawLimitRight);
+
+            if (!Mathf.Approximately(offset, clamped))
+            {
+                angles.y = _yawLimitCenter + clamped;
+                transform.eulerAngles = angles;
+            }
         }
     }
 }
