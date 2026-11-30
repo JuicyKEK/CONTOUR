@@ -3594,7 +3594,7 @@ MonoBehaviour:
   m_ShowAnimationKey: Docs_Show
   m_ShowDuration: 2
   m_PutAwayAnimationKey: Docs_PutAway
-  m_OnDocumentsValidChannel: {fileID: 11400000, guid: c74a6b01b6edbe7418ca48c2cb585e31, type: 2}
+  m_OnDocumentsValidChannel: {fileID: 0}
   m_OnDocumentsForgedChannel: {fileID: 0}
 --- !u!4 &195185701
 Transform:
@@ -29665,7 +29665,7 @@ MonoBehaviour:
   m_KillFadeDuration: 1.2
   m_ReloadSceneWithoutSave: 1
   m_CalmDownAfterKillDelay: 0
-  m_OnPlayerCaughtChannel: {fileID: 11400000, guid: 09dd5fad27dee6d4180db891cc1f335e, type: 2}
+  m_OnPlayerCaughtChannel: {fileID: 0}
   m_OnChaseStartedChannel: {fileID: 0}
   m_OnPatrolRouteCompletedChannel: {fileID: 0}
   m_InfectionZoneSource: {fileID: 0}
@@ -46101,7 +46101,6 @@ GameObject:
   - component: {fileID: 4507746108992411126}
   - component: {fileID: 4507746108992411128}
   - component: {fileID: 4507746108992411127}
-  - component: {fileID: 4507746108992411129}
   - component: {fileID: 4507746108992411131}
   - component: {fileID: 4507746108992411130}
   m_Layer: 6
@@ -48628,21 +48627,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::InteractionDoor
   _isLockedOnStart: 1
   _isOpenOnStart: 0
---- !u!114 &4507746108992411129
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1682552936276123132}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e082d946d9034817b8f0082fb914b923, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Story.DoorOpenStateToBoolChannelBridge
-  m_Door: {fileID: 4507746108992411128}
-  m_Field: 1
-  m_Channel: {fileID: 11400000, guid: 0ff8bac8cdddc1e4ebc9bfddf23df3cd, type: 2}
 --- !u!82 &4507746108992411130
 AudioSource:
   m_ObjectHideFlags: 0
@@ -52211,30 +52195,6 @@ MonoBehaviour:
           m_StringArgument: 
           m_BoolArgument: 0
         m_CallState: 2
-      - m_Target: {fileID: 11400000, guid: dfe3681bde1421049bc0a4c0f9f1bf75, type: 2}
-        m_TargetAssemblyTypeName: Game.Scripts.Story.StoryEventChannelSO, Assembly-CSharp
-        m_MethodName: Raise
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
-      - m_Target: {fileID: 11400000, guid: dfe3681bde1421049bc0a4c0f9f1bf75, type: 2}
-        m_TargetAssemblyTypeName: Game.Scripts.Story.StoryEventChannelSO, Assembly-CSharp
-        m_MethodName: UnsubscribeAll
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
   _onStartOpen:
     m_PersistentCalls:
       m_Calls: []
@@ -52510,7 +52470,6 @@ GameObject:
   - component: {fileID: 8091052741725900879}
   - component: {fileID: 8091052741725900880}
   - component: {fileID: 8091052741725900881}
-  - component: {fileID: 8091052741725900883}
   m_Layer: 6
   m_Name: 01_3
   m_TagString: Untagged
@@ -52567,21 +52526,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionObjects.View.NonInteractionDoorView
   _openAngle: {x: 0, y: 90, z: 0}
   _duration: 1
---- !u!114 &8091052741725900883
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 8091052741725900878}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: e082d946d9034817b8f0082fb914b923, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Story.DoorOpenStateToBoolChannelBridge
-  m_Door: {fileID: 8091052741725900880}
-  m_Field: 0
-  m_Channel: {fileID: 11400000, guid: 97f51a72c4b6b734b98788e01f649daf, type: 2}
 --- !u!4 &8130005118715821654
 Transform:
   m_ObjectHideFlags: 0
@@ -53113,31 +53057,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionObjects.Controllers.InteractionDoorView
   _onOpen:
     m_PersistentCalls:
-      m_Calls:
-      - m_Target: {fileID: 11400000, guid: eb9029746c184204c870e220163a01fe, type: 2}
-        m_TargetAssemblyTypeName: Game.Scripts.Story.StoryEventChannelSO, Assembly-CSharp
-        m_MethodName: Raise
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
-      - m_Target: {fileID: 11400000, guid: eb9029746c184204c870e220163a01fe, type: 2}
-        m_TargetAssemblyTypeName: Game.Scripts.Story.StoryEventChannelSO, Assembly-CSharp
-        m_MethodName: UnsubscribeAll
-        m_Mode: 1
-        m_Arguments:
-          m_ObjectArgument: {fileID: 0}
-          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
-          m_IntArgument: 0
-          m_FloatArgument: 0
-          m_StringArgument: 
-          m_BoolArgument: 0
-        m_CallState: 2
+      m_Calls: []
   _onStartOpen:
     m_PersistentCalls:
       m_Calls: []
