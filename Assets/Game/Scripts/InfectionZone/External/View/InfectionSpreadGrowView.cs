@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using Game.Scripts.InfectionZone.External.Controllers;
 using R3;
@@ -19,6 +20,8 @@ namespace Game.Scripts.InfectionZone.External.View
     /// - старые щупальца вокруг в это время извиваются сильнее и быстрее.
     /// Разросшееся гнездо так и живёт: волдыри продолжают надуваться и лопаться, вокруг висят споры (они в наросте).
     /// Гнездо уже разросшееся на старте или разрослось из сохранения - сразу конечный вид, без роста.
+    /// Копии материалов декалей на время роста готовятся заранее - вскоре после появления гнезда, в своём кадре
+    /// (<see cref="InfectionEffectPreparation"/>), а не в момент, когда гнездо заразили.
     /// Стоит на корне гнезда (InfectionSpreadSpot).
     /// </summary>
     public class InfectionSpreadGrowView : MonoBehaviour
@@ -113,8 +116,16 @@ namespace Game.Scripts.InfectionZone.External.View
             public float Amount;
         }
 
+        private struct PreparedDecal
+        {
+            public DecalProjector Decal;
+            public Material Shared;
+            public Material Instance;
+        }
+
         private readonly CompositeDisposable m_Disposables = new();
         private readonly List<GrowingDecal> m_Decals = new();
+        private readonly List<PreparedDecal> m_PreparedDecals = new();
         private readonly List<Vector3> m_BubblePoints = new();
         private readonly List<Vector3> m_BubbleNormals = new();
         private MaterialPropertyBlock m_Block;
@@ -127,6 +138,11 @@ namespace Game.Scripts.InfectionZone.External.View
         private float m_BubbleDebt;
         private int m_BurstsDone;
         private Tween m_Tween;
+
+        /// <summary>
+        /// Гнездо сейчас разрастается.
+        /// </summary>
+        public bool IsPlaying => m_Tween != null;
 
         private void Start()
         {
@@ -143,9 +159,14 @@ namespace Game.Scripts.InfectionZone.External.View
             {
                 ShowGrown();
             }
-            else if (m_Growth != null)
+            else
             {
-                m_Growth.SetActive(false);
+                if (m_Growth != null)
+                {
+                    m_Growth.SetActive(false);
+                }
+
+                PrepareDecalsLaterAsync().Forget();
             }
 
             m_Spread.IsSpread
@@ -160,6 +181,7 @@ namespace Game.Scripts.InfectionZone.External.View
             m_Tween?.Kill();
             m_Disposables.Dispose();
             RestoreDecals();
+            DestroyPreparedDecals();
         }
 
         private void OnSpread()
@@ -214,9 +236,14 @@ namespace Game.Scripts.InfectionZone.External.View
             }
         }
 
-        private void Grow()
+        /// <summary>
+        /// Запустить разрастание. Обычно его запускает само гнездо, когда его заразили; ещё - обход для записи
+        /// прогрева шейдеров (ShaderWarmupTourController).
+        /// </summary>
+        public void Grow()
         {
-            if (m_Tween != null)
+            // Start ещё не прошёл (гнездо не появлялось) или рост уже идёт.
+            if (m_Block == null || m_Tween != null)
             {
                 return;
             }
@@ -273,6 +300,7 @@ namespace Game.Scripts.InfectionZone.External.View
             ClearBlocks(m_WritheRenderers);
             SetFloat(m_NestRenderers, s_BlisterAmount, m_BlisterAfter);
             RestoreDecals();
+            DestroyPreparedDecals();
         }
 
         private void SetProgress(float progress)
@@ -407,7 +435,7 @@ namespace Game.Scripts.InfectionZone.External.View
                 }
 
                 Material shared = decal.material;
-                var instance = new Material(shared);
+                Material instance = TakePreparedDecal(decal, shared) ?? new Material(shared);
                 m_Decals.Add(new GrowingDecal
                 {
                     Decal = decal,
@@ -419,6 +447,70 @@ namespace Game.Scripts.InfectionZone.External.View
                 });
                 decal.material = instance;
             }
+
+            // Не пригодившиеся заготовки (декаль сменила материал) больше не нужны.
+            DestroyPreparedDecals();
+        }
+
+        /// <summary>
+        /// Копии материалов декалей - заранее, в своём кадре после появления гнезда, а не в момент роста.
+        /// </summary>
+        private async UniTaskVoid PrepareDecalsLaterAsync()
+        {
+            await UniTask.DelayFrame(InfectionEffectPreparation.ReserveFrameDelay());
+
+            // Пока ждали, сцену могли выгрузить, а гнездо - заразить.
+            if (this == null || m_Tween != null || m_GrowthDecals == null || m_Spread.IsSpread.CurrentValue)
+            {
+                return;
+            }
+
+            foreach (var decal in m_GrowthDecals)
+            {
+                if (decal == null || decal.material == null)
+                {
+                    continue;
+                }
+
+                m_PreparedDecals.Add(new PreparedDecal
+                {
+                    Decal = decal,
+                    Shared = decal.material,
+                    Instance = new Material(decal.material)
+                });
+            }
+        }
+
+        /// <summary>
+        /// Заготовка материала для декали, если она сделана с того же общего материала, что сейчас у декали.
+        /// </summary>
+        private Material TakePreparedDecal(DecalProjector decal, Material shared)
+        {
+            for (int i = 0; i < m_PreparedDecals.Count; i++)
+            {
+                var prepared = m_PreparedDecals[i];
+
+                if (prepared.Decal == decal && prepared.Shared == shared)
+                {
+                    m_PreparedDecals.RemoveAt(i);
+                    return prepared.Instance;
+                }
+            }
+
+            return null;
+        }
+
+        private void DestroyPreparedDecals()
+        {
+            foreach (var prepared in m_PreparedDecals)
+            {
+                if (prepared.Instance != null)
+                {
+                    Destroy(prepared.Instance);
+                }
+            }
+
+            m_PreparedDecals.Clear();
         }
 
         private void RestoreDecals()

@@ -23,16 +23,19 @@ namespace Game.Scripts.LocationState.Runtime.Controllers
         private readonly CompositeDisposable m_Disposables = new();
         private IInfectionSpreadObject m_Spread;
 
+        // Сохранённое состояние может прийти раньше Awake (гнездо на выключенном объекте, например в выключенном этаже).
+        private IInfectionSpreadObject Spread => m_Spread ??= GetComponent<IInfectionSpreadObject>();
+
         private void Awake()
         {
-            if (!TryGetComponent(out m_Spread))
+            if (Spread == null)
             {
                 Debug.LogError($"[LocationState] InfectionSpreadStateSaver '{name}': на объекте нет гнезда заражения " +
                                "(IInfectionSpreadObject: InfectionSpreadObject).", this);
                 return;
             }
 
-            m_Spread.IsSpread
+            Spread.IsSpread
                 .Where(isSpread => isSpread)
                 .Take(1)
                 .Subscribe(_ => StoreStateNow())
@@ -47,16 +50,16 @@ namespace Game.Scripts.LocationState.Runtime.Controllers
 
         public override string CaptureState()
         {
-            return m_Spread != null && m_Spread.IsSpread.CurrentValue
+            return Spread != null && Spread.IsSpread.CurrentValue
                 ? JsonUtility.ToJson(new State { IsSpread = true })
                 : null;
         }
 
         public override void ApplySavedState(string state)
         {
-            if (m_Spread != null && JsonUtility.FromJson<State>(state).IsSpread)
+            if (Spread != null && JsonUtility.FromJson<State>(state).IsSpread)
             {
-                m_Spread.RestoreSpread();
+                Spread.RestoreSpread();
             }
         }
     }

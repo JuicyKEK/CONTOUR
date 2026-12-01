@@ -1,4 +1,5 @@
-﻿using Game.Scripts.InfectionZone.Runtime.Interfaces;
+﻿using System.Collections.Generic;
+using Game.Scripts.InfectionZone.Runtime.Interfaces;
 using R3;
 using UnityEngine;
 
@@ -47,6 +48,12 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
 
         public float MinInfectionPercent => m_MinInfectionPercent;
         public float MaxInfectionPercent => m_MaxInfectionPercent;
+
+        /// <summary>
+        /// Объекты, которые появляются в диапазоне и исчезают вне его (список пуст - сам объект компонента).
+        /// </summary>
+        public IReadOnlyList<GameObject> TargetObjects =>
+            m_TargetObjects != null && m_TargetObjects.Length > 0 ? m_TargetObjects : new[] { gameObject };
 
         private void Awake()
         {

@@ -20,11 +20,17 @@ namespace Game.Scripts.LocationScene.External.Controllers
     /// прогревает записанные наборы состояний (GraphicsStateCollection, файлы .graphicsstate) для текущего
     /// графического API. Один раз за запуск игры: возврат к сохранению прогрев не повторяет.
     ///
-    /// Запись набора (после того как в игре появились новые локации или материалы):
-    ///  1) собрать билд и запустить его с аргументом -traceShaders;
-    ///  2) пройти все локации и посмотреть вокруг (всё, что игрок может увидеть);
-    ///  3) выйти из игры - файл сохранится в Application.persistentDataPath/ShaderWarmup (путь пишется в лог);
-    ///  4) положить файл в проект (Assets/Game/Shaders/Warmup) и добавить его в Collections этого компонента.
+    /// Запись набора (после того как в игре появились новые локации или материалы) - одной командой:
+    ///  1) собрать билд и запустить его с аргументами -traceShaders -warmupTour, например из папки билда:
+    ///     CONTOUR.exe -traceShaders -warmupTour
+    ///     Игра сама начнётся из главного меню, ShaderWarmupTourController обойдёт все локации каталога (точки обзора
+    ///     по всей локации, появление, плавление и разрастание заражения) и закроет игру. Сохранения игрока при этом
+    ///     не трогаются: на время обхода у игры своя папка сохранений. Ход обхода - строки [ShaderWarmupTour] в логе;
+    ///  2) при выходе файл сохранится в Application.persistentDataPath/ShaderWarmup (путь пишется в лог);
+    ///  3) положить файл в проект (Assets/Game/Shaders/Warmup) вместо прежнего и, если он новый, добавить его в
+    ///     Collections этого компонента.
+    /// Без -warmupTour запись идёт во время обычной игры: пройти все локации руками и выйти из игры. В редакторе
+    /// запись не идёт (там шейдеры собирает сам редактор), а сам обход можно проверить меню UnityDev/Shaders/Warmup Tour.
     /// Для каждого графического API (D3D12, Vulkan...) нужен свой файл. API GraphicsStateCollection в Unity 6
     /// помечен как экспериментальный.
     /// </summary>
@@ -41,6 +47,11 @@ namespace Game.Scripts.LocationScene.External.Controllers
         // Ядро пересоздаётся при возврате к сохранению - прогрев и запись живут весь запуск игры.
         private static bool s_IsWarmedUp;
         private static GraphicsStateCollection s_Trace;
+
+        /// <summary>
+        /// Идёт запись состояний шейдеров (игру запустили с аргументом -traceShaders).
+        /// </summary>
+        public static bool IsTracing => s_Trace != null;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()

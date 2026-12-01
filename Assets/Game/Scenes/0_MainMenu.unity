@@ -3594,8 +3594,6 @@ MonoBehaviour:
   m_ShowAnimationKey: Docs_Show
   m_ShowDuration: 2
   m_PutAwayAnimationKey: Docs_PutAway
-  m_OnDocumentsValidChannel: {fileID: 0}
-  m_OnDocumentsForgedChannel: {fileID: 0}
 --- !u!4 &195185701
 Transform:
   m_ObjectHideFlags: 0
@@ -29645,6 +29643,8 @@ MonoBehaviour:
   m_VoiceSource: {fileID: 0}
   m_Appearance: {fileID: 0}
   m_PatrolRoute: {fileID: 0}
+  m_UseDoorwayAnimations: 1
+  m_FaceMoveDirection: 0
   m_InitialState: 0
   m_CalmState: 2
   m_SearchArea: {fileID: 0}
@@ -29659,15 +29659,13 @@ MonoBehaviour:
     m_PersistentCalls:
       m_Calls: []
   m_CapturePlayerOnKill: 1
+  m_CapturePlayerOnHit: 0
   m_KillAnimations: []
   m_ReturnToLastSaveOnKill: 1
   m_ReturnToLastSaveDelay: 3
   m_KillFadeDuration: 1.2
   m_ReloadSceneWithoutSave: 1
   m_CalmDownAfterKillDelay: 0
-  m_OnPlayerCaughtChannel: {fileID: 0}
-  m_OnChaseStartedChannel: {fileID: 0}
-  m_OnPatrolRouteCompletedChannel: {fileID: 0}
   m_InfectionZoneSource: {fileID: 0}
   m_DebugLog: 0
 --- !u!114 &1285469982
@@ -46656,7 +46654,7 @@ MeshFilter:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 7856552686151855165}
-  m_Mesh: {fileID: 5731101072420019108, guid: c03449fa815e8e641a93d8307773bb2e, type: 3}
+  m_Mesh: {fileID: -2432090755550338912, guid: 66a359b2be194aae8194545f8e943984, type: 3}
 --- !u!1 &2598780431402226491
 GameObject:
   m_ObjectHideFlags: 0

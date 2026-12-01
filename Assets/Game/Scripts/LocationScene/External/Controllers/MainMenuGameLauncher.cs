@@ -1,3 +1,4 @@
+using Game.Scripts.Diagnostics.External.Controllers;
 using Game.Scripts.LocationScene.Runtime.Controllers;
 using Game.Scripts.LocationScene.Runtime.Data;
 using Game.Scripts.Utilities.Save;
@@ -26,6 +27,13 @@ namespace Game.Scripts.LocationScene.External.Controllers
             if (m_ContinueButton != null)
             {
                 m_ContinueButton.interactable = JsonSaveFile.HasAnySave();
+            }
+
+            // Обход для записи прогрева шейдеров (аргумент -warmupTour) запускает игру сам. Сохранения не удаляются:
+            // на время обхода у игры своя папка сохранений.
+            if (ShaderWarmupTourController.IsRequested)
+            {
+                ContinueGame();
             }
         }
 

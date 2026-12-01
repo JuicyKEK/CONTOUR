@@ -97,6 +97,7 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
         public Observable<LocationDefinitionSO> LocationLoaded => m_LocationLoaded;
         public Observable<LocationDefinitionSO> LocationUnloaded => m_LocationUnloaded;
         public Observable<Scene> SceneUnloading => m_SceneUnloading;
+        public bool IsSceneOperationRunning => IsAnySceneBusy();
 
         public bool IsLocationLoaded(LocationDefinitionSO location)
         {
@@ -104,6 +105,24 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
                    && m_Scenes.TryGetValue(location.ScenePath, out var entry)
                    && entry.State == SceneLoadState.Loaded
                    && entry.IsInitialized;
+        }
+
+        public void GetSceneOperations(List<string> loadingScenes, List<string> unloadingScenes)
+        {
+            loadingScenes.Clear();
+            unloadingScenes.Clear();
+
+            foreach (var entry in m_Scenes.Values)
+            {
+                if (entry.State == SceneLoadState.Loading)
+                {
+                    loadingScenes.Add(entry.Path);
+                }
+                else if (entry.State == SceneLoadState.Unloading)
+                {
+                    unloadingScenes.Add(entry.Path);
+                }
+            }
         }
 
         public void PlayerTouchedGate(LocationTransitionDefinitionSO transition, LocationDefinitionSO gateLocation)
