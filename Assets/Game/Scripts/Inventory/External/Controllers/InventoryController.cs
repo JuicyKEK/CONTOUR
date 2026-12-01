@@ -136,7 +136,7 @@ namespace Game.Scripts.Inventory.Controllers
             
             if (scroll != 0 && m_InventoryDataController.GetInventoryDataObjects().InventoryObjects.Count > 0)
             {
-                ChangeCurrentSelectObject(scroll < 0 ? -1 : 1);
+                ChangeCurrentSelectObject(scroll < 0 ? 1 : -1);
             }
         }
 

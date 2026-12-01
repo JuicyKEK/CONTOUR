@@ -61,6 +61,17 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         [Header("Патрулирование")]
         [SerializeField] private NpcPatrolRoute m_PatrolRoute;
 
+        [Header("Дверные проёмы")]
+        [Tooltip("Проходить дверные проёмы (NpcDoorway) анимациями прохода из профиля анимаций бота. Выключено - бот идёт " +
+                 "через проём, как шёл до него: той же походкой (шаг, бег), по NavMesh.")]
+        [SerializeField] private bool m_UseDoorwayAnimations = true;
+
+        [Header("Поворот")]
+        [Tooltip("Бот сам разворачивается лицом по ходу со скоростью поворота агента (NavMeshAgent Angular Speed). " +
+                 "Выключено - разворачивает NavMeshAgent: он доворачивает тело с запаздыванием, и после поворота пути " +
+                 "бот ещё с полметра идёт боком.")]
+        [SerializeField] private bool m_FaceMoveDirection;
+
         [Header("Старт")]
         [SerializeField] private NpcStateId m_InitialState = NpcStateId.Patrol;
         [Tooltip("Спокойное поведение: в это состояние бот возвращается, не найдя игрока, или когда агрессию сняли " +
@@ -91,6 +102,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         [Tooltip("Бот подошёл на расстояние удара (атака 'Убийство') - у игрока сразу отбирается управление (движение, " +
                  "обзор, взаимодействие), камера поворачивается к боту, бот играет поедание ('Kill').")]
         [SerializeField] private bool m_CapturePlayerOnKill = true;
+        [Tooltip("Бот подошёл ударить игрока (атака 'Удар') - как при убийстве: у игрока с начала замаха отбирается управление " +
+                 "(движение, обзор, взаимодействие), камера поворачивается к боту, удар попадает. Управление возвращает сюжет: " +
+                 "реакция сцены 'Player/ReleaseCapture' (PlayerCaptureController.Release).")]
+        [SerializeField] private bool m_CapturePlayerOnHit;
         [Tooltip("Анимации убийства игрока (состояния аниматора из профиля анимаций бота), из которых при поимке берётся " +
                  "случайная, если ей хватает места. Ничего не отмечено - случайная из всех анимаций убийства профиля, как " +
                  "раньше. Отмеченных нет в профиле текущего облика или ни одной не хватает места - бот играет действие 'Kill'.")]
@@ -139,6 +154,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         // Проверка места под анимацию убийства: шар такого радиуса на этих высотах (м над полом) и запас по длине.
         private const float KillSpaceRadius = 0.25f;
         private const float KillSpaceMargin = 0.3f;
+        // Лицом по ходу: медленнее этого (м/с) бот стоит - направление скорости не берётся.
+        private const float FaceMinSpeed = 0.1f;
         private static readonly float[] s_KillSpaceHeights = { 0.4f, 1.1f };
         private float m_PoseBlendSeconds = PoseBlendSeconds;
         private bool m_IsPosed;
@@ -384,13 +401,18 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_AngerMeter?.Tick(m_Blackboard.CanSeePlayer, m_Blackboard.ZoneInfectionLevel, deltaTime);
 
             // В проёме бота ведёт анимация прохода, состояние поведения ждёт.
-            if (m_Doorway.IsActive || m_Doorway.TryStart(m_Blackboard, CurrentProfile, m_AnimatorDriver))
+            if (m_Doorway.IsActive || m_UseDoorwayAnimations && m_Doorway.TryStart(m_Blackboard, CurrentProfile, m_AnimatorDriver))
             {
                 m_Doorway.Tick(m_Blackboard, deltaTime);
             }
             else
             {
                 m_StateMachine.Tick(deltaTime);
+            }
+
+            if (m_FaceMoveDirection)
+            {
+                FaceMoveDirection(deltaTime);
             }
 
             m_CurrentSpeed = 0f;
@@ -470,6 +492,30 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_PoseToRotation = transform.rotation;
             m_PoseBlendSeconds = PoseBlendSeconds;
             m_PoseBlend = 0f;
+        }
+
+        /// <summary>
+        /// Лицом по ходу: тело поворачивается к скорости агента не быстрее его Angular Speed.
+        /// В позе и в проёме бота ведут они сами.
+        /// </summary>
+        private void FaceMoveDirection(float deltaTime)
+        {
+            if (!NpcNavigation.IsReady(m_Agent) || m_IsPosed || m_Doorway.IsActive)
+            {
+                return;
+            }
+
+            m_Agent.updateRotation = false;
+            var velocity = m_Agent.velocity;
+            velocity.y = 0f;
+
+            if (velocity.sqrMagnitude < FaceMinSpeed * FaceMinSpeed)
+            {
+                return;
+            }
+
+            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(velocity),
+                m_Agent.angularSpeed * deltaTime);
         }
 
         private void UpdatePose(float deltaTime)
@@ -885,6 +931,35 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         public void CatchPlayer()
         {
             ApplyAttack();
+        }
+
+        /// <summary>
+        /// Бот начинает удар (атака 'Удар', вызывает состояние атаки): если отмечено m_CapturePlayerOnHit - игрок схвачен,
+        /// как при убийстве. true - игрок схвачен этим ударом.
+        /// </summary>
+        public bool TryCapturePlayerOnHit()
+        {
+            if (!m_CapturePlayerOnHit || m_Definition.AttackKind != NpcAttackKind.Hit || IsPlayerCaptured)
+            {
+                return false;
+            }
+
+            if (PlayerCapture == null)
+            {
+                Debug.LogWarning($"[NPC] {name}: у игрока нет PlayerCaptureController - управление перед ударом не отобрано.", this);
+                return false;
+            }
+
+            PlayerCapture.Capture(transform);
+            LogDebug("схватил игрока перед ударом");
+            return true;
+        }
+
+        /// <summary>Бота перебили до удара - отпустить игрока, схваченного в начале удара.</summary>
+        public void ReleaseCapturedPlayer()
+        {
+            PlayerCapture?.Release();
+            LogDebug("удара не было - отпустил игрока");
         }
 
         private void RaisePlayerHit()

@@ -9,6 +9,7 @@ namespace Game.Scripts.NPC.Runtime.States
     ///    убежать нельзя; дальше NpcController: управление у игрока отбирается, поедание, затемнение, загрузка.
     ///  - Удар: через AttackHitDelay (замах) удар попадает, если игрок всё ещё рядом; отбежал - промах, погоня дальше.
     ///    После удара бот по AfterHit стоит и ждёт команды, возвращается к спокойному поведению или гонится дальше.
+    ///    С галочкой бота "схватить перед ударом" игрок схвачен с начала замаха, как при убийстве, и удар попадает.
     /// </summary>
     public class NpcAttackState : NpcState
     {
@@ -18,6 +19,7 @@ namespace Game.Scripts.NPC.Runtime.States
         private float m_Time;
         private bool m_IsResolved;
         private bool m_IsLanded;
+        private bool m_HasCapturedPlayer;
 
         public override NpcStateId Id => NpcStateId.Attack;
 
@@ -28,6 +30,7 @@ namespace Game.Scripts.NPC.Runtime.States
             m_IsLanded = false;
             NpcNavigation.Halt(blackboard.Agent);
             blackboard.Controller.PlayAnimationSound("Attack");
+            m_HasCapturedPlayer = blackboard.Controller.TryCapturePlayerOnHit();
         }
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
@@ -63,7 +66,8 @@ namespace Game.Scripts.NPC.Runtime.States
                 bool isInReach = blackboard.DistanceToPlayer <= definition.CatchDistance + ReachTolerance;
                 bool knowsWherePlayerIs = blackboard.CanSeePlayer || blackboard.IsHunting;
 
-                if (isInReach && knowsWherePlayerIs)
+                // Схваченный игрок не убежит - удар попадает.
+                if (m_HasCapturedPlayer || isInReach && knowsWherePlayerIs)
                 {
                     m_IsLanded = true;
                     blackboard.Controller.ApplyAttack();
@@ -108,6 +112,14 @@ namespace Game.Scripts.NPC.Runtime.States
         public override void Exit(NpcBlackboard blackboard)
         {
             NpcNavigation.SetStopped(blackboard.Agent, false);
+
+            // Бота перебили до удара - схваченного в начале удара игрока отпускаем.
+            if (m_HasCapturedPlayer && !m_IsLanded)
+            {
+                blackboard.Controller.ReleaseCapturedPlayer();
+            }
+
+            m_HasCapturedPlayer = false;
         }
     }
 }

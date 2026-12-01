@@ -434,7 +434,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Inventory.External.Controllers.InventorySaveController
   m_FileName: inventory.json
   m_LoadOnStart: 1
-  m_ItemCatalog: {fileID: 11400000, guid: f42b1b741ba1b3748a5ee64b93d9991c, type: 2}
 --- !u!224 &437179153 stripped
 RectTransform:
   m_CorrespondingSourceObject: {fileID: 5324873869610730757, guid: 398aefd3bce3ab349ae3b2d4ce6e31a1, type: 3}
@@ -1013,6 +1012,23 @@ MonoBehaviour:
             m_StringArgument: 
             m_BoolArgument: 1
           m_CallState: 2
+  - Key: Player/ReleaseCapture
+    Response:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 1458957802}
+          m_TargetAssemblyTypeName: Game.Scripts.Player.External.Controllers.PlayerCaptureController,
+            Assembly-CSharp
+          m_MethodName: Release
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: 
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
 --- !u!4 &922746701
 Transform:
   m_ObjectHideFlags: 0
@@ -1579,6 +1595,17 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 793bbd9aa368e8545a0ac0d29604fc21, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::PlayerMovementStateMachine
+--- !u!114 &1458957802 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 6946068589895065150, guid: a5fd43f0dea89fb4ab76506b739b4229, type: 3}
+  m_PrefabInstance: {fileID: 1458957798}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1458957799}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: fb4dec0a2d0beb1448dee89a75d22ec0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Player.External.Controllers.PlayerCaptureController
 --- !u!114 &1485878864
 MonoBehaviour:
   m_ObjectHideFlags: 0

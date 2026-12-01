@@ -54,10 +54,11 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_Obstacle.carveOnlyStationary = false;
 
             // Размер - по коллайдеру двери (полотно в закрытом положении), толще стены, чтобы проём точно перекрылся.
+            // Минимумы - в метрах: дверь из импортированной модели бывает в масштабе ~100, и 0.5 её единиц - десятки метров.
             if (TryGetComponent(out BoxCollider box))
             {
                 m_Obstacle.center = box.center;
-                m_Obstacle.size = new Vector3(Mathf.Max(box.size.x, 0.5f), box.size.y, Mathf.Max(box.size.z, 0.5f));
+                m_Obstacle.size = Vector3.Max(box.size, ToLocalSize(holder.transform, new Vector3(0.5f, 0.5f, 0.5f)));
             }
             else if (TryGetComponent(out Collider other))
             {
@@ -65,7 +66,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 holder.transform.position = bounds.center;
                 holder.transform.rotation = Quaternion.identity;
                 m_Obstacle.center = Vector3.zero;
-                m_Obstacle.size = Vector3.Max(bounds.size, new Vector3(0.5f, 1f, 0.5f));
+                m_Obstacle.size = ToLocalSize(holder.transform, Vector3.Max(bounds.size, new Vector3(0.5f, 1f, 0.5f)));
             }
 
             m_Obstacle.enabled = false;
@@ -86,6 +87,19 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
 
             m_Obstacle.enabled = isLocked && m_IsRequested;
+        }
+
+        /// <summary>
+        /// Размер в метрах -> в единицах объекта: NavMeshObstacle умножает свой размер на масштаб объекта (holder - дочерний у двери).
+        /// </summary>
+        private static Vector3 ToLocalSize(Transform holder, Vector3 worldSize)
+        {
+            var scale = holder.lossyScale;
+
+            return new Vector3(
+                worldSize.x / Mathf.Max(Mathf.Abs(scale.x), 0.0001f),
+                worldSize.y / Mathf.Max(Mathf.Abs(scale.y), 0.0001f),
+                worldSize.z / Mathf.Max(Mathf.Abs(scale.z), 0.0001f));
         }
 
         private void OnDestroy()

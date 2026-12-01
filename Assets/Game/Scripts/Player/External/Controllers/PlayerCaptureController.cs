@@ -92,6 +92,12 @@ namespace Game.Scripts.Player.External.Controllers
             m_Attacker = null;
             m_ViewAnchor.Value = null;
 
+            // Взгляд по вертикали - как до поимки: его помнит камера игрока, иначе при первом движении мыши вид дёрнется.
+            if (CameraTransform != null)
+            {
+                CameraTransform.localRotation = m_StartPitch;
+            }
+
             if (m_Movement != null)
             {
                 m_Movement.SetCanMovement(true);

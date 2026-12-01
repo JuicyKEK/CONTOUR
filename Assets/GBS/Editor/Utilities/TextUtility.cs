@@ -78,7 +78,8 @@ public static class TextUtility
         {
             char currentTextCharacter = textCharacters[currentCharacterIndex];
 
-            if (!char.IsLetterOrDigit(currentTextCharacter) && !currentTextCharacter.IsWhitespace())
+            // Нижнее подчёркивание оставляем: его можно ставить в имени графа.
+            if (!char.IsLetterOrDigit(currentTextCharacter) && !currentTextCharacter.IsWhitespace() && currentTextCharacter != '_')
             {
                 continue;
             }

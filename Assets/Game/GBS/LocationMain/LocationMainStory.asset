@@ -21,7 +21,6 @@ MonoBehaviour:
   - rid: 155225076072710147
   - rid: 155225076072710148
   - rid: 155225076072710149
-  - rid: 155225076072710150
   - rid: 155225076072710151
   - rid: 155225076072710152
   - rid: 155225076072710153
@@ -64,15 +63,11 @@ MonoBehaviour:
     m_ToPortId: in
   - m_FromNodeId: 3bdfcca9-71f3-4c2a-8bf3-416cef0f6a4e
     m_FromPortId: 445e44ab-8939-4b6b-be02-127da0388936
-    m_ToNodeId: 5f8c3d02-5b32-45c1-aaba-78d1f7cedd2a
+    m_ToNodeId: 7c2c9d7b-2518-43c3-bdeb-563266442f53
     m_ToPortId: in
   - m_FromNodeId: 5a6a0ac7-3f29-4772-a633-b50a56adfbb6
     m_FromPortId: 28c9814d-fa87-454f-bbcb-c63465cd110f
     m_ToNodeId: 52dea96a-5ac2-49ba-b8f0-3fdeb93c42d5
-    m_ToPortId: in
-  - m_FromNodeId: 5f8c3d02-5b32-45c1-aaba-78d1f7cedd2a
-    m_FromPortId: b83115e4-bf55-4fc4-8b5b-77f3198ebcd1
-    m_ToNodeId: 7c2c9d7b-2518-43c3-bdeb-563266442f53
     m_ToPortId: in
   - m_FromNodeId: 52dea96a-5ac2-49ba-b8f0-3fdeb93c42d5
     m_FromPortId: 74678ada-a764-4ecd-9247-7c7ab5289e46
@@ -213,21 +208,6 @@ MonoBehaviour:
           m_BranchName: "\u0418\u0433\u0440\u043E\u043A\u0443 \u0432\u0442\u0430\u0449\u0438\u043B\u0438"
           m_InlineCondition:
             rid: 155225076072710181
-    - rid: 155225076072710150
-      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
-      data:
-        m_Id: 5f8c3d02-5b32-45c1-aaba-78d1f7cedd2a
-        m_NodeName: "1.5.2 \u041F\u0440\u043E\u0432\u0435\u0440\u043A\u0430 \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u043E\u0432"
-        m_Position: {x: 2520, y: 320}
-        m_Actions:
-        - rid: 155225076072710182
-        - rid: 155225076072710206
-        m_Branches:
-        - m_Id: b83115e4-bf55-4fc4-8b5b-77f3198ebcd1
-          m_BranchName: "\u0418\u0433\u0440\u043E\u043A \u043F\u0441\u043E\u043C\u043E\u0442\u0440\u0435\u043B
-            \u0434\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B"
-          m_InlineCondition:
-            rid: 155225076072710183
     - rid: 155225076072710151
       type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
       data:
@@ -248,9 +228,7 @@ MonoBehaviour:
         m_NodeName: "1.6.2 \u0414\u043E\u043A\u0443\u043C\u0435\u043D\u0442\u044B
           \u043F\u0440\u043E\u0432\u0435\u0440\u0435\u043D\u044B"
         m_Position: {x: 2940, y: 320}
-        m_Actions:
-        - rid: 155225076072710186
-        - rid: 155225076072710207
+        m_Actions: []
         m_Branches:
         - m_Id: b2358b5c-477f-40de-a316-63d3429ed83b
           m_BranchName: "\u0418\u0433\u0440\u043E\u043A \u043E\u0442\u043A\u0440\u044B\u043B
@@ -264,6 +242,7 @@ MonoBehaviour:
         m_NodeName: "1.7.1 \u041F\u043E\u0441\u043B\u0435\u0434\u0441\u0442\u0432\u0438\u044F"
         m_Position: {x: 3360, y: 0}
         m_Actions:
+        - rid: 801378646651830418
         - rid: 155225076072710188
         - rid: 155225076072710189
         m_Branches:
@@ -356,6 +335,7 @@ MonoBehaviour:
         m_Id: bc98409d-68ae-41a8-8ac3-a916e218ad8a
         m_NodeName: End
         m_Position: {x: 5460, y: 0}
+        m_OutcomeKey: 
         m_OnCompleteActions: []
     - rid: 155225076072710163
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
@@ -446,15 +426,6 @@ MonoBehaviour:
       data:
         m_Key: LocationMain/GasWorker/CaughtPlayer
         m_OnlyAfterNodeEnter: 1
-    - rid: 155225076072710182
-      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
-      data:
-        m_Key: LocationMain/Documents/Show
-    - rid: 155225076072710183
-      type: {class: SignalRaised, ns: GBS.Steps, asm: GBS}
-      data:
-        m_Key: LocationMain/Documents/Closed
-        m_OnlyAfterNodeEnter: 1
     - rid: 155225076072710184
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
@@ -463,10 +434,6 @@ MonoBehaviour:
       type: {class: AfterDelay, ns: GBS.Steps, asm: GBS}
       data:
         m_Seconds: 1
-    - rid: 155225076072710186
-      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
-      data:
-        m_Key: LocationMain/Documents/Hide
     - rid: 155225076072710187
       type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
       data:
@@ -561,16 +528,12 @@ MonoBehaviour:
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
         m_Key: Player/Unfreeze
-    - rid: 155225076072710206
-      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
-      data:
-        m_Key: Player/ShowCursor
-    - rid: 155225076072710207
-      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
-      data:
-        m_Key: Player/HideCursor
     - rid: 155225076072710208
       type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
       data:
         m_Key: LocationMain/Loaded
         m_Expected: 1
+    - rid: 801378646651830418
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Player/ReleaseCapture

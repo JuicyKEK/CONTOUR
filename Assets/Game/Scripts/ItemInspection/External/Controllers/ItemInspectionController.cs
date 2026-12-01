@@ -28,7 +28,8 @@ namespace Game.Scripts.ItemInspection.Controllers
     /// 3. Копию рисует отдельная камера (Overlay), которую на время осмотра ставят в стек основной камеры, - поэтому
     ///    предмет не размыт и не проваливается в стены. Основная камера перестаёт видеть слой предмета, а её
     ///    картинку размывает Volume с глубиной резкости (вес плавно растёт до 1).
-    /// 4. Снизу - название предмета, подсказка и кнопка "Принять". Зажав ЛКМ и двигая мышь, предмет крутят.
+    /// 4. Снизу - название предмета, подсказка и кнопка "Принять". Зажав ЛКМ и двигая мышь, предмет крутят,
+    ///    колёсиком мыши - приближают и отдаляют.
     /// 5. По Esc или кнопке "Принять" предмет уменьшается и улетает (к панели инвентаря, см. Fly Target); когда
     ///    долетел - объект на сцене снова виден, вызывается onFinished, всё возвращается как было.
     ///    Осмотр через <see cref="TryInspectAndReturn"/> (документы в руке бота) - предмет не улетает, а возвращается
@@ -89,6 +90,17 @@ namespace Game.Scripts.ItemInspection.Controllers
         [Tooltip("Скорость вращения предмета мышью, градусов на пиксель (при высоте экрана 1080).")]
         [SerializeField, Min(0f)] private float m_RotateSpeed = 0.35f;
 
+        [Header("Приближение колёсиком")]
+        [Tooltip("Во сколько раз предмет можно уменьшить колёсиком мыши (1 - размер при осмотре).")]
+        [SerializeField, Range(0.1f, 1f)] private float m_MinZoom = 0.5f;
+        [Tooltip("Во сколько раз предмет можно увеличить колёсиком мыши (1 - размер при осмотре). Слишком большое " +
+                 "значение - предмет упрётся в камеру и обрежется.")]
+        [SerializeField, Range(1f, 4f)] private float m_MaxZoom = 2.5f;
+        [Tooltip("На сколько меняется размер предмета за один щелчок колёсика: 0.15 - на 15 %.")]
+        [SerializeField, Range(0.01f, 1f)] private float m_ZoomStep = 0.15f;
+        [Tooltip("За сколько секунд размер плавно догоняет колёсико (по реальному времени).")]
+        [SerializeField, Min(0f)] private float m_ZoomSmoothTime = 0.1f;
+
         [Header("Анимация")]
         [Tooltip("Сколько секунд предмет летит к камере (размытие и подпись появляются за то же время).")]
         [SerializeField, Min(0.01f)] private float m_FlyInDuration = 0.45f;
@@ -141,6 +153,10 @@ namespace Game.Scripts.ItemInspection.Controllers
         private float m_BlurWeight;
 
         private bool m_IsDragging;
+        // Приближение колёсиком - множитель к m_ToScale: текущий и тот, к которому он плавно идёт.
+        private float m_Zoom = 1f;
+        private float m_TargetZoom = 1f;
+        private float m_ZoomVelocity;
 
         public bool IsInspecting => m_Phase != Phase.None;
 
@@ -228,6 +244,9 @@ namespace Game.Scripts.ItemInspection.Controllers
 
             m_View.Show(string.IsNullOrEmpty(displayName) ? source.name : displayName);
             m_IsDragging = false;
+            m_Zoom = 1f;
+            m_TargetZoom = 1f;
+            m_ZoomVelocity = 0f;
             PlayFlyIn();
             return true;
         }
@@ -249,6 +268,7 @@ namespace Game.Scripts.ItemInspection.Controllers
             if (m_Phase == Phase.Inspect)
             {
                 UpdateRotation();
+                UpdateZoom();
             }
         }
 
@@ -299,9 +319,10 @@ namespace Game.Scripts.ItemInspection.Controllers
                 return;
             }
 
+            // Размер в конце полёта не зависит от приближения колёсиком.
             m_Sequence = DOTween.Sequence()
                 .Join(m_Item.DOMove(GetFlyTargetWorldPoint(), m_FlyOutDuration).SetEase(Ease.InQuad))
-                .Join(m_Item.DOScale(m_Item.localScale.x * m_EndScale, m_FlyOutDuration).SetEase(Ease.InQuad))
+                .Join(m_Item.DOScale(m_Item.localScale.x / m_Zoom * m_EndScale, m_FlyOutDuration).SetEase(Ease.InQuad))
                 .Join(DOTween.To(() => m_BlurWeight, SetBlur, 0f, m_FlyOutDuration).SetEase(Ease.Linear))
                 .Join(m_View.Fade(0f, m_FlyOutDuration * 0.3f))
                 .SetUpdate(true)
@@ -356,6 +377,30 @@ namespace Game.Scripts.ItemInspection.Controllers
             // Мышь вправо - ближняя к игроку сторона предмета уходит вправо, мышь вверх - вверх.
             m_Item.Rotate(cameraTransform.up, -delta.x * speed, Space.World);
             m_Item.Rotate(cameraTransform.right, delta.y * speed, Space.World);
+        }
+
+        private void UpdateZoom()
+        {
+            var mouse = Mouse.current;
+
+            if (mouse == null)
+            {
+                return;
+            }
+
+            // Щелчок колёсика - 1 (или 120 в Windows, если в настройках Input System Scroll Delta Behavior - платформенный
+            // диапазон): за кадр больше одного щелчка не считается.
+            float notches = Mathf.Clamp(mouse.scroll.ReadValue().y, -1f, 1f);
+
+            // Колёсико от себя - предмет крупнее (ближе), на себя - мельче.
+            if (notches != 0f)
+            {
+                m_TargetZoom = Mathf.Clamp(m_TargetZoom * Mathf.Pow(1f + m_ZoomStep, notches), m_MinZoom, m_MaxZoom);
+            }
+
+            m_Zoom = Mathf.SmoothDamp(m_Zoom, m_TargetZoom, ref m_ZoomVelocity, m_ZoomSmoothTime, Mathf.Infinity,
+                Time.unscaledDeltaTime);
+            m_Item.localScale = Vector3.one * (m_ToScale * m_Zoom);
         }
 
         private void Finish()
