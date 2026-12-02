@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Game.Scripts.LocationScene.Runtime.Controllers;
 using Game.Scripts.LocationScene.Runtime.Data;
+using Game.Scripts.ShaderPrewarm.External.Controllers;
 using JuicyDI;
 using JuicyDI.Attributes;
 using UnityEngine;
@@ -47,6 +48,9 @@ namespace Game.Scripts.LocationScene.External.Controllers
         [SerializeField] private GameObject m_LoadingScreen;
         [Tooltip("Прогрев шейдеров за экраном загрузки (при первом старте за запуск игры). Можно не назначать.")]
         [SerializeField] private ShaderWarmupController m_ShaderWarmup;
+        [Tooltip("Показ эффектов заражения стартовых сцен скрытой камере за экраном загрузки (ShaderPrewarmController). " +
+                 "Можно не назначать.")]
+        [SerializeField] private ShaderPrewarmController m_ShaderPrewarm;
 
         private readonly List<LocationSceneStarter> m_SceneStarters = new();
 
@@ -123,7 +127,11 @@ namespace Game.Scripts.LocationScene.External.Controllers
 
             m_LocationSceneController.CompleteStart();
 
-            await shaderWarmup;
+            // Эффекты заражения стартовых сцен показываются скрытой камере тоже за экраном загрузки: иначе драйвер
+            // собирал бы их шейдеры при первом плавлении или разрастании.
+            var effectsPrewarm = m_ShaderPrewarm != null ? m_ShaderPrewarm.PrewarmStartAsync(token) : UniTask.CompletedTask;
+
+            await UniTask.WhenAll(shaderWarmup, effectsPrewarm);
             SetLoadingScreenVisible(false);
         }
 

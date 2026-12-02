@@ -4,6 +4,8 @@ using DG.Tweening;
 using Game.Scripts.InfectionZone.External.Controllers;
 using Game.Scripts.InfectionZone.Runtime.Controllers;
 using Game.Scripts.InfectionZone.Runtime.Interfaces;
+using Game.Scripts.ShaderPrewarm.Runtime.Data;
+using Game.Scripts.ShaderPrewarm.Runtime.Interfaces;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;
@@ -26,9 +28,11 @@ namespace Game.Scripts.InfectionZone.External.View
     /// Копии материалов и пузыри готовятся заранее: когда запускается сцена локации (MethodStart - и у выключенных
     /// аномалий), по одному объекту за кадр (<see cref="InfectionEffectPreparation"/>). В момент очистки остаётся
     /// подменить материалы и запустить анимацию. Не подготовлено (сцена без ядра игры) - всё создаётся при плавлении.
+    /// Подготовленное плавление сразу встаёт в очередь камеры прогрева (<see cref="IShaderPrewarmService"/>): его
+    /// материалы и пузыри один раз рисуются невидимо, и драйвер собирает их шейдеры не в момент очистки.
     /// </summary>
     [JDIMonoController]
-    public class InfectionCleanupMeltView : MonoBehaviour, IInfectionObjectAnimation, ISequence
+    public class InfectionCleanupMeltView : MonoBehaviour, IInfectionObjectAnimation, ISequence, IShaderPrewarmSource
     {
         private static readonly int s_Progress = Shader.PropertyToID("_CleanseProgress");
         private static readonly int s_BaseMap = Shader.PropertyToID("_BaseMap");
@@ -109,6 +113,14 @@ namespace Game.Scripts.InfectionZone.External.View
         /// Объект сейчас плавится.
         /// </summary>
         public bool IsPlaying => m_Tween != null;
+
+        public string PrewarmLabel => "плавление";
+
+        /// <summary>
+        /// Плавление подготовлено и ещё не шло: объект не плавится и не очищен.
+        /// </summary>
+        public bool IsPrewarmReady => this != null && m_Tween == null && (m_Prepared.Count > 0 || m_PreparedBubbles != null)
+                                      && (m_Cleanup == null || !m_Cleanup.IsCleaned.CurrentValue);
 
         public void MethodInit()
         {
@@ -275,6 +287,45 @@ namespace Game.Scripts.InfectionZone.External.View
             }
 
             Prepare();
+
+            // не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка
+            BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+        }
+
+        public bool TryGetPrewarmBounds(out Bounds bounds)
+        {
+            bounds = default;
+            bool hasBounds = false;
+            foreach (PreparedRenderer prepared in m_Prepared)
+            {
+                ShaderPrewarmBounds.Encapsulate(ref bounds, ref hasBounds, prepared.Renderer, prepared.Mesh);
+            }
+
+            if (!hasBounds)
+            {
+                ShaderPrewarmBounds.Encapsulate(ref bounds, ref hasBounds, new Bounds(transform.position, Vector3.one));
+            }
+
+            return true;
+        }
+
+        // объект с материалами плавления и пузыри - камере прогрева; сам объект не меняется
+        public void Prewarm(IShaderPrewarmContext context)
+        {
+            foreach (PreparedRenderer prepared in m_Prepared)
+            {
+                if (prepared.Renderer != null)
+                {
+                    context.AddMesh(prepared.Renderer, prepared.Mesh, prepared.Melt);
+                }
+            }
+
+            if (m_PreparedBubbles != null)
+            {
+                context.AddParticles(m_PreparedBubbles);
+            }
+
+            context.Render();
         }
 
         // копии материала плавления под материалы каждого рендерера (и выключенных частей тоже) и пузыри

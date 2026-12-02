@@ -578,6 +578,7 @@ MonoBehaviour:
   m_Player: {fileID: 1458957799}
   m_LoadingScreen: {fileID: 644053002}
   m_ShaderWarmup: {fileID: 729019490}
+  m_ShaderPrewarm: {fileID: 2118240510}
 --- !u!1 &644053002
 GameObject:
   m_ObjectHideFlags: 0
@@ -1291,6 +1292,7 @@ Transform:
   - {fileID: 302771938}
   - {fileID: 1379094857}
   - {fileID: 729019489}
+  - {fileID: 2118240509}
   - {fileID: 1585424791}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
@@ -1710,6 +1712,7 @@ MonoBehaviour:
   m_HitchThresholdMs: 50
   m_MemoryLogIntervalSeconds: 10
   m_LogMemoryOnSceneChanges: 1
+  m_LogInEditor: 0
 --- !u!1001 &1616256825
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2188,6 +2191,56 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.InputActionReference
   m_Asset: {fileID: -944628639613478452, guid: 0426fcc89d38c0c49a3b9d509d153979, type: 3}
   m_ActionId: 6b444451-8a00-4d00-a97e-f47457f736a8
+--- !u!1 &2118240508
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2118240509}
+  - component: {fileID: 2118240510}
+  m_Layer: 0
+  m_Name: ShaderPrewarm
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2118240509
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2118240508}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1363198931}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2118240510
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2118240508}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eadf4e2b7f65fa14096d9a0f9c3c4b22, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.ShaderPrewarm.External.Controllers.ShaderPrewarmController
+  m_LayerName: ShaderPrewarm
+  m_TextureSize: 256
+  m_LoadingFrameBudgetMs: 30
+  m_StartTimeoutSeconds: 10
+  m_LogPrewarm: 1
+  m_SeriesPauseSeconds: 10
 --- !u!1001 &7752065708038057023
 PrefabInstance:
   m_ObjectHideFlags: 0

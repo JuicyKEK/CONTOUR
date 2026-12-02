@@ -11,6 +11,11 @@ namespace Game.Scripts.InfectionZone.External.View
     {
         private static int s_LastReservedFrame;
 
+        /// <summary>
+        /// Последний занятый кадр подготовки: пока он не прошёл, кто-то из объектов ещё ждёт своей подготовки.
+        /// </summary>
+        public static int LastReservedFrame => s_LastReservedFrame;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
