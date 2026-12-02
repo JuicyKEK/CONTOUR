@@ -31,7 +31,8 @@ namespace Game.Scripts.Diagnostics.External.Controllers
     /// <summary>
     /// Автоматический обход игры для записи прогрева шейдеров (см. ShaderWarmupController): игра сама показывает
     /// всё, что может увидеть игрок, чтобы запись (-traceShaders) собрала все состояния шейдеров. Запуск билда:
-    /// CONTOUR.exe -traceShaders -warmupTour - главное меню сразу запускает игру, обход проходит и закрывает игру.
+    /// CONTOUR.exe -traceShaders -warmupTour - главное меню сразу запускает игру, обход проходит, сохраняет запись и
+    /// закрывает игру.
     /// В редакторе - меню UnityDev/Shaders/Warmup Tour (обход в Play, запись в редакторе не идёт).
     ///
     /// Что делает обход:
@@ -248,7 +249,7 @@ namespace Game.Scripts.Diagnostics.External.Controllers
 
                 EndTour();
                 Log($"обход закончен за {watch.Elapsed.TotalMinutes:F1} мин: {string.Join("; ", m_Report)}. " +
-                    (ShaderWarmupController.IsTracing ? "Запись сохранится при выходе из игры." : "Записи не было."));
+                    SaveShaderTrace());
             }
             catch (OperationCanceledException)
             {
@@ -260,6 +261,13 @@ namespace Game.Scripts.Diagnostics.External.Controllers
             {
                 Debug.LogException(exception, this);
                 Debug.LogError(LogPrefix + "обход прерван ошибкой", this);
+
+                // Записанное до ошибки тоже пригодится - сохраняется до EndTour, чтобы ошибка там запись не потеряла.
+                if (ShaderWarmupController.IsTracing)
+                {
+                    Log(SaveShaderTrace());
+                }
+
                 EndTour();
             }
 
@@ -794,7 +802,10 @@ namespace Game.Scripts.Diagnostics.External.Controllers
                             $"{m_RangeLookCount - looksBefore}, плавлений {m_MeltCount - meltsBefore}, " +
                             $"разрастаний {m_GrowCount - growsBefore}, {watch.Elapsed.TotalSeconds:F0} с";
             m_Report.Add(report);
-            Log("пройдена локация " + report);
+            Log("пройдена локация " + report + (ShaderWarmupController.IsTracing
+                ? $", записано состояний шейдеров: {ShaderWarmupController.TracedStateCount} " +
+                  $"(вариантов {ShaderWarmupController.TracedVariantCount})"
+                : ""));
         }
 
         private void AddTourScene(string scenePath)
@@ -1349,6 +1360,27 @@ namespace Game.Scripts.Diagnostics.External.Controllers
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Сохраняет запись шейдеров сразу, не дожидаясь выхода из игры, и возвращает итог для лога.
+        /// </summary>
+        private static string SaveShaderTrace()
+        {
+            if (!ShaderWarmupController.IsTracing)
+            {
+                return "Записи не было.";
+            }
+
+            if (ShaderWarmupController.SaveTrace())
+            {
+                return $"Запись сохранена: состояний шейдеров {ShaderWarmupController.TracedStateCount}, вариантов " +
+                       $"{ShaderWarmupController.TracedVariantCount} (путь файла - в строке [ShaderWarmup] выше).";
+            }
+
+            return ShaderWarmupController.TracedStateCount == 0
+                ? "Запись ПУСТАЯ (0 состояний шейдеров) - файл не сохранён, прежний файл не перезаписан."
+                : "Запись НЕ сохранена - см. ошибку [ShaderWarmup] выше.";
         }
 
         private void Finish()
