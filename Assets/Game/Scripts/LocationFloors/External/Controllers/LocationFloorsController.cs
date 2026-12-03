@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Text;
 using Game.Scripts.LocationFloors.External.Data;
+using Game.Scripts.LocationFloors.External.View;
 using Game.Scripts.LocationFloors.Runtime.Interfaces;
 using Game.Scripts.LocationScene.Runtime.Data;
 using Game.Scripts.LocationScene.Runtime.Interfaces;
@@ -35,6 +36,11 @@ namespace Game.Scripts.LocationFloors.External.Controllers
     ///
     /// Игра началась в этой локации - нужные этажи включаются сразу, за экраном загрузки. Этаж под ногами игрока,
     /// если он включён не весь (игрок провалился сразу на два этажа), тоже включается сразу.
+    ///
+    /// Фоновые эффекты этажей (пыль в воздухе - LocationFloorEffectView) рисуются только на этаже игрока (пока игрок
+    /// не в локации - на этаже входа), на остальных включённых этажах (соседних, Also Active, Kept Objects) - нет: там
+    /// их всё равно не видно за стенами и перекрытиями, а частицы в поле зрения камеры обрабатываются и сквозь стены.
+    /// Нужны все этажи (Switch Floors выключено или запрошены все этажи) - эффекты рисуются на всех.
     /// Для проверки в Play Mode: контекстное меню компонента - Log State.
     /// </summary>
     [JDIMonoController]
@@ -116,6 +122,9 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         private bool[] m_IsKeepOn = Array.Empty<bool>();
         private float[] m_LastKeepWantedTime = Array.Empty<float>();
         private int[] m_KeptPartCount = Array.Empty<int>();
+        // Фоновые эффекты этажей (индекс - этаж).
+        private LocationFloorEffectView[][] m_FloorEffects = Array.Empty<LocationFloorEffectView[]>();
+        private int m_EffectCount;
         private LocationDefinitionSO m_Location;
         private int m_EntryFloorIndex = -1;
         private int m_PlayerFloor = -1;
@@ -149,6 +158,7 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         {
             CollectFloors();
             CollectParts();
+            CollectEffects();
         }
 
         public void MethodStart()
@@ -266,6 +276,18 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             }
 
             MarkKeptParts();
+        }
+
+        private void CollectEffects()
+        {
+            m_FloorEffects = new LocationFloorEffectView[m_SortedFloors.Count][];
+            m_EffectCount = 0;
+
+            for (int i = 0; i < m_SortedFloors.Count; i++)
+            {
+                m_FloorEffects[i] = m_SortedFloors[i].Root.GetComponentsInChildren<LocationFloorEffectView>(true);
+                m_EffectCount += m_FloorEffects[i].Length;
+            }
         }
 
         /// <summary>
@@ -466,9 +488,41 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                 m_FocusFloor = focus;
                 m_IsAllFloors = isAll;
                 LogWantedFloors();
+                ShowFocusFloorEffects();
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Фоновые эффекты рисуются только на этаже, вокруг которого включены этажи, а когда нужны все этажи - на всех.
+        /// </summary>
+        private void ShowFocusFloorEffects()
+        {
+            if (m_EffectCount == 0)
+            {
+                return;
+            }
+
+            int shownCount = 0;
+
+            for (int floor = 0; floor < m_FloorEffects.Length; floor++)
+            {
+                bool isVisible = m_IsAllFloors || floor == m_FocusFloor;
+
+                foreach (var effect in m_FloorEffects[floor])
+                {
+                    if (effect != null)
+                    {
+                        effect.SetVisible(isVisible);
+                        shownCount += isVisible ? 1 : 0;
+                    }
+                }
+            }
+
+            Log(m_IsAllFloors
+                ? $"фоновые эффекты рисуются на всех этажах: {shownCount}"
+                : $"фоновые эффекты рисуются только на этаже {GetFloorName(m_FocusFloor)}: {shownCount} из {m_EffectCount}");
         }
 
         /// <summary>
@@ -823,7 +877,8 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                 }
 
                 builder.AppendLine($"  {GetFloorName(i)}: пол на высоте {m_Levels[i]:F2} м, нужен: {m_IsWanted[i]}, " +
-                                   $"включён: {m_IsKept[i]}, частей включено {on} из {total}");
+                                   $"включён: {m_IsKept[i]}, частей включено {on} из {total}, фоновых эффектов " +
+                                   $"{m_FloorEffects[i].Length} (рисуются: {m_IsAllFloors || i == m_FocusFloor})");
 
                 if (m_KeptPartCount[i] > 0)
                 {
