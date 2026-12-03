@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Game.Scripts.LocationScene.Runtime.Data;
 using R3;
 using UnityEngine.SceneManagement;
@@ -32,6 +33,17 @@ namespace Game.Scripts.LocationScene.Runtime.Interfaces
         /// Загружена ли сцена локации и готова ли она к игре (её бины зарегистрированы и запущены).
         /// </summary>
         bool IsLocationLoaded(LocationDefinitionSO location);
+
+        /// <summary>
+        /// Сейчас грузится или выгружается хотя бы одна сцена локации или перехода.
+        /// </summary>
+        bool IsSceneOperationRunning { get; }
+
+        /// <summary>
+        /// Пути сцен локаций и переходов, которые сейчас грузятся и выгружаются (для диагностики: что шло в момент
+        /// подвисания). Списки очищаются и заполняются заново.
+        /// </summary>
+        void GetSceneOperations(List<string> loadingScenes, List<string> unloadingScenes);
 
         /// <summary>
         /// Локация загрузилась и готова к игре: в неё можно входить (например, открыть дверь в конце перехода).

@@ -14,7 +14,13 @@ namespace GBS.Save
         public const string FileName = "gbs_story_save.json";
         public const string FolderName = "Saves";
 
-        public static string FilePath => Path.Combine(Application.persistentDataPath, FolderName, FileName);
+        /// <summary>
+        /// Папка сохранений вместо Application.persistentDataPath/Saves (null - обычная). Проект подменяет её на время
+        /// служебных прогонов игры (обход для записи прогрева шейдеров), чтобы они не трогали сохранения игрока.
+        /// </summary>
+        public static string FolderOverride { get; set; }
+
+        public static string FilePath => Path.Combine(FolderOverride ?? Path.Combine(Application.persistentDataPath, FolderName), FileName);
 
         public static bool Exists()
         {

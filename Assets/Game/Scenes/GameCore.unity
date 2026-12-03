@@ -578,6 +578,7 @@ MonoBehaviour:
   m_Player: {fileID: 1458957799}
   m_LoadingScreen: {fileID: 644053002}
   m_ShaderWarmup: {fileID: 729019490}
+  m_ShaderPrewarm: {fileID: 2118240510}
 --- !u!1 &644053002
 GameObject:
   m_ObjectHideFlags: 0
@@ -759,6 +760,7 @@ GameObject:
   m_Component:
   - component: {fileID: 729019489}
   - component: {fileID: 729019490}
+  - component: {fileID: 729019491}
   m_Layer: 0
   m_Name: ShaderWarmup
   m_TagString: Untagged
@@ -796,6 +798,32 @@ MonoBehaviour:
   m_Collections:
   - {fileID: -6766982352335285333, guid: 1f7c42e3c4fd47b4098ecc812cedfad8, type: 3}
   m_LogWarmup: 1
+--- !u!114 &729019491
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 729019488}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f13612f1752972439f85d9451dd7ab7, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Diagnostics.External.Controllers.ShaderWarmupTourController
+  m_GridSpacing: 2.5
+  m_MaxColumnsPerScene: 4000
+  m_FramesPerView: 2
+  m_LookUpPitch: 75
+  m_LookDownPitch: 70
+  m_CrouchEvery: 6
+  m_CycleLantern: 1
+  m_SkipStoryTriggers: 1
+  m_WatchAnimationsToEnd: 1
+  m_LookAtSeconds: 0.5
+  m_LookAtMaxDistance: 12
+  m_MuteAudio: 1
+  m_UnlockFrameRate: 1
+  m_ProgressEvery: 50
 --- !u!114 &793358150
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1264,6 +1292,8 @@ Transform:
   - {fileID: 302771938}
   - {fileID: 1379094857}
   - {fileID: 729019489}
+  - {fileID: 2118240509}
+  - {fileID: 1585424791}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1379094856
@@ -1634,6 +1664,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.InputActionReference
   m_Asset: {fileID: -944628639613478452, guid: 0426fcc89d38c0c49a3b9d509d153979, type: 3}
   m_ActionId: 27c5f898-bc57-4ee1-8800-db469aca5fe3
+--- !u!1 &1585424790
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1585424791}
+  - component: {fileID: 1585424792}
+  m_Layer: 0
+  m_Name: FrameHitchLog
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1585424791
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1585424790}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1363198931}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1585424792
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1585424790}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f360edff57bd2d44984519263168462f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Diagnostics.External.Controllers.FrameHitchLogController
+  m_LogHitches: 1
+  m_HitchThresholdMs: 50
+  m_MemoryLogIntervalSeconds: 10
+  m_LogMemoryOnSceneChanges: 1
+  m_LogInEditor: 0
 --- !u!1001 &1616256825
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2112,6 +2191,56 @@ MonoBehaviour:
   m_EditorClassIdentifier: Unity.InputSystem::UnityEngine.InputSystem.InputActionReference
   m_Asset: {fileID: -944628639613478452, guid: 0426fcc89d38c0c49a3b9d509d153979, type: 3}
   m_ActionId: 6b444451-8a00-4d00-a97e-f47457f736a8
+--- !u!1 &2118240508
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2118240509}
+  - component: {fileID: 2118240510}
+  m_Layer: 0
+  m_Name: ShaderPrewarm
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2118240509
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2118240508}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1363198931}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &2118240510
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2118240508}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eadf4e2b7f65fa14096d9a0f9c3c4b22, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.ShaderPrewarm.External.Controllers.ShaderPrewarmController
+  m_LayerName: ShaderPrewarm
+  m_TextureSize: 256
+  m_LoadingFrameBudgetMs: 30
+  m_StartTimeoutSeconds: 10
+  m_LogPrewarm: 1
+  m_SeriesPauseSeconds: 10
 --- !u!1001 &7752065708038057023
 PrefabInstance:
   m_ObjectHideFlags: 0

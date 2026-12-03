@@ -1,11 +1,18 @@
 ﻿using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using Game.Scripts.InfectionZone.External.Controllers;
 using Game.Scripts.InfectionZone.Runtime.Controllers;
 using Game.Scripts.InfectionZone.Runtime.Interfaces;
+using Game.Scripts.ShaderPrewarm.Runtime.Data;
+using Game.Scripts.ShaderPrewarm.Runtime.Interfaces;
+using JuicyDI;
+using JuicyDI.Attributes;
 using R3;
+using Unity.Collections;
 using UnityEngine;
 using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
 
 namespace Game.Scripts.InfectionZone.External.View
 {
@@ -18,8 +25,14 @@ namespace Game.Scripts.InfectionZone.External.View
     /// Так же исчезает объект из списка <see cref="InfectionRangeObject"/>, когда заражение выходит из его диапазона
     /// (<see cref="IInfectionObjectAnimation"/>); вернулось в диапазон, пока объект плавился, - плавление прерывается,
     /// объект снова целый.
+    /// Копии материалов и пузыри готовятся заранее: когда запускается сцена локации (MethodStart - и у выключенных
+    /// аномалий), по одному объекту за кадр (<see cref="InfectionEffectPreparation"/>). В момент очистки остаётся
+    /// подменить материалы и запустить анимацию. Не подготовлено (сцена без ядра игры) - всё создаётся при плавлении.
+    /// Подготовленное плавление сразу встаёт в очередь камеры прогрева (<see cref="IShaderPrewarmService"/>): его
+    /// материалы и пузыри один раз рисуются невидимо, и драйвер собирает их шейдеры не в момент очистки.
     /// </summary>
-    public class InfectionCleanupMeltView : MonoBehaviour, IInfectionObjectAnimation
+    [JDIMonoController]
+    public class InfectionCleanupMeltView : MonoBehaviour, IInfectionObjectAnimation, ISequence, IShaderPrewarmSource
     {
         private static readonly int s_Progress = Shader.PropertyToID("_CleanseProgress");
         private static readonly int s_BaseMap = Shader.PropertyToID("_BaseMap");
@@ -68,9 +81,20 @@ namespace Game.Scripts.InfectionZone.External.View
         [Tooltip("Насколько ниже объекта искать пол, на который он стечёт, метры.")]
         [SerializeField] private float m_FloorSearch = 4f;
 
+        // материалы плавления, подготовленные заранее под рендерер объекта и его материалы
+        private struct PreparedRenderer
+        {
+            public MeshRenderer Renderer;
+            public Mesh Mesh;
+            public Material[] Sources;
+            public Material[] Melt;
+        }
+
         private readonly CompositeDisposable m_Disposables = new();
         private readonly List<(Renderer renderer, Material[] materials)> m_Originals = new();
         private readonly List<Material> m_MeltMaterials = new();
+        private readonly List<Material> m_CreatedMaterials = new();
+        private readonly List<PreparedRenderer> m_Prepared = new();
         private readonly List<Collider> m_DisabledColliders = new();
         private readonly List<ParticleSystem> m_StoppedParticles = new();
         private readonly List<Vector3> m_BubblePoints = new();
@@ -82,7 +106,33 @@ namespace Game.Scripts.InfectionZone.External.View
         private float m_BubblesPerSecond;
         private float m_BubbleDebt;
         private ParticleSystem m_Bubbles;
+        private ParticleSystem m_PreparedBubbles;
         private Tween m_Tween;
+
+        /// <summary>
+        /// Объект сейчас плавится.
+        /// </summary>
+        public bool IsPlaying => m_Tween != null;
+
+        public string PrewarmLabel => "плавление";
+
+        /// <summary>
+        /// Плавление подготовлено и ещё не шло: объект не плавится и не очищен.
+        /// </summary>
+        public bool IsPrewarmReady => this != null && m_Tween == null && (m_Prepared.Count > 0 || m_PreparedBubbles != null)
+                                      && (m_Cleanup == null || !m_Cleanup.IsCleaned.CurrentValue);
+
+        public void MethodInit()
+        {
+        }
+
+        public void MethodStart()
+        {
+            if (m_MeltMaterial != null)
+            {
+                PrepareLaterAsync().Forget();
+            }
+        }
 
         private void Start()
         {
@@ -137,6 +187,19 @@ namespace Game.Scripts.InfectionZone.External.View
         private void OnDestroy()
         {
             m_Disposables.Dispose();
+
+            foreach (PreparedRenderer prepared in m_Prepared)
+            {
+                DestroyMaterials(prepared.Melt);
+            }
+
+            m_Prepared.Clear();
+
+            if (m_PreparedBubbles != null)
+            {
+                Destroy(m_PreparedBubbles.gameObject);
+                m_PreparedBubbles = null;
+            }
         }
 
         private void OnCleanedChanged(bool isCleaned)
@@ -186,12 +249,18 @@ namespace Game.Scripts.InfectionZone.External.View
             foreach (var original in m_Originals)
             {
                 Mesh mesh = original.renderer.GetComponent<MeshFilter>().sharedMesh;
-                bool triplanar = !mesh.HasVertexAttribute(VertexAttribute.TexCoord0);
-                var melt = new Material[original.materials.Length];
-                for (int i = 0; i < melt.Length; i++)
+                Material[] melt = TakePrepared(original.renderer, mesh, original.materials);
+
+                if (melt == null)
                 {
-                    melt[i] = CreateMeltMaterial(original.materials[i], mesh, triplanar);
-                    m_MeltMaterials.Add(melt[i]);
+                    melt = CreateMeltMaterials(original.materials, mesh);
+                    m_CreatedMaterials.AddRange(melt);
+                }
+
+                foreach (Material material in melt)
+                {
+                    SetMeltBounds(material);
+                    m_MeltMaterials.Add(material);
                 }
 
                 original.renderer.sharedMaterials = melt;
@@ -204,6 +273,135 @@ namespace Game.Scripts.InfectionZone.External.View
                 .SetEase(Ease.Linear)
                 .OnUpdate(EmitBubbles)
                 .OnComplete(OnMelted);
+        }
+
+        // подготовка ждёт своего кадра, чтобы не удлинять кадр загрузки локации
+        private async UniTaskVoid PrepareLaterAsync()
+        {
+            await UniTask.DelayFrame(InfectionEffectPreparation.ReserveFrameDelay());
+
+            // пока ждали, сцену могли выгрузить, а объект - уже начать плавить
+            if (this == null || m_Tween != null)
+            {
+                return;
+            }
+
+            Prepare();
+
+            // не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка
+            BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+        }
+
+        public bool TryGetPrewarmBounds(out Bounds bounds)
+        {
+            bounds = default;
+            bool hasBounds = false;
+            foreach (PreparedRenderer prepared in m_Prepared)
+            {
+                ShaderPrewarmBounds.Encapsulate(ref bounds, ref hasBounds, prepared.Renderer, prepared.Mesh);
+            }
+
+            if (!hasBounds)
+            {
+                ShaderPrewarmBounds.Encapsulate(ref bounds, ref hasBounds, new Bounds(transform.position, Vector3.one));
+            }
+
+            return true;
+        }
+
+        // объект с материалами плавления и пузыри - камере прогрева; сам объект не меняется
+        public void Prewarm(IShaderPrewarmContext context)
+        {
+            foreach (PreparedRenderer prepared in m_Prepared)
+            {
+                if (prepared.Renderer != null)
+                {
+                    context.AddMesh(prepared.Renderer, prepared.Mesh, prepared.Melt);
+                }
+            }
+
+            if (m_PreparedBubbles != null)
+            {
+                context.AddParticles(m_PreparedBubbles);
+            }
+
+            context.Render();
+        }
+
+        // копии материала плавления под материалы каждого рендерера (и выключенных частей тоже) и пузыри
+        private void Prepare()
+        {
+            foreach (MeshRenderer meshRenderer in GetComponentsInChildren<MeshRenderer>(true))
+            {
+                MeshFilter filter = meshRenderer.GetComponent<MeshFilter>();
+                if (!meshRenderer.enabled || filter == null || filter.sharedMesh == null || FindPrepared(meshRenderer) >= 0)
+                {
+                    continue;
+                }
+
+                Material[] sources = meshRenderer.sharedMaterials;
+                m_Prepared.Add(new PreparedRenderer
+                {
+                    Renderer = meshRenderer,
+                    Mesh = filter.sharedMesh,
+                    Sources = sources,
+                    Melt = CreateMeltMaterials(sources, filter.sharedMesh)
+                });
+            }
+
+            if (m_BubblesPrefab != null && m_PreparedBubbles == null)
+            {
+                m_PreparedBubbles = CreateBubbles(transform.position);
+                m_PreparedBubbles.gameObject.SetActive(false);
+
+                // в сцену самой аномалии: выгрузится вместе с ней
+                if (gameObject.scene.IsValid() && gameObject.scene.isLoaded)
+                {
+                    SceneManager.MoveGameObjectToScene(m_PreparedBubbles.gameObject, gameObject.scene);
+                }
+            }
+        }
+
+        private int FindPrepared(Renderer target)
+        {
+            for (int i = 0; i < m_Prepared.Count; i++)
+            {
+                if (m_Prepared[i].Renderer == target)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
+        }
+
+        // подготовленные материалы годятся, только если у рендерера тот же меш и те же материалы, что при подготовке
+        private Material[] TakePrepared(Renderer target, Mesh mesh, Material[] sources)
+        {
+            int index = FindPrepared(target);
+            if (index < 0)
+            {
+                return null;
+            }
+
+            PreparedRenderer prepared = m_Prepared[index];
+            if (prepared.Mesh == mesh && prepared.Sources.Length == sources.Length)
+            {
+                bool isSame = true;
+                for (int i = 0; i < sources.Length && isSame; i++)
+                {
+                    isSame = prepared.Sources[i] == sources[i];
+                }
+
+                if (isSame)
+                {
+                    return prepared.Melt;
+                }
+            }
+
+            DestroyMaterials(prepared.Melt);
+            m_Prepared.RemoveAt(index);
+            return null;
         }
 
         private bool CollectRenderers()
@@ -283,6 +481,19 @@ namespace Game.Scripts.InfectionZone.External.View
             return floor;
         }
 
+        private Material[] CreateMeltMaterials(Material[] sources, Mesh mesh)
+        {
+            bool triplanar = !mesh.HasVertexAttribute(VertexAttribute.TexCoord0);
+            var melt = new Material[sources.Length];
+            for (int i = 0; i < melt.Length; i++)
+            {
+                melt[i] = CreateMeltMaterial(sources[i], mesh, triplanar);
+            }
+
+            return melt;
+        }
+
+        // всё, что зависит только от материала и меша; границы плавления (зависят от пола) - в SetMeltBounds
         private Material CreateMeltMaterial(Material source, Mesh mesh, bool triplanar)
         {
             var material = new Material(m_MeltMaterial);
@@ -330,10 +541,14 @@ namespace Game.Scripts.InfectionZone.External.View
 
             material.SetVector(s_BoundsMin, mesh.bounds.min);
             material.SetVector(s_BoundsMax, mesh.bounds.max);
+            return material;
+        }
+
+        private void SetMeltBounds(Material material)
+        {
             material.SetVector(s_MeltBoundsMin, new Vector4(m_Bounds.min.x, m_FloorY, m_Bounds.min.z, 1f));
             material.SetVector(s_MeltBoundsMax, m_Bounds.max);
             material.SetFloat(s_Progress, 0f);
-            return material;
         }
 
         private void SetProgress(float value)
@@ -387,13 +602,8 @@ namespace Game.Scripts.InfectionZone.External.View
                     continue;
                 }
 
-                Vector3[] vertices = mesh.vertices;
-                int step = Mathf.Max(1, vertices.Length * m_Originals.Count / BubblePointCount);
-                for (int i = Random.Range(0, step); i < vertices.Length; i += step)
-                {
-                    Vector3 world = original.renderer.transform.TransformPoint(vertices[i]);
-                    m_BubblePoints.Add(new Vector3(centre.x + (world.x - centre.x) * scale, surface, centre.z + (world.z - centre.z) * scale));
-                }
+                int step = Mathf.Max(1, mesh.vertexCount * m_Originals.Count / BubblePointCount);
+                AddBubblePoints(original.renderer.transform, mesh, step, centre, surface, scale);
             }
 
             if (m_BubblePoints.Count == 0)
@@ -403,6 +613,48 @@ namespace Game.Scripts.InfectionZone.External.View
 
             float area = m_Bounds.size.x * m_Bounds.size.z * scale * scale * 0.5f;
             m_BubblesPerSecond = Mathf.Min(area * m_BubblesPerSquareMeter, m_MaxBubblesPerSecond);
+        }
+
+        // Каждая step-я вершина. Читается прямо из данных меша, без копии всех вершин (у наростов их сотни тысяч);
+        // позиции не во float - копией, как раньше.
+        private void AddBubblePoints(Transform meshTransform, Mesh mesh, int step, Vector3 centre, float surface, float scale)
+        {
+            int start = Random.Range(0, step);
+
+            using (Mesh.MeshDataArray dataArray = Mesh.AcquireReadOnlyMeshData(mesh))
+            {
+                Mesh.MeshData data = dataArray[0];
+                int stream = data.GetVertexAttributeStream(VertexAttribute.Position);
+                int offset = data.GetVertexAttributeOffset(VertexAttribute.Position);
+                int stride = stream >= 0 ? data.GetVertexBufferStride(stream) : 0;
+
+                if (stream >= 0 && data.GetVertexAttributeFormat(VertexAttribute.Position) == VertexAttributeFormat.Float32
+                    && data.GetVertexAttributeDimension(VertexAttribute.Position) >= 3 && offset % 4 == 0 && stride % 4 == 0)
+                {
+                    NativeArray<float> floats = data.GetVertexData<float>(stream);
+                    int floatStride = stride / 4;
+                    int floatOffset = offset / 4;
+                    for (int i = start; i < data.vertexCount; i += step)
+                    {
+                        int index = i * floatStride + floatOffset;
+                        var vertex = new Vector3(floats[index], floats[index + 1], floats[index + 2]);
+                        AddBubblePoint(meshTransform.TransformPoint(vertex), centre, surface, scale);
+                    }
+
+                    return;
+                }
+            }
+
+            Vector3[] vertices = mesh.vertices;
+            for (int i = start; i < vertices.Length; i += step)
+            {
+                AddBubblePoint(meshTransform.TransformPoint(vertices[i]), centre, surface, scale);
+            }
+        }
+
+        private void AddBubblePoint(Vector3 world, Vector3 centre, float surface, float scale)
+        {
+            m_BubblePoints.Add(new Vector3(centre.x + (world.x - centre.x) * scale, surface, centre.z + (world.z - centre.z) * scale));
         }
 
         private void EmitBubbles()
@@ -419,11 +671,18 @@ namespace Game.Scripts.InfectionZone.External.View
 
             if (m_Bubbles == null)
             {
-                m_Bubbles = Instantiate(m_BubblesPrefab, m_Bounds.center, Quaternion.identity);
-                ParticleSystem.EmissionModule emission = m_Bubbles.emission;
-                emission.enabled = false;
-                ParticleSystem.MainModule main = m_Bubbles.main;
-                main.maxParticles = Mathf.Max(main.maxParticles, Mathf.CeilToInt(m_MaxBubblesPerSecond * 2f));
+                if (m_PreparedBubbles != null)
+                {
+                    m_Bubbles = m_PreparedBubbles;
+                    m_PreparedBubbles = null;
+                    m_Bubbles.transform.SetPositionAndRotation(m_Bounds.center, Quaternion.identity);
+                    m_Bubbles.gameObject.SetActive(true);
+                }
+                else
+                {
+                    m_Bubbles = CreateBubbles(m_Bounds.center);
+                }
+
                 m_Bubbles.Play(true);
             }
 
@@ -438,6 +697,16 @@ namespace Game.Scripts.InfectionZone.External.View
                 emit.position = point;
                 m_Bubbles.Emit(emit, 1);
             }
+        }
+
+        private ParticleSystem CreateBubbles(Vector3 position)
+        {
+            ParticleSystem bubbles = Instantiate(m_BubblesPrefab, position, Quaternion.identity);
+            ParticleSystem.EmissionModule emission = bubbles.emission;
+            emission.enabled = false;
+            ParticleSystem.MainModule main = bubbles.main;
+            main.maxParticles = Mathf.Max(main.maxParticles, Mathf.CeilToInt(m_MaxBubblesPerSecond * 2f));
+            return bubbles;
         }
 
         private void StopBubbles()
@@ -470,11 +739,9 @@ namespace Game.Scripts.InfectionZone.External.View
             }
 
             m_Originals.Clear();
-            foreach (Material material in m_MeltMaterials)
-            {
-                Destroy(material);
-            }
-
+            // подготовленные заранее материалы остаются до следующего плавления, созданные при плавлении - удаляются
+            DestroyMaterials(m_CreatedMaterials);
+            m_CreatedMaterials.Clear();
             m_MeltMaterials.Clear();
             foreach (Collider collider in m_DisabledColliders)
             {
@@ -486,6 +753,17 @@ namespace Game.Scripts.InfectionZone.External.View
 
             m_DisabledColliders.Clear();
             m_StoppedParticles.Clear();
+        }
+
+        private static void DestroyMaterials(IEnumerable<Material> materials)
+        {
+            foreach (Material material in materials)
+            {
+                if (material != null)
+                {
+                    Destroy(material);
+                }
+            }
         }
     }
 }

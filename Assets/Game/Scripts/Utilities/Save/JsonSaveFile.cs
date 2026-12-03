@@ -14,7 +14,18 @@ namespace Game.Scripts.Utilities.Save
     {
         public const string SaveFolderName = "Saves";
 
-        public static string FolderPath => Path.Combine(Application.persistentDataPath, SaveFolderName);
+        private static string s_FolderOverride;
+
+        public static string FolderPath => s_FolderOverride ?? Path.Combine(Application.persistentDataPath, SaveFolderName);
+
+        /// <summary>
+        /// Подменяет папку сохранений (null - обычная папка). Нужно служебным прогонам игры (обход для записи
+        /// прогрева шейдеров): они читают и пишут сохранения в своей папке и не трогают сохранения игрока.
+        /// </summary>
+        public static void SetFolderOverride(string folderPath)
+        {
+            s_FolderOverride = string.IsNullOrEmpty(folderPath) ? null : folderPath;
+        }
 
         public static string GetPath(string fileName)
         {

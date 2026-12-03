@@ -1,4 +1,9 @@
-﻿using Game.Scripts.InfectionZone.Runtime.Interfaces;
+﻿using System.Collections.Generic;
+using Game.Scripts.InfectionZone.Runtime.Interfaces;
+using Game.Scripts.ShaderPrewarm.Runtime.Data;
+using Game.Scripts.ShaderPrewarm.Runtime.Interfaces;
+using JuicyDI;
+using JuicyDI.Attributes;
 using R3;
 using UnityEngine;
 
@@ -18,8 +23,13 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
     /// такая анимация, объект исчезает через неё (например, плавится) и она сама его выключает; нет - объект просто
     /// выключается. Состояние на старте (из сохранения) применяется ко всем объектам сразу, без анимаций.
     /// Пока заражение меняется внутри диапазона (или вне его), объекты не трогаются.
+    ///
+    /// Когда сцена запустилась, компонент встаёт в очередь камеры прогрева (<see cref="IShaderPrewarmService"/>): его
+    /// выключенные объекты (появятся, когда заражение войдёт в диапазон) один раз рисуются невидимо - копиями их
+    /// MeshRenderer, сами объекты не включаются. SkinnedMeshRenderer и частицы так не показать - они пропускаются.
     /// </summary>
-    public class InfectionRangeObject : MonoBehaviour, IInfectionRangeObject
+    [JDIMonoController]
+    public class InfectionRangeObject : MonoBehaviour, IInfectionRangeObject, ISequence, IShaderPrewarmSource
     {
         [Header("Ссылка на зону")]
         [Tooltip("Зона, за степенью заражения которой следит этот объект.")]
@@ -47,6 +57,130 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
 
         public float MinInfectionPercent => m_MinInfectionPercent;
         public float MaxInfectionPercent => m_MaxInfectionPercent;
+
+        /// <summary>
+        /// Объекты, которые появляются в диапазоне и исчезают вне его (список пуст - сам объект компонента).
+        /// </summary>
+        public IReadOnlyList<GameObject> TargetObjects =>
+            m_TargetObjects != null && m_TargetObjects.Length > 0 ? m_TargetObjects : new[] { gameObject };
+
+        public string PrewarmLabel => "появление";
+
+        /// <summary>
+        /// Есть выключенные объекты - они появятся, когда заражение войдёт в диапазон.
+        /// </summary>
+        public bool IsPrewarmReady
+        {
+            get
+            {
+                if (this == null)
+                {
+                    return false;
+                }
+
+                foreach (var target in TargetObjects)
+                {
+                    if (target != null && !target.activeSelf)
+                    {
+                        return true;
+                    }
+                }
+
+                return false;
+            }
+        }
+
+        public void MethodInit()
+        {
+        }
+
+        public void MethodStart()
+        {
+            // Не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка.
+            BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+        }
+
+        public bool TryGetPrewarmBounds(out Bounds bounds)
+        {
+            bounds = default;
+            bool hasBounds = false;
+
+            foreach (var target in TargetObjects)
+            {
+                if (target == null || target.activeSelf)
+                {
+                    continue;
+                }
+
+                ShaderPrewarmBounds.Encapsulate(ref bounds, ref hasBounds, new Bounds(target.transform.position, Vector3.zero));
+
+                foreach (var meshRenderer in target.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (IsShownWithTarget(meshRenderer, target) && meshRenderer.TryGetComponent(out MeshFilter filter))
+                    {
+                        ShaderPrewarmBounds.Encapsulate(ref bounds, ref hasBounds, meshRenderer, filter.sharedMesh);
+                    }
+                }
+            }
+
+            return hasBounds;
+        }
+
+        /// <summary>
+        /// Выключенные объекты - камере прогрева, копиями их MeshRenderer с их материалами. SkinnedMeshRenderer и
+        /// частицы пропускаются (считаются для строки в консоль).
+        /// </summary>
+        public void Prewarm(IShaderPrewarmContext context)
+        {
+            foreach (var target in TargetObjects)
+            {
+                if (target == null || target.activeSelf)
+                {
+                    continue;
+                }
+
+                foreach (var targetRenderer in target.GetComponentsInChildren<Renderer>(true))
+                {
+                    if (!IsShownWithTarget(targetRenderer, target))
+                    {
+                        continue;
+                    }
+
+                    if (targetRenderer is MeshRenderer && targetRenderer.TryGetComponent(out MeshFilter filter)
+                        && filter.sharedMesh != null)
+                    {
+                        context.AddMesh(targetRenderer, filter.sharedMesh, targetRenderer.sharedMaterials);
+                    }
+                    else if (targetRenderer is SkinnedMeshRenderer || targetRenderer is ParticleSystemRenderer)
+                    {
+                        context.AddSkipped(1);
+                    }
+                }
+            }
+
+            context.Render();
+        }
+
+        /// <summary>
+        /// Рендерер появится вместе с объектом: он включён, и всё между ним и объектом включено.
+        /// </summary>
+        private static bool IsShownWithTarget(Renderer targetRenderer, GameObject target)
+        {
+            if (!targetRenderer.enabled)
+            {
+                return false;
+            }
+
+            for (var current = targetRenderer.transform; current != null && current != target.transform; current = current.parent)
+            {
+                if (!current.gameObject.activeSelf)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
 
         private void Awake()
         {

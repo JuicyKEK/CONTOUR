@@ -1,6 +1,10 @@
 using System.Collections.Generic;
+using Cysharp.Threading.Tasks;
 using DG.Tweening;
 using Game.Scripts.InfectionZone.External.Controllers;
+using Game.Scripts.ShaderPrewarm.Runtime.Data;
+using Game.Scripts.ShaderPrewarm.Runtime.Interfaces;
+using JuicyDI;
 using R3;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -19,9 +23,13 @@ namespace Game.Scripts.InfectionZone.External.View
     /// - старые щупальца вокруг в это время извиваются сильнее и быстрее.
     /// Разросшееся гнездо так и живёт: волдыри продолжают надуваться и лопаться, вокруг висят споры (они в наросте).
     /// Гнездо уже разросшееся на старте или разрослось из сохранения - сразу конечный вид, без роста.
+    /// Копии материалов декалей на время роста готовятся заранее - вскоре после появления гнезда, в своём кадре
+    /// (<see cref="InfectionEffectPreparation"/>), а не в момент, когда гнездо заразили. После этого гнездо встаёт в
+    /// очередь камеры прогрева (<see cref="IShaderPrewarmService"/>): нарост, декали и частицы роста один раз рисуются
+    /// невидимо, и драйвер собирает их шейдеры заранее.
     /// Стоит на корне гнезда (InfectionSpreadSpot).
     /// </summary>
-    public class InfectionSpreadGrowView : MonoBehaviour
+    public class InfectionSpreadGrowView : MonoBehaviour, IShaderPrewarmSource
     {
         private static readonly int s_Growth = Shader.PropertyToID("_Growth");
         private static readonly int s_PulseSpeed = Shader.PropertyToID("_PulseSpeed");
@@ -113,10 +121,21 @@ namespace Game.Scripts.InfectionZone.External.View
             public float Amount;
         }
 
+        private struct PreparedDecal
+        {
+            public DecalProjector Decal;
+            public Material Shared;
+            public Material Instance;
+        }
+
         private readonly CompositeDisposable m_Disposables = new();
         private readonly List<GrowingDecal> m_Decals = new();
+        private readonly List<PreparedDecal> m_PreparedDecals = new();
         private readonly List<Vector3> m_BubblePoints = new();
         private readonly List<Vector3> m_BubbleNormals = new();
+        private readonly List<Renderer> m_PrewarmRenderers = new();
+        private readonly List<Material> m_PrewarmDecals = new();
+        private readonly List<ParticleSystem> m_PrewarmParticles = new();
         private MaterialPropertyBlock m_Block;
         private Vector3 m_NestBaseScale;
         private float m_PulseSpeed;
@@ -127,6 +146,18 @@ namespace Game.Scripts.InfectionZone.External.View
         private float m_BubbleDebt;
         private int m_BurstsDone;
         private Tween m_Tween;
+
+        /// <summary>
+        /// Гнездо сейчас разрастается.
+        /// </summary>
+        public bool IsPlaying => m_Tween != null;
+
+        public string PrewarmLabel => "разрастание";
+
+        /// <summary>
+        /// Гнездо появилось (прошёл Start), ещё не разрослось и не растёт.
+        /// </summary>
+        public bool IsPrewarmReady => this != null && m_Block != null && m_Tween == null && !m_Spread.IsSpread.CurrentValue;
 
         private void Start()
         {
@@ -143,9 +174,14 @@ namespace Game.Scripts.InfectionZone.External.View
             {
                 ShowGrown();
             }
-            else if (m_Growth != null)
+            else
             {
-                m_Growth.SetActive(false);
+                if (m_Growth != null)
+                {
+                    m_Growth.SetActive(false);
+                }
+
+                PrepareDecalsLaterAsync().Forget();
             }
 
             m_Spread.IsSpread
@@ -160,6 +196,7 @@ namespace Game.Scripts.InfectionZone.External.View
             m_Tween?.Kill();
             m_Disposables.Dispose();
             RestoreDecals();
+            DestroyPreparedDecals();
         }
 
         private void OnSpread()
@@ -214,9 +251,14 @@ namespace Game.Scripts.InfectionZone.External.View
             }
         }
 
-        private void Grow()
+        /// <summary>
+        /// Запустить разрастание. Обычно его запускает само гнездо, когда его заразили; ещё - обход для записи
+        /// прогрева шейдеров (ShaderWarmupTourController).
+        /// </summary>
+        public void Grow()
         {
-            if (m_Tween != null)
+            // Start ещё не прошёл (гнездо не появлялось) или рост уже идёт.
+            if (m_Block == null || m_Tween != null)
             {
                 return;
             }
@@ -273,6 +315,7 @@ namespace Game.Scripts.InfectionZone.External.View
             ClearBlocks(m_WritheRenderers);
             SetFloat(m_NestRenderers, s_BlisterAmount, m_BlisterAfter);
             RestoreDecals();
+            DestroyPreparedDecals();
         }
 
         private void SetProgress(float progress)
@@ -407,7 +450,7 @@ namespace Game.Scripts.InfectionZone.External.View
                 }
 
                 Material shared = decal.material;
-                var instance = new Material(shared);
+                Material instance = TakePreparedDecal(decal, shared) ?? new Material(shared);
                 m_Decals.Add(new GrowingDecal
                 {
                     Decal = decal,
@@ -419,6 +462,244 @@ namespace Game.Scripts.InfectionZone.External.View
                 });
                 decal.material = instance;
             }
+
+            // Не пригодившиеся заготовки (декаль сменила материал) больше не нужны.
+            DestroyPreparedDecals();
+        }
+
+        /// <summary>
+        /// Копии материалов декалей - заранее, в своём кадре после появления гнезда, а не в момент роста.
+        /// </summary>
+        private async UniTaskVoid PrepareDecalsLaterAsync()
+        {
+            await UniTask.DelayFrame(InfectionEffectPreparation.ReserveFrameDelay());
+
+            // Пока ждали, сцену могли выгрузить, а гнездо - заразить.
+            if (this == null || m_Tween != null || m_GrowthDecals == null || m_Spread.IsSpread.CurrentValue)
+            {
+                return;
+            }
+
+            foreach (var decal in m_GrowthDecals)
+            {
+                if (decal == null || decal.material == null)
+                {
+                    continue;
+                }
+
+                m_PreparedDecals.Add(new PreparedDecal
+                {
+                    Decal = decal,
+                    Shared = decal.material,
+                    Instance = new Material(decal.material)
+                });
+            }
+
+            // Не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка.
+            BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+        }
+
+        public bool TryGetPrewarmBounds(out Bounds bounds)
+        {
+            bounds = default;
+            bool hasBounds = false;
+            ShaderPrewarmBounds.Encapsulate(ref bounds, ref hasBounds, new Bounds(transform.position, Vector3.zero));
+            CollectPrewarmRenderers();
+
+            foreach (var target in m_PrewarmRenderers)
+            {
+                ShaderPrewarmBounds.Encapsulate(ref bounds, ref hasBounds, target, GetMesh(target));
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Нарост (всё, что появится вместе с ним), старые щупальца, декали и частицы роста - камере прогрева. Само
+        /// гнездо не меняется: нарост остаётся выключенным, частицы показываются копиями.
+        /// </summary>
+        public void Prewarm(IShaderPrewarmContext context)
+        {
+            CollectPrewarmRenderers();
+
+            foreach (var target in m_PrewarmRenderers)
+            {
+                Mesh mesh = GetMesh(target);
+
+                if (mesh != null)
+                {
+                    context.AddMesh(target, mesh, target.sharedMaterials);
+                }
+                else
+                {
+                    // SkinnedMeshRenderer и прочее, что так не показать.
+                    context.AddSkipped(1);
+                }
+            }
+
+            // Декали - по одной на общий материал: у копий одного материала те же шейдеры. Рисуется заготовка роста,
+            // если она есть.
+            m_PrewarmDecals.Clear();
+
+            foreach (var decal in m_GrowthDecals)
+            {
+                if (decal == null || decal.material == null || m_PrewarmDecals.Contains(decal.material))
+                {
+                    continue;
+                }
+
+                m_PrewarmDecals.Add(decal.material);
+                context.AddDecal(FindPreparedDecal(decal, decal.material) ?? decal.material);
+            }
+
+            m_PrewarmDecals.Clear();
+
+            // Пузыри и споры роста и остальные частицы нароста (висящие споры); дочерние системы - вместе с верхней.
+            m_PrewarmParticles.Clear();
+            AddPrewarmParticles(m_Bubbles);
+            AddPrewarmParticles(m_Spores);
+            AddPrewarmParticles(m_SporeHaze);
+
+            if (m_Growth != null)
+            {
+                foreach (var particles in m_Growth.GetComponentsInChildren<ParticleSystem>(true))
+                {
+                    Transform parent = particles.transform.parent;
+
+                    if (parent == null || parent.GetComponentInParent<ParticleSystem>(true) == null)
+                    {
+                        AddPrewarmParticles(particles);
+                    }
+                }
+            }
+
+            foreach (var particles in m_PrewarmParticles)
+            {
+                context.AddParticles(particles);
+            }
+
+            m_PrewarmParticles.Clear();
+            context.Render();
+        }
+
+        private void CollectPrewarmRenderers()
+        {
+            m_PrewarmRenderers.Clear();
+
+            if (m_Growth != null)
+            {
+                foreach (var target in m_Growth.GetComponentsInChildren<Renderer>(true))
+                {
+                    // Частицы - отдельно; выключенное внутри нароста не появится и вместе с ним.
+                    if (target is not ParticleSystemRenderer && IsShownWithGrowth(target))
+                    {
+                        AddPrewarmRenderer(target);
+                    }
+                }
+            }
+
+            AddPrewarmRenderers(m_GrowthRenderers);
+            AddPrewarmRenderers(m_WritheRenderers);
+        }
+
+        private bool IsShownWithGrowth(Renderer target)
+        {
+            if (!target.enabled)
+            {
+                return false;
+            }
+
+            for (Transform current = target.transform; current != null && current != m_Growth.transform; current = current.parent)
+            {
+                if (!current.gameObject.activeSelf)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        private void AddPrewarmRenderers(Renderer[] renderers)
+        {
+            if (renderers == null)
+            {
+                return;
+            }
+
+            foreach (var target in renderers)
+            {
+                AddPrewarmRenderer(target);
+            }
+        }
+
+        private void AddPrewarmRenderer(Renderer target)
+        {
+            if (target != null && !m_PrewarmRenderers.Contains(target))
+            {
+                m_PrewarmRenderers.Add(target);
+            }
+        }
+
+        private void AddPrewarmParticles(ParticleSystem particles)
+        {
+            if (particles != null && !m_PrewarmParticles.Contains(particles))
+            {
+                m_PrewarmParticles.Add(particles);
+            }
+        }
+
+        private static Mesh GetMesh(Renderer target)
+        {
+            return target is MeshRenderer && target.TryGetComponent(out MeshFilter filter) ? filter.sharedMesh : null;
+        }
+
+        /// <summary>
+        /// Заготовка материала роста для декали (не забирая её), если она сделана с того же общего материала.
+        /// </summary>
+        private Material FindPreparedDecal(DecalProjector decal, Material shared)
+        {
+            foreach (var prepared in m_PreparedDecals)
+            {
+                if (prepared.Decal == decal && prepared.Shared == shared)
+                {
+                    return prepared.Instance;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Заготовка материала для декали, если она сделана с того же общего материала, что сейчас у декали.
+        /// </summary>
+        private Material TakePreparedDecal(DecalProjector decal, Material shared)
+        {
+            for (int i = 0; i < m_PreparedDecals.Count; i++)
+            {
+                var prepared = m_PreparedDecals[i];
+
+                if (prepared.Decal == decal && prepared.Shared == shared)
+                {
+                    m_PreparedDecals.RemoveAt(i);
+                    return prepared.Instance;
+                }
+            }
+
+            return null;
+        }
+
+        private void DestroyPreparedDecals()
+        {
+            foreach (var prepared in m_PreparedDecals)
+            {
+                if (prepared.Instance != null)
+                {
+                    Destroy(prepared.Instance);
+                }
+            }
+
+            m_PreparedDecals.Clear();
         }
 
         private void RestoreDecals()
