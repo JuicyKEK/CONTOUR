@@ -19,7 +19,9 @@ namespace Game.Scripts.LocationFloors.EditorTools
     ///  - Находит части этажей. Объект этажа, в котором больше Max Objects Per Part объектов, делится на дочерние, если
     ///    он пустая группа (только Transform) и его дочерние объекты можно включать и выключать: на них не ссылается ни
     ///    один скрипт сцены, на них самих нет скриптов игры (фоновые эффекты этажей, LocationFloorEffectView, не в
-    ///    счёт - они только прячут свои частицы) и эффектов, которые выключают сами себя. Иначе он - одна часть.
+    ///    счёт - они только прячут свои частицы; ссылки зон видимости - LocationZonesController, LocationZone,
+    ///    LocationZonePassage - тоже: они ничего не включают и не выключают) и эффектов, которые выключают сами себя.
+    ///    Иначе он - одна часть.
     ///    Объект, внутри которого есть Kept Objects этажа, делится так же, даже если объектов в нём меньше: Kept Objects
     ///    становятся отдельными частями и включаются без остального. Не поделить - включается вся часть (пишется в консоль).
     ///  - Запоминает в контроллере части и их нижнюю и верхнюю точки.
@@ -382,9 +384,11 @@ namespace Game.Scripts.LocationFloors.EditorTools
                 foreach (var behaviour in m_Behaviours)
                 {
                     // Ссылки контроллера этажей - его настройки (этажи, Kept Objects): их включает он сам, по частям.
-                    // Фоновый эффект этажа объекты не включает и не выключает - только прячет свои частицы.
+                    // Фоновый эффект этажа объекты не включает и не выключает - только прячет свои частицы. Зоны
+                    // видимости ссылаются на оболочки комнат, двери и эффекты, но тоже ничего не включают.
                     if (behaviour == null || IsEngineType(behaviour) || behaviour is LocationFloorsController
-                        || behaviour is LocationFloorEffectView)
+                        || behaviour is LocationFloorEffectView || behaviour is LocationZonesController
+                        || behaviour is LocationZone || behaviour is LocationZonePassage)
                     {
                         continue;
                     }
