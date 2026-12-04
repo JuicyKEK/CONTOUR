@@ -19,6 +19,11 @@ namespace Game.Scripts.LocationFloors.External.Controllers
     /// и этажи из Also Active этажа игрока, остальные выключены. Пока игрок ещё не в локации (идёт по переходу, а
     /// локация уже грузится), вместо этажа игрока берётся этаж входа.
     ///
+    /// Этажи из Turned Off этажа игрока выключены, даже если они соседние или из Also Active (например, этажи выше,
+    /// если отсюда наверх уже не вернуться), кроме Kept Objects этажа игрока - например, комнаты, из которой игрок
+    /// провалился сюда: её видно снизу через дыру. Kept Objects выключаются, как и этажи, через Turn Off Delay Seconds
+    /// после того, как игрок ушёл с этажа.
+    ///
     /// Этаж включается не за один кадр, а по частям (комнаты, квартиры, группы декалей): каждый кадр - пока не потрачено
     /// Frame Budget Ms. Части находит обработка сцены (LocationFloorsSceneProcessor) при сборке билда и при загрузке
     /// сцены в Play - в копии сцены, открытая в редакторе сцена не меняется. Там же части выключаются: локация
@@ -30,6 +35,9 @@ namespace Game.Scripts.LocationFloors.External.Controllers
     ///
     /// Игра началась в этой локации - нужные этажи включаются сразу, за экраном загрузки. Этаж под ногами игрока,
     /// если он включён не весь (игрок провалился сразу на два этажа), тоже включается сразу.
+    ///
+    /// Какие фоновые эффекты (пыль в воздухе - LocationFloorEffectView) рисуются на включённых этажах, решает
+    /// LocationZonesController по зонам видимости; нужны все этажи (IsAllFloors) - он рисует все.
     /// Для проверки в Play Mode: контекстное меню компонента - Log State.
     /// </summary>
     [JDIMonoController]
@@ -48,6 +56,8 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             public int LowestFloor;
             public int HighestFloor;
             public bool IsOn;
+            // Этажи, в Kept Objects которых входит часть (индекс - этаж); null - ни в какие.
+            public bool[] KeptBy;
         }
 
         [Header("Этажи")]
@@ -103,6 +113,12 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         private bool[] m_IsWanted = Array.Empty<bool>();
         private bool[] m_IsKept = Array.Empty<bool>();
         private float[] m_LastWantedTime = Array.Empty<float>();
+        // Kept Objects этажа (индекс - этаж, в настройках которого они заданы): нужны сейчас, включены (с задержкой
+        // выключения, как этажи) и сколько в них частей.
+        private bool[] m_IsKeepWanted = Array.Empty<bool>();
+        private bool[] m_IsKeepOn = Array.Empty<bool>();
+        private float[] m_LastKeepWantedTime = Array.Empty<float>();
+        private int[] m_KeptPartCount = Array.Empty<int>();
         private LocationDefinitionSO m_Location;
         private int m_EntryFloorIndex = -1;
         private int m_PlayerFloor = -1;
@@ -121,6 +137,8 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         private string m_SwitchMaxPartName;
 
         public bool IsSettled => m_Pending.Count == 0;
+
+        public bool IsAllFloors => !m_SwitchFloors || m_IsAllFloorsRequested;
 
         public void SetAllFloorsActive(bool isAllActive)
         {
@@ -206,6 +224,10 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             m_IsWanted = new bool[m_SortedFloors.Count];
             m_IsKept = new bool[m_SortedFloors.Count];
             m_LastWantedTime = new float[m_SortedFloors.Count];
+            m_IsKeepWanted = new bool[m_SortedFloors.Count];
+            m_IsKeepOn = new bool[m_SortedFloors.Count];
+            m_LastKeepWantedTime = new float[m_SortedFloors.Count];
+            m_KeptPartCount = new int[m_SortedFloors.Count];
             m_EntryFloorIndex = IndexOfFloor(m_EntryFloor);
         }
 
@@ -232,19 +254,115 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                         IsOn = part.Part.activeSelf
                     });
                 }
+            }
+            else
+            {
+                // Сцену не обработали (так быть не должно: обработка идёт и в Play, и в билде) - этажи переключаются
+                // целиком, и Kept Objects держат включённым весь свой этаж.
+                Debug.LogWarning($"[LocationFloors] Сцена '{gameObject.scene.name}' не обработана LocationFloorsSceneProcessor - " +
+                                 "этажи включаются и выключаются целиком, за один кадр каждый.", this);
 
-                return;
+                for (int i = 0; i < m_SortedFloors.Count; i++)
+                {
+                    var root = m_SortedFloors[i].Root;
+                    m_PartStates.Add(new PartState { Part = root, LowestFloor = i, HighestFloor = i, IsOn = root.activeSelf });
+                    m_IsKept[i] = root.activeSelf;
+                }
             }
 
-            // Сцену не обработали (так быть не должно: обработка идёт и в Play, и в билде) - этажи переключаются целиком.
-            Debug.LogWarning($"[LocationFloors] Сцена '{gameObject.scene.name}' не обработана LocationFloorsSceneProcessor - " +
-                             "этажи включаются и выключаются целиком, за один кадр каждый.", this);
+            MarkKeptParts();
+        }
 
-            for (int i = 0; i < m_SortedFloors.Count; i++)
+        /// <summary>
+        /// Отмечает части из Kept Objects этажей: часть - сам объект, часть внутри объекта или объект внутри части
+        /// (тогда включена вся эта часть).
+        /// </summary>
+        private void MarkKeptParts()
+        {
+            var partByTransform = new Dictionary<Transform, PartState>(m_PartStates.Count);
+            var keptTransforms = new HashSet<Transform>();
+            var foundTransforms = new HashSet<Transform>();
+
+            foreach (var state in m_PartStates)
             {
-                var root = m_SortedFloors[i].Root;
-                m_PartStates.Add(new PartState { Part = root, LowestFloor = i, HighestFloor = i, IsOn = root.activeSelf });
-                m_IsKept[i] = root.activeSelf;
+                if (state.Part != null)
+                {
+                    partByTransform[state.Part.transform] = state;
+                }
+            }
+
+            for (int floor = 0; floor < m_SortedFloors.Count; floor++)
+            {
+                var keptObjects = m_SortedFloors[floor].KeptObjects;
+
+                if (keptObjects == null || keptObjects.Length == 0)
+                {
+                    continue;
+                }
+
+                keptTransforms.Clear();
+                foundTransforms.Clear();
+
+                foreach (var kept in keptObjects)
+                {
+                    if (kept == null)
+                    {
+                        continue;
+                    }
+
+                    keptTransforms.Add(kept.transform);
+
+                    // Объект - сама часть или внутри части.
+                    for (var target = kept.transform; target != null; target = target.parent)
+                    {
+                        if (partByTransform.TryGetValue(target, out var state))
+                        {
+                            MarkKeptPart(state, floor);
+                            foundTransforms.Add(kept.transform);
+                            break;
+                        }
+                    }
+                }
+
+                // Части внутри объектов.
+                foreach (var state in m_PartStates)
+                {
+                    if (state.Part == null)
+                    {
+                        continue;
+                    }
+
+                    for (var target = state.Part.transform.parent; target != null; target = target.parent)
+                    {
+                        if (keptTransforms.Contains(target))
+                        {
+                            MarkKeptPart(state, floor);
+                            foundTransforms.Add(target);
+                            break;
+                        }
+                    }
+                }
+
+                foreach (var kept in keptTransforms)
+                {
+                    if (!foundTransforms.Contains(kept))
+                    {
+                        Debug.LogWarning($"[LocationFloors] Kept Objects этажа {GetFloorName(floor)}: '{kept.name}' не входит " +
+                                         "ни в одну часть этажей (не на этаже или выключен в сцене) - его не держит включённым " +
+                                         "этот контроллер.", kept);
+                    }
+                }
+            }
+        }
+
+        private void MarkKeptPart(PartState state, int floor)
+        {
+            state.KeptBy ??= new bool[m_SortedFloors.Count];
+
+            if (!state.KeptBy[floor])
+            {
+                state.KeptBy[floor] = true;
+                m_KeptPartCount[floor]++;
             }
         }
 
@@ -275,6 +393,19 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                     m_IsKept[i] = isKept;
                     isChanged = true;
                 }
+
+                if (m_IsKeepWanted[i])
+                {
+                    m_LastKeepWantedTime[i] = now;
+                }
+
+                bool isKeepOn = m_IsKeepWanted[i] || m_IsKeepOn[i] && now - m_LastKeepWantedTime[i] < m_TurnOffDelaySeconds;
+
+                if (isKeepOn != m_IsKeepOn[i])
+                {
+                    m_IsKeepOn[i] = isKeepOn;
+                    isChanged = true;
+                }
             }
 
             if (isChanged)
@@ -301,11 +432,11 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                 m_IsWanted[i] = isAll || Mathf.Abs(i - focus) <= m_NeighbourFloors;
             }
 
-            var alsoActive = isAll ? null : m_SortedFloors[focus].AlsoActive;
+            var settings = isAll ? null : m_SortedFloors[focus];
 
-            if (alsoActive != null)
+            if (settings?.AlsoActive != null)
             {
-                foreach (var floor in alsoActive)
+                foreach (var floor in settings.AlsoActive)
                 {
                     int index = IndexOfFloor(floor);
 
@@ -314,6 +445,25 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                         m_IsWanted[index] = true;
                     }
                 }
+            }
+
+            // Turned Off - сильнее соседних и Also Active. Этаж игрока не выключается.
+            if (settings?.TurnedOff != null)
+            {
+                foreach (var floor in settings.TurnedOff)
+                {
+                    int index = IndexOfFloor(floor);
+
+                    if (index >= 0 && index != focus)
+                    {
+                        m_IsWanted[index] = false;
+                    }
+                }
+            }
+
+            for (int i = 0; i < m_IsKeepWanted.Length; i++)
+            {
+                m_IsKeepWanted[i] = i == focus && m_KeptPartCount[i] > 0;
             }
 
             if (focus != m_FocusFloor || isAll != m_IsAllFloors)
@@ -380,6 +530,17 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                 if (m_IsKept[i])
                 {
                     return true;
+                }
+            }
+
+            if (state.KeptBy != null)
+            {
+                for (int i = 0; i < state.KeptBy.Length; i++)
+                {
+                    if (state.KeptBy[i] && m_IsKeepOn[i])
+                    {
+                        return true;
+                    }
                 }
             }
 
@@ -587,6 +748,12 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                 }
             }
 
+            if (m_FocusFloor >= 0 && m_IsKeepWanted[m_FocusFloor])
+            {
+                m_Builder.Append(" и Kept Objects этажа ").Append(GetFloorName(m_FocusFloor))
+                    .Append(" (частей ").Append(m_KeptPartCount[m_FocusFloor]).Append(')');
+            }
+
             Log(m_Builder.ToString());
         }
 
@@ -607,6 +774,14 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                     if (m_IsKept[i])
                     {
                         m_Builder.Append(' ').Append(GetFloorName(i));
+                    }
+                }
+
+                for (int i = 0; i < m_IsKeepOn.Length; i++)
+                {
+                    if (m_IsKeepOn[i])
+                    {
+                        m_Builder.Append(" и Kept Objects этажа ").Append(GetFloorName(i));
                     }
                 }
 
@@ -654,6 +829,22 @@ namespace Game.Scripts.LocationFloors.External.Controllers
 
                 builder.AppendLine($"  {GetFloorName(i)}: пол на высоте {m_Levels[i]:F2} м, нужен: {m_IsWanted[i]}, " +
                                    $"включён: {m_IsKept[i]}, частей включено {on} из {total}");
+
+                if (m_KeptPartCount[i] > 0)
+                {
+                    int keptOn = 0;
+
+                    foreach (var state in m_PartStates)
+                    {
+                        if (state.KeptBy != null && state.KeptBy[i] && state.IsOn)
+                        {
+                            keptOn++;
+                        }
+                    }
+
+                    builder.AppendLine($"    Kept Objects этого этажа: включены: {m_IsKeepOn[i]}, частей включено {keptOn} " +
+                                       $"из {m_KeptPartCount[i]}");
+                }
             }
 
             Debug.Log(builder.ToString(), this);
