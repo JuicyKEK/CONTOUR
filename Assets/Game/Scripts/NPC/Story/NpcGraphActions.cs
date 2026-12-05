@@ -398,8 +398,17 @@ namespace Game.Scripts.NPC.Story
     {
         public override UniTask ExecuteAsync(StoryContext context, CancellationToken token)
         {
-            // Бот выключается - вместе с ним останавливается и этот граф.
-            NpcGraphStep.GetOwner(context, "NPC/Despawn")?.Npc.Despawn();
+            var owner = NpcGraphStep.GetOwner(context, "NPC/Despawn");
+
+            if (owner == null)
+            {
+                return UniTask.CompletedTask;
+            }
+
+            // Бот исчезает по своему графу - граф останавливается совсем, а не встаёт на паузу, как при выключении
+            // бота снаружи: если сюжет снова включит бота, граф начнётся с начала, а не повторит исчезновение.
+            owner.Stop();
+            owner.Npc.Despawn();
             return UniTask.CompletedTask;
         }
     }

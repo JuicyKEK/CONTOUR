@@ -19,9 +19,15 @@ namespace Game.Scripts.NPC.Runtime.Controllers
     /// Точки и маршруты сцены граф называет ключами - их сопоставление объектам сцены задаётся здесь
     /// (в графе нельзя хранить ссылки на объекты сцены).
     ///
-    /// Граф запускается заново каждый раз, когда бот появляется (объект включается), и останавливается,
-    /// когда бот исчезает. Прогресс графа бота не сохраняется: после загрузки сохранения сцена бота
-    /// начинается сначала.
+    /// Граф запускается с начала, когда бот появляется (объект включается). Если бот выключается посреди графа
+    /// (этажи локации выключают части этажа вместе с ботами, бота выключили снаружи), граф встаёт на паузу и при
+    /// следующем включении бота продолжается с той же ноды: её действия выполняются заново, условия переходов
+    /// ждутся заново - сигналы, пришедшие, пока бот был выключен, для условий "после входа в ноду" не считаются.
+    /// Граф, уже дошедший до End, при следующем включении бота запускается с начала, как и раньше (если отмечено
+    /// m_RunOnEnable). Stop() и Run() сбрасывают граф полностью; шаг "NPC/Despawn" тоже завершает граф полностью -
+    /// снова появившийся бот начнёт граф с начала.
+    ///
+    /// Прогресс графа бота не сохраняется: после загрузки сохранения сцена бота начинается сначала.
     /// </summary>
     public class NpcGraphRunner : MonoBehaviour
     {
@@ -55,7 +61,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         [SerializeField] private NpcController m_Npc;
         [SerializeField] private GBSGraphSO m_Graph;
-        [Tooltip("Запускать граф (с начала), когда бот появляется - включается объект.")]
+        [Tooltip("Запускать граф (с начала), когда бот появляется - включается объект. Граф, прерванный выключением " +
+                 "бота, при включении продолжается с той же ноды и без этой галочки.")]
         [SerializeField] private bool m_RunOnEnable = true;
         [SerializeField] private NamedPoint[] m_Points = Array.Empty<NamedPoint>();
         [SerializeField] private NamedRoute[] m_Routes = Array.Empty<NamedRoute>();
@@ -70,6 +77,9 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         public Snapshot NodeEnterSnapshot { get; private set; }
         public bool IsRunning => m_Runner != null && m_Runner.IsRunning;
         public bool IsCompleted => m_Runner != null && m_Runner.IsCompleted;
+
+        /// <summary>Граф прерван выключением бота и продолжится с текущей ноды, когда бот включится.</summary>
+        public bool IsPaused => m_Runner != null && !m_Runner.IsCompleted && m_Cts == null;
 
         /// <summary>Имя текущей ноды графа (для отладки и проверок).</summary>
         public string CurrentNodeName
@@ -97,6 +107,13 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         private void OnEnable()
         {
+            // Граф прерван выключением бота посреди сцены - продолжаем его, а не начинаем заново.
+            if (m_Runner != null && !m_Runner.IsCompleted)
+            {
+                Resume();
+                return;
+            }
+
             if (m_RunOnEnable)
             {
                 Run();
@@ -105,7 +122,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         private void OnDisable()
         {
-            Stop();
+            Pause();
         }
 
         /// <summary>Запустить граф с начала (UnityEvent/сюжет).</summary>
@@ -123,16 +140,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             RunAsync(m_Cts.Token).Forget();
         }
 
-        /// <summary>Остановить граф.</summary>
+        /// <summary>Остановить граф совсем: следующий запуск - с начала.</summary>
         public void Stop()
         {
-            if (m_Cts != null)
-            {
-                m_Cts.Cancel();
-                m_Cts.Dispose();
-                m_Cts = null;
-            }
-
+            CancelRun();
             m_Runner = null;
         }
 
@@ -207,6 +218,69 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             catch (OperationCanceledException)
             {
                 // Бот исчез или граф перезапущен.
+            }
+        }
+
+        /// <summary>
+        /// Бот выключился: отменяется только текущий проход графа, раннер с текущей нодой остаётся -
+        /// при включении бота граф продолжится с неё.
+        /// </summary>
+        private void Pause()
+        {
+            CancelRun();
+
+            if (m_DebugLog && m_Runner != null && !m_Runner.IsCompleted)
+            {
+                Debug.Log($"[NPC] {name}: бот выключен - граф '{m_Graph.GraphName}' на паузе, нода '{CurrentNodeName ?? "Start"}'.", this);
+            }
+        }
+
+        private void Resume()
+        {
+            CancelRun();
+            m_Cts = new CancellationTokenSource();
+            ResumeAsync(m_Runner, m_Cts.Token).Forget();
+        }
+
+        private void CancelRun()
+        {
+            if (m_Cts == null)
+            {
+                return;
+            }
+
+            m_Cts.Cancel();
+            m_Cts.Dispose();
+            m_Cts = null;
+        }
+
+        private async UniTaskVoid ResumeAsync(GBSGraphRunner runner, CancellationToken token)
+        {
+            try
+            {
+                // Прошлый проход отменён при выключении бота, но выходит из своих ожиданий только на ближайшем кадре.
+                // Ждём его конца и ещё кадр: иначе условия ноды, которые ещё отменяются, не запустятся заново.
+                await UniTask.WaitUntil(() => !runner.IsRunning, cancellationToken: token);
+                await UniTask.NextFrame(token);
+
+                if (m_DebugLog)
+                {
+                    Debug.Log($"[NPC] {m_Npc.name}: бот включён - граф '{m_Graph.GraphName}' продолжается, нода '{CurrentNodeName ?? "Start"}'.", this);
+                }
+
+                TakeSnapshot();
+
+                // Раннер GBS сам продолжает с текущей ноды (как после загрузки сохранения): заново выполняет её действия.
+                await runner.RunAsync(token);
+
+                if (m_DebugLog && runner.IsCompleted)
+                {
+                    Debug.Log($"[NPC] {m_Npc.name}: граф '{m_Graph.GraphName}' завершён.", this);
+                }
+            }
+            catch (OperationCanceledException)
+            {
+                // Бот снова выключился или граф остановлен.
             }
         }
 
