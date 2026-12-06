@@ -220,6 +220,8 @@ GameObject:
   - component: {fileID: 6946605097155761298}
   - component: {fileID: 3276406575780030697}
   - component: {fileID: 7376477136187798346}
+  - component: {fileID: 1734337382198055756}
+  - component: {fileID: 4601740627312862229}
   m_Layer: 0
   m_Name: PushableShelf
   m_TagString: Untagged
@@ -512,6 +514,34 @@ MonoBehaviour:
   - {fileID: 2656213715820974239}
   - {fileID: 269971791725549002}
   - {fileID: 8522749250697857917}
+--- !u!114 &1734337382198055756
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1893647664123341330}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ad4b73ed17538bf48b6e1a68124ffa0f, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.LocationState.Runtime.Controllers.InteractionHoldStateSaver
+  m_StateId: 00c7c940eb0c49e49badde9cdeafccfd
+  m_Hold: {fileID: 6379522232978098535}
+--- !u!114 &4601740627312862229
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1893647664123341330}
+  m_Enabled: 0
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 0ca4c05848668c24c969ae2a6c65ffb3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionObjects.Story.HoldStoryFlagBridge
+  m_Hold: {fileID: 6379522232978098535}
+  m_FlagKey: 2_Story/Utility/ShelfFallen
 --- !u!1 &2349849275890807070
 GameObject:
   m_ObjectHideFlags: 0
@@ -849,6 +879,7 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &5479672597145927253
 GameObject:

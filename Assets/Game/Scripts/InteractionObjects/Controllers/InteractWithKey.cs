@@ -29,6 +29,11 @@ namespace Game.Scripts.InteractionObjects.Controllers
         {
             if (IsKeyInHands())
             {
+                if (m_ConsumeItem && !string.IsNullOrEmpty(m_KeyItemKey))
+                {
+                    m_Inventory.DeleteSelectedInventoryObject();
+                }
+
                 _interactAction.OnNext(Unit.Default);
             }
         }

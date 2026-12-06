@@ -1,0 +1,276 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11887c1e3c753f140bb3b94f0c944a2e, type: 3}
+  m_Name: 2_TwoHeadedHands
+  m_EditorClassIdentifier: GBS::GBS.Data.GBSGraphSO
+  m_GraphId: bf9d454e-61c5-44df-af1d-b5dbc3b9a360
+  m_GraphName: 2_TwoHeadedHands
+  m_Nodes:
+  - rid: 1143132680857583761
+  - rid: 1143132680857583762
+  - rid: 1143132680857583763
+  - rid: 1143132680857583764
+  - rid: 1143132680857583765
+  - rid: 1143132680857583766
+  - rid: 1143132680857583767
+  - rid: 1143132680857583768
+  m_Edges:
+  - m_FromNodeId: 2c6dd5de-a29f-47e5-a0ce-a7791e14a0ef
+    m_FromPortId: out
+    m_ToNodeId: d416dac0-94d2-4527-9ffe-462f8c2e1a30
+    m_ToPortId: in
+  - m_FromNodeId: d416dac0-94d2-4527-9ffe-462f8c2e1a30
+    m_FromPortId: 07b3e65b-8411-4345-a926-9c220d85734e
+    m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+    m_ToPortId: in
+  - m_FromNodeId: d416dac0-94d2-4527-9ffe-462f8c2e1a30
+    m_FromPortId: cba91f32-1927-401d-ad12-6e97ab5af8e0
+    m_ToNodeId: 58a7aa20-4fb5-43fb-a6a6-0db736a7bcbb
+    m_ToPortId: in
+  - m_FromNodeId: d416dac0-94d2-4527-9ffe-462f8c2e1a30
+    m_FromPortId: f6f8aa06-ddfd-40db-99a1-7ca3500c00d8
+    m_ToNodeId: 884a013f-f292-464c-b3c8-e0dce9feaf1a
+    m_ToPortId: in
+  - m_FromNodeId: 884a013f-f292-464c-b3c8-e0dce9feaf1a
+    m_FromPortId: 25dc1077-4a40-4a49-b5af-1b2997a829dd
+    m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+    m_ToPortId: in
+  - m_FromNodeId: 884a013f-f292-464c-b3c8-e0dce9feaf1a
+    m_FromPortId: 61a75cec-d34a-4ecd-a7d2-7b2df1a0262f
+    m_ToNodeId: 67c9ef59-ffcc-4aff-b2ca-cffd66e2c651
+    m_ToPortId: in
+  - m_FromNodeId: 67c9ef59-ffcc-4aff-b2ca-cffd66e2c651
+    m_FromPortId: 0317919c-9504-4824-9583-64f33c5b9a20
+    m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+    m_ToPortId: in
+  - m_FromNodeId: 67c9ef59-ffcc-4aff-b2ca-cffd66e2c651
+    m_FromPortId: 6f719114-299f-4b79-9578-8275557b6725
+    m_ToNodeId: 6b3c686b-755a-49c4-9948-98b4f6860715
+    m_ToPortId: in
+  - m_FromNodeId: 6b3c686b-755a-49c4-9948-98b4f6860715
+    m_FromPortId: 28f19fd0-9100-4985-9039-6413ec53cd4d
+    m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+    m_ToPortId: in
+  - m_FromNodeId: 6b3c686b-755a-49c4-9948-98b4f6860715
+    m_FromPortId: 089d96b9-07b8-45f5-9d6c-a2c955f204f9
+    m_ToNodeId: a7c20e13-5321-4798-90c5-6ac2800f9505
+    m_ToPortId: in
+  - m_FromNodeId: a7c20e13-5321-4798-90c5-6ac2800f9505
+    m_FromPortId: 3473d2e1-3fe0-4055-bbe9-1f1fb6f3dd26
+    m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+    m_ToPortId: in
+  - m_FromNodeId: 58a7aa20-4fb5-43fb-a6a6-0db736a7bcbb
+    m_FromPortId: 46995657-0dff-4802-8354-582476d4c2a3
+    m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+    m_ToPortId: in
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1143132680857583761
+      type: {class: GBSStartNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 2c6dd5de-a29f-47e5-a0ce-a7791e14a0ef
+        m_NodeName: Start
+        m_Position: {x: 0, y: 300}
+    - rid: 1143132680857583762
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: d416dac0-94d2-4527-9ffe-462f8c2e1a30
+        m_NodeName: "\u0412\u044B\u0431\u043E\u0440"
+        m_Position: {x: 300, y: 300}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 07b3e65b-8411-4345-a926-9c220d85734e
+          m_BranchName: "\u041C\u043E\u043D\u0441\u0442\u0440 \u0438\u0441\u0447\u0435\u0437"
+          m_InlineCondition:
+            rid: 1143132680857583769
+        - m_Id: cba91f32-1927-401d-ad12-6e97ab5af8e0
+          m_BranchName: "\u0421\u0435\u0439\u0432 \u0432 \u0445\u043E\u0437\u0431\u043B\u043E\u043A\u0435
+            \u0431\u044B\u043B"
+          m_InlineCondition:
+            rid: 1143132680857583770
+        - m_Id: f6f8aa06-ddfd-40db-99a1-7ca3500c00d8
+          m_BranchName: "\u0418\u043D\u0430\u0447\u0435"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143132680857583763
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 884a013f-f292-464c-b3c8-e0dce9feaf1a
+        m_NodeName: "\u041F\u043E\u0433\u043E\u043D\u044F"
+        m_Position: {x: 700, y: 100}
+        m_Actions:
+        - rid: 1143132680857583771
+        m_Branches:
+        - m_Id: 25dc1077-4a40-4a49-b5af-1b2997a829dd
+          m_BranchName: "\u041C\u043E\u043D\u0441\u0442\u0440 \u0438\u0441\u0447\u0435\u0437"
+          m_InlineCondition:
+            rid: 1143132680857583772
+        - m_Id: 61a75cec-d34a-4ecd-a7d2-7b2df1a0262f
+          m_BranchName: "\u0412\u044B\u0448\u0435\u043B \u0432 \u043A\u043E\u0440\u0438\u0434\u043E\u0440
+            \u0445\u043E\u0437\u0431\u043B\u043E\u043A\u0430"
+          m_InlineCondition:
+            rid: 1143132680857583773
+    - rid: 1143132680857583764
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 67c9ef59-ffcc-4aff-b2ca-cffd66e2c651
+        m_NodeName: "\u0412\u0441\u0442\u0430\u043B \u0443 \u0445\u043E\u0437\u0431\u043B\u043E\u043A\u0430"
+        m_Position: {x: 1100, y: 100}
+        m_Actions:
+        - rid: 1143132680857583774
+        m_Branches:
+        - m_Id: 0317919c-9504-4824-9583-64f33c5b9a20
+          m_BranchName: "\u041C\u043E\u043D\u0441\u0442\u0440 \u0438\u0441\u0447\u0435\u0437"
+          m_InlineCondition:
+            rid: 1143132680857583775
+        - m_Id: 6f719114-299f-4b79-9578-8275557b6725
+          m_BranchName: "\u0412\u0441\u0442\u0430\u043B \u0438 \u043F\u043E\u0432\u0435\u0440\u043D\u0443\u043B\u0441\u044F"
+          m_InlineCondition:
+            rid: 1143132680857583776
+    - rid: 1143132680857583765
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 6b3c686b-755a-49c4-9948-98b4f6860715
+        m_NodeName: "\u041A\u0440\u0438\u0447\u0438\u0442"
+        m_Position: {x: 1500, y: 100}
+        m_Actions:
+        - rid: 1143132680857583777
+        m_Branches:
+        - m_Id: 28f19fd0-9100-4985-9039-6413ec53cd4d
+          m_BranchName: "\u041C\u043E\u043D\u0441\u0442\u0440 \u0438\u0441\u0447\u0435\u0437"
+          m_InlineCondition:
+            rid: 1143132680857583778
+        - m_Id: 089d96b9-07b8-45f5-9d6c-a2c955f204f9
+          m_BranchName: "\u041F\u043E\u043A\u0440\u0438\u0447\u0430\u043B"
+          m_InlineCondition:
+            rid: 1143132680857583779
+    - rid: 1143132680857583766
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: a7c20e13-5321-4798-90c5-6ac2800f9505
+        m_NodeName: "\u041F\u043E\u0433\u043E\u043D\u044F \u043F\u043E\u0441\u043B\u0435
+          \u043A\u0440\u0438\u043A\u0430"
+        m_Position: {x: 1900, y: 100}
+        m_Actions:
+        - rid: 1143132680857583780
+        m_Branches:
+        - m_Id: 3473d2e1-3fe0-4055-bbe9-1f1fb6f3dd26
+          m_BranchName: "\u041C\u043E\u043D\u0441\u0442\u0440 \u0438\u0441\u0447\u0435\u0437"
+          m_InlineCondition:
+            rid: 1143132680857583781
+    - rid: 1143132680857583767
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 58a7aa20-4fb5-43fb-a6a6-0db736a7bcbb
+        m_NodeName: "\u0421\u0442\u0443\u0447\u0438\u0442 \u0432 \u0445\u043E\u0437\u0431\u043B\u043E\u043A"
+        m_Position: {x: 700, y: 500}
+        m_Actions:
+        - rid: 1143132680857583782
+        - rid: 1143132680857583783
+        m_Branches:
+        - m_Id: 46995657-0dff-4802-8354-582476d4c2a3
+          m_BranchName: "\u041C\u043E\u043D\u0441\u0442\u0440 \u0438\u0441\u0447\u0435\u0437"
+          m_InlineCondition:
+            rid: 1143132680857583784
+    - rid: 1143132680857583768
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+        m_NodeName: "\u0418\u0441\u0447\u0435\u0437"
+        m_Position: {x: 2300, y: 500}
+        m_OutcomeKey: 
+        m_OnCompleteActions:
+        - rid: 1143132680857583785
+    - rid: 1143132680857583769
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Monster/Gone
+        m_Expected: 1
+    - rid: 1143132680857583770
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Utility/Saved
+        m_Expected: 1
+    - rid: 1143132680857583771
+      type: {class: NpcSetState, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_Command: 4
+    - rid: 1143132680857583772
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Monster/Gone
+        m_Expected: 1
+    - rid: 1143132680857583773
+      type: {class: NpcNearPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_PointKey: UtilityCorridor
+        m_Distance: 1.5
+    - rid: 1143132680857583774
+      type: {class: NpcMoveToPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_PointKey: UtilityWatch
+        m_Pace: 2
+        m_FacePointRotation: 1
+        m_WaitForArrival: 0
+    - rid: 1143132680857583775
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Monster/Gone
+        m_Expected: 1
+    - rid: 1143132680857583776
+      type: {class: NpcStateIs, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_State: 0
+    - rid: 1143132680857583777
+      type: {class: NpcPlayAction, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_ActionKey: Roar
+        m_Duration: 3.9
+        m_NextState: 0
+        m_WaitForEnd: 0
+    - rid: 1143132680857583778
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Monster/Gone
+        m_Expected: 1
+    - rid: 1143132680857583779
+      type: {class: NpcActionFinished, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data: 
+    - rid: 1143132680857583780
+      type: {class: NpcSetState, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_Command: 4
+    - rid: 1143132680857583781
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Monster/Gone
+        m_Expected: 1
+    - rid: 1143132680857583782
+      type: {class: NpcTeleportToPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_PointKey: UtilityDoor
+        m_FacePointRotation: 1
+    - rid: 1143132680857583783
+      type: {class: NpcSetState, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_Command: 4
+    - rid: 1143132680857583784
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Monster/Gone
+        m_Expected: 1
+    - rid: 1143132680857583785
+      type: {class: NpcDespawn, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data: 

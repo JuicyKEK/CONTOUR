@@ -23,11 +23,15 @@ namespace Game.Scripts.InteractionObjects.View
             }
 
             interactWithKey.InteractAction
-                .Skip(1) //нужен ли тут он?
                 .Subscribe(_ => OnActionView())
                 .AddTo(m_Disposables);
         }
 
         public abstract void OnActionView();
+
+        protected virtual void OnDestroy()
+        {
+            m_Disposables.Dispose();
+        }
     }
 }

@@ -1,0 +1,244 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d78c35314d066d4a84fcb1e8943ebc8, type: 3}
+  m_Name: NpcAnimationSoundProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.NpcAnimationSoundProfileSO
+  m_Entries:
+  - Key: Roar
+    AnimatorTrigger: Scream
+    Sounds:
+    - Clip: {fileID: 8300000, guid: fa2cae75473421f48a3a2082fdf18e66, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+    - Clip: {fileID: 8300000, guid: f42fe5bcf891292478832de7723ca3a7, type: 3}
+      Delay: 0.15
+      Volume: 0.7
+      Loop: 0
+    - Clip: {fileID: 8300000, guid: 3a7e669d4060d56428e8fa03782af8bd, type: 3}
+      Delay: 1.6
+      Volume: 0.7
+      Loop: 0
+  - Key: Kill
+    AnimatorTrigger: 
+    Sounds:
+    - Clip: {fileID: 8300000, guid: e145182201cacd0499113c0d2e40b10d, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: Knock
+    AnimatorTrigger: Door_Bash
+    Sounds:
+    - Clip: {fileID: 8300000, guid: c7ec753d009e1a641a10bc9b49c2ab45, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: DoorLockedTry
+    AnimatorTrigger: Door_Bash
+    Sounds:
+    - Clip: {fileID: 8300000, guid: c7ec753d009e1a641a10bc9b49c2ab45, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  m_FootstepsFromAnimation: 0
+  m_WalkSteps:
+  - {fileID: 8300000, guid: 4918a3ca0c06fd344b8f8f572b5a8234, type: 3}
+  - {fileID: 8300000, guid: 3ac1654a3b4505f4a97dcb435fc9d631, type: 3}
+  - {fileID: 8300000, guid: 6deb5ec04c996304389b5ef801f4c234, type: 3}
+  m_RunSteps: []
+  m_RunSpeedThreshold: 2.5
+  m_WalkStepDistance: 0.91
+  m_RunStepDistance: 1.69
+  m_StepVolume: 0.6
+  m_Voices:
+  - State: 3
+    Clips:
+    - {fileID: 8300000, guid: 2b354964255f33b41b4a0284774485b9, type: 3}
+    - {fileID: 8300000, guid: 125502154984e75459bfd05c9b540086, type: 3}
+    - {fileID: 8300000, guid: 196631b5d117eb74a8e7ac2a2eab1327, type: 3}
+    Loop: 0
+    MinInterval: 2.5
+    MaxInterval: 4.5
+    Volume: 0.8
+  m_DoorwayClips: []
+  m_KillClips:
+  - AnimatorState: Kill_Tear
+    Duration: 5.8
+    FadeAt: 4.9
+    Distance: 0.81
+    EndOffset: {x: -1.27, y: -0.44}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - AnimatorState: Kill_Palms
+    Duration: 5.6
+    FadeAt: 4.6
+    Distance: 0.65
+    EndOffset: {x: 0, y: -0.04}
+    Darkness:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 2.8
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 2.9
+        value: 0.25
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.25
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.35
+        value: 0.35
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.57
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.7
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.8
+        value: 0.45
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 4.05
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 4.24
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 4.31
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 5.6
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - AnimatorState: Kill_Gut
+    Duration: 5.6
+    FadeAt: 4.6
+    Distance: 0.81
+    EndOffset: {x: 1.36, y: 0.06}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  m_KillEyeBone: PlayerEye
+  m_MinDistance: 1
+  m_MaxDistance: 18

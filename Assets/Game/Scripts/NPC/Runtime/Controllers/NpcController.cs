@@ -832,6 +832,36 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         }
 
         /// <summary>
+        /// Мгновенно переставить бота в точку (NavMeshAgent.Warp) и повернуть, как задано (по горизонтали).
+        /// Поза и проход проёма снимаются, текущее состояние начинается заново уже с нового места.
+        /// </summary>
+        public void Teleport(Vector3 position, Quaternion rotation)
+        {
+            if (m_Blackboard != null)
+            {
+                m_Doorway.Finish(m_Blackboard);
+            }
+
+            m_IsPosed = false;
+            m_IsPoseReturning = false;
+
+            if (m_Agent != null && m_Agent.isActiveAndEnabled)
+            {
+                m_Agent.updatePosition = true;
+                m_Agent.updateRotation = true;
+                m_Agent.Warp(position);
+            }
+            else
+            {
+                transform.position = position;
+            }
+
+            transform.rotation = Quaternion.Euler(0f, rotation.eulerAngles.y, 0f);
+            m_StateMachine?.Reenter();
+            LogDebug($"перенесён в точку {position}");
+        }
+
+        /// <summary>
         /// Действие на месте по ключу анимации/звука: duration секунд, потом состояние nextState
         /// (duration 0 - стоит с этим действием до следующей команды).
         /// </summary>

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using JuicyDI.Attributes;
+using R3;
 using UnityEngine;
 
 namespace Game.Scripts.Utilities.Save
@@ -12,12 +13,17 @@ namespace Game.Scripts.Utilities.Save
     ///
     /// Вешается один раз на сцену. Вызывать: [Inject] IGameSaveService -> SaveGame(), действие графа
     /// "Save/Save Game" или контекстное меню компонента. Удалить сейвы в редакторе:
-    /// UnityDev/Saves/Delete All Saves.
+    /// UnityDev/Saves/Delete All Saves. После сохранения сообщает <see cref="IGameSaveEvents.GameSaved"/>
+    /// (например, значку "Игра сохранена").
     /// </summary>
     [JDIMonoController]
-    public class GameSaveController : MonoBehaviour, IGameSaveService
+    public class GameSaveController : MonoBehaviour, IGameSaveService, IGameSaveEvents
     {
         [Inject] private List<ISaveParticipant> m_Participants;
+
+        private readonly Subject<Unit> m_GameSaved = new();
+
+        public Observable<Unit> GameSaved => m_GameSaved;
 
         public bool HasSave
         {
@@ -43,6 +49,7 @@ namespace Game.Scripts.Utilities.Save
         {
             int savedCount = ForEachParticipant(participant => participant.Save(), "сохранении");
             Debug.Log($"[GameSave] Игра сохранена, механик в сейве: {savedCount}. Папка: {JsonSaveFile.FolderPath}");
+            m_GameSaved.OnNext(Unit.Default);
         }
 
         [ContextMenu("Delete Saves")]
@@ -77,6 +84,11 @@ namespace Game.Scripts.Utilities.Save
             }
 
             return count;
+        }
+
+        private void OnDestroy()
+        {
+            m_GameSaved.Dispose();
         }
     }
 }
