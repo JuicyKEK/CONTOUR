@@ -21,3 +21,9 @@
 | KitchenCrawler | alien_08, monster_01 | roar_04 | monster_04, monster_07, monster_12 |
 
 Заменить звук: в профиле монстра поле Clips у голоса Threaten (шипение) или Chase, либо поле Sound у записи с ключом Roar.
+
+## Бег TwoHeadedHands (2026-12-06)
+
+Владелец попросил громкий звук бега двухголового и выбрал запись «Босиком по коридору»: barefoot hall running, автор Splushionsindasky, CC0, https://freesound.org/people/Splushionsindasky/sounds/397333/ (скачано hq-превью). Папка `CC0_Splushionsindasky_barefoot_run`: 6 отдельных шлепков `THH_RunStep_01..06.wav`, вырезаны из записи. Тон понижен до 0.9, хвост эха коридора убран, громкость поднята до пика −1 дБ: примерно на 18 дБ громче шагов игрока, которые у него играют при ходьбе. Исходная запись и скрипт нарезки — в gm `concepts/contour/sounds/thh_run/`.
+
+Где стоят: `Assets/Game/SO/NPC/HousingComplex/TwoHeadedHands/NpcAnimationSoundProfile.asset`, поле Run Steps. Играют при скорости от 2.5 м/с (погоня 3.5, поиск 2.62), шаг каждые 1.69 м.

@@ -16,8 +16,12 @@ namespace Game.Scripts.LocationFloors.External.Controllers
 {
     /// <summary>
     /// Включает этажи локации по мере движения игрока: включены этаж игрока, соседние (Neighbour Floors выше и ниже)
-    /// и этажи из Also Active этажа игрока, остальные выключены. Пока игрок ещё не в локации (идёт по переходу, а
-    /// локация уже грузится), вместо этажа игрока берётся этаж входа.
+    /// и этажи из Also Active этажа игрока, остальные выключены. Это - пока игрок в здании. Вне здания (на лестнице
+    /// рядом, в переходе, пока локация уже загружена) включены только этажи из Outside Floors - без соседних; список
+    /// пуст - этаж входа и соседние, как будто игрок на этаже входа.
+    ///
+    /// Игрок в здании, когда его ноги внутри любого из объёмов здания (Inside Volumes) - по положению, а не по
+    /// триггерам перехода. Объёмы не заданы - игрок в здании, когда текущая локация - эта (задел триггер перехода у неё).
     ///
     /// Этажи из Turned Off этажа игрока выключены, даже если они соседние или из Also Active (например, этажи выше,
     /// если отсюда наверх уже не вернуться), кроме Kept Objects этажа игрока - например, комнаты, из которой игрок
@@ -33,8 +37,9 @@ namespace Game.Scripts.LocationFloors.External.Controllers
     /// Объекты внутри выключенной части живут как обычно: их включают, выключают и сохраняют, как и раньше. Сами
     /// части - только объекты, которые больше никто не включает и не выключает.
     ///
-    /// Игра началась в этой локации - нужные этажи включаются сразу, за экраном загрузки. Этаж под ногами игрока,
-    /// если он включён не весь (игрок провалился сразу на два этажа), тоже включается сразу.
+    /// Локация загрузилась на старте игры (в том числе соседняя, если игрок появился в переходе к ней) - нужные этажи
+    /// включаются сразу, за экраном загрузки. Этаж под ногами игрока в здании, если он включён не весь (игрок
+    /// провалился сразу на два этажа или только что вошёл в здание на этаж не из Outside Floors), тоже включается сразу.
     ///
     /// Какие фоновые эффекты (пыль в воздухе - LocationFloorEffectView) рисуются на включённых этажах, решает
     /// LocationZonesController по зонам видимости; нужны все этажи (IsAllFloors) - он рисует все.
@@ -63,9 +68,18 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         [Header("Этажи")]
         [Tooltip("Этажи локации в любом порядке: по высоте они сортируются сами.")]
         [SerializeField] private List<LocationFloorSettings> m_Floors = new();
-        [Tooltip("Этаж, на который игрок входит в локацию: пока игрок ещё не в ней (идёт по переходу, а локация уже " +
-                 "грузится), включены этот этаж и соседние. Не задан - этаж по высоте игрока.")]
+        [Tooltip("Этаж, на который игрок входит в локацию: пока игрок вне здания, а список Outside Floors пуст, включены " +
+                 "этот этаж и соседние. Не задан - этаж по высоте игрока.")]
         [SerializeField] private GameObject m_EntryFloor;
+        [Tooltip("Этажи, которые включены, пока игрок вне здания (например, видны с лестничной клетки через проёмы): " +
+                 "только они, без соседних. Пусто - этаж входа (Entry Floor) и соседние.")]
+        [SerializeField] private List<GameObject> m_OutsideFloors = new();
+
+        [Header("Здание")]
+        [Tooltip("Объёмы здания (BoxCollider): игрок в здании, когда его ноги внутри любого из них. Важны только размеры " +
+                 "коллайдера, его можно выключить - физика не нужна. Пусто - игрок в здании, когда текущая локация - эта " +
+                 "(задел триггер перехода у неё).")]
+        [SerializeField] private List<BoxCollider> m_InsideVolumes = new();
 
         [Header("Какие этажи включены")]
         [Tooltip("Включать только этажи рядом с игроком. Выключено - включены все этажи (сравнить, как было, или для " +
@@ -119,11 +133,18 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         private bool[] m_IsKeepOn = Array.Empty<bool>();
         private float[] m_LastKeepWantedTime = Array.Empty<float>();
         private int[] m_KeptPartCount = Array.Empty<int>();
+        // Этажи из Outside Floors (индекс - этаж).
+        private bool[] m_IsOutsideFloor = Array.Empty<bool>();
         private LocationDefinitionSO m_Location;
         private int m_EntryFloorIndex = -1;
+        private int m_OutsideFloorCount;
         private int m_PlayerFloor = -1;
         private int m_FocusFloor = -1;
         private bool m_IsAllFloors;
+        // Игрок в здании (на последнем пересчёте нужных этажей).
+        private bool m_IsPlayerInside;
+        // Включены этажи из Outside Floors: игрок вне здания, и список не пуст.
+        private bool m_IsOutsideFloors;
         private bool m_IsAllFloorsRequested;
         private bool m_IsStarted;
 
@@ -170,13 +191,28 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             m_IsStarted = true;
             UpdateKeptFloors();
 
-            // Игра началась в этой локации: нужные этажи включаются сразу, пока виден экран загрузки.
-            if (IsPlayerInLocation() && m_Pending.Count > 0)
+            if (m_Pending.Count == 0)
             {
-                Log("игра началась в локации - нужные этажи включаются сразу, за экраном загрузки");
-                m_FrameWatch.Restart();
-                SwitchPending(double.MaxValue);
+                return;
             }
+
+            // Игра стартует (локация - текущая или соседняя, если игрок появился в переходе к ней): нужные этажи
+            // включаются сразу, пока виден экран загрузки. Так же - если игрок уже в локации, когда она догрузилась.
+            if (IsGameStarting())
+            {
+                Log("игра стартует - нужные этажи включаются сразу, за экраном загрузки");
+            }
+            else if (IsPlayerInLocation())
+            {
+                Log("игрок уже в локации - нужные этажи включаются сразу");
+            }
+            else
+            {
+                return;
+            }
+
+            m_FrameWatch.Restart();
+            SwitchPending(double.MaxValue);
         }
 
         public void CustomUpdate()
@@ -229,6 +265,31 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             m_LastKeepWantedTime = new float[m_SortedFloors.Count];
             m_KeptPartCount = new int[m_SortedFloors.Count];
             m_EntryFloorIndex = IndexOfFloor(m_EntryFloor);
+            CollectOutsideFloors();
+        }
+
+        private void CollectOutsideFloors()
+        {
+            m_IsOutsideFloor = new bool[m_SortedFloors.Count];
+            m_OutsideFloorCount = 0;
+
+            foreach (var floor in m_OutsideFloors)
+            {
+                int index = IndexOfFloor(floor);
+
+                if (index < 0)
+                {
+                    Debug.LogError($"[LocationFloors] В Outside Floors есть объект '{(floor != null ? floor.name : "пусто")}', " +
+                                   "которого нет среди корневых объектов этажей (Floors) - он пропущен.", this);
+                    continue;
+                }
+
+                if (!m_IsOutsideFloor[index])
+                {
+                    m_IsOutsideFloor[index] = true;
+                    m_OutsideFloorCount++;
+                }
+            }
         }
 
         private void CollectParts()
@@ -420,19 +481,28 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         private bool ResolveWantedFloors()
         {
             bool isAll = !m_SwitchFloors || m_IsAllFloorsRequested;
-            int focus = isAll ? -1 : ResolveFocusFloor();
+            m_IsPlayerInside = IsPlayerInside();
 
-            if (!isAll && focus < 0)
+            // Игрок вне здания, и задан список Outside Floors - включены только этажи из него.
+            bool isOutsideFloors = !isAll && !m_IsPlayerInside && m_OutsideFloorCount > 0;
+            int focus = isAll || isOutsideFloors ? -1 : ResolveFocusFloor();
+
+            if (!isAll && !isOutsideFloors && focus < 0)
             {
                 return false;
             }
 
-            for (int i = 0; i < m_IsWanted.Length; i++)
+            if (isOutsideFloors)
             {
-                m_IsWanted[i] = isAll || Mathf.Abs(i - focus) <= m_NeighbourFloors;
+                m_PlayerFloor = -1;
             }
 
-            var settings = isAll ? null : m_SortedFloors[focus];
+            for (int i = 0; i < m_IsWanted.Length; i++)
+            {
+                m_IsWanted[i] = isAll || (isOutsideFloors ? m_IsOutsideFloor[i] : Mathf.Abs(i - focus) <= m_NeighbourFloors);
+            }
+
+            var settings = focus >= 0 ? m_SortedFloors[focus] : null;
 
             if (settings?.AlsoActive != null)
             {
@@ -466,10 +536,11 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                 m_IsKeepWanted[i] = i == focus && m_KeptPartCount[i] > 0;
             }
 
-            if (focus != m_FocusFloor || isAll != m_IsAllFloors)
+            if (focus != m_FocusFloor || isAll != m_IsAllFloors || isOutsideFloors != m_IsOutsideFloors)
             {
                 m_FocusFloor = focus;
                 m_IsAllFloors = isAll;
+                m_IsOutsideFloors = isOutsideFloors;
                 LogWantedFloors();
             }
 
@@ -477,11 +548,11 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         }
 
         /// <summary>
-        /// Этаж, вокруг которого включаются этажи: этаж игрока или, пока игрок не в локации, этаж входа. -1 - игрока нет.
+        /// Этаж, вокруг которого включаются этажи: этаж игрока или, пока игрок вне здания, этаж входа. -1 - игрока нет.
         /// </summary>
         private int ResolveFocusFloor()
         {
-            if (!IsPlayerInLocation() && m_EntryFloorIndex >= 0)
+            if (!m_IsPlayerInside && m_EntryFloorIndex >= 0)
             {
                 m_PlayerFloor = -1;
                 return m_EntryFloorIndex;
@@ -574,10 +645,12 @@ namespace Game.Scripts.LocationFloors.External.Controllers
 
         /// <summary>
         /// Этаж под ногами игрока должен быть целым, иначе игрок провалится: его невключённые части - сразу, без лимита.
+        /// Так же этаж, на который игрок только что вошёл в здание, - сразу, а не по частям: иначе на его месте была бы
+        /// видна пустота.
         /// </summary>
         private void SwitchPlayerFloorNow()
         {
-            if (m_PlayerFloor < 0 || !IsPlayerInLocation())
+            if (m_PlayerFloor < 0 || !m_IsPlayerInside)
             {
                 return;
             }
@@ -670,6 +743,58 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         }
 
         /// <summary>
+        /// Игра ещё стартует - всё происходит за экраном загрузки.
+        /// </summary>
+        private bool IsGameStarting()
+        {
+            return m_LocationService != null && !m_LocationService.IsGameStarted;
+        }
+
+        /// <summary>
+        /// Игрок в здании: его ноги внутри любого из объёмов здания (Inside Volumes). Объёмы не заданы - текущая
+        /// локация - эта.
+        /// </summary>
+        private bool IsPlayerInside()
+        {
+            if (m_InsideVolumes.Count == 0)
+            {
+                return IsPlayerInLocation();
+            }
+
+            var player = m_PlayerLocator?.PlayerTransform;
+
+            if (player == null)
+            {
+                return false;
+            }
+
+            var feet = player.position;
+
+            for (int i = 0; i < m_InsideVolumes.Count; i++)
+            {
+                if (m_InsideVolumes[i] != null && IsInside(m_InsideVolumes[i], feet))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Точка внутри коробки коллайдера (с поворотом и масштабом его объекта). Коллайдер может быть выключен.
+        /// </summary>
+        private static bool IsInside(BoxCollider volume, Vector3 point)
+        {
+            var local = volume.transform.InverseTransformPoint(point) - volume.center;
+            var half = volume.size * 0.5f;
+
+            return Mathf.Abs(local.x) <= Mathf.Abs(half.x)
+                   && Mathf.Abs(local.y) <= Mathf.Abs(half.y)
+                   && Mathf.Abs(local.z) <= Mathf.Abs(half.z);
+        }
+
+        /// <summary>
         /// Самый верхний этаж, пол которого не выше этой высоты (ниже всех - нижний этаж).
         /// </summary>
         private int FindFloorAt(float height)
@@ -723,9 +848,13 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             {
                 m_Builder.Append(m_SwitchFloors ? "запрошены все этажи" : "переключение этажей выключено (Switch Floors) - нужны все этажи");
             }
+            else if (m_IsOutsideFloors)
+            {
+                m_Builder.Append(GetOutsideText()).Append(" - этажи из Outside Floors");
+            }
             else if (m_PlayerFloor < 0)
             {
-                m_Builder.Append("игрок ещё не в локации - этаж входа ").Append(GetFloorName(m_FocusFloor));
+                m_Builder.Append(GetOutsideText()).Append(" - этаж входа ").Append(GetFloorName(m_FocusFloor));
             }
             else
             {
@@ -755,6 +884,11 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             }
 
             Log(m_Builder.ToString());
+        }
+
+        private string GetOutsideText()
+        {
+            return m_InsideVolumes.Count > 0 ? "игрок вне здания (Inside Volumes)" : "игрок ещё не в локации";
         }
 
         private void LogSwitchFinished()
@@ -812,6 +946,8 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             builder.AppendLine($"[LocationFloors] Этаж игрока: {GetFloorName(m_PlayerFloor)}, этаж, вокруг которого включены " +
                                $"этажи: {GetFloorName(m_FocusFloor)}, частей ждут переключения: {m_Pending.Count}, " +
                                $"сцена обработана: {m_IsPrepared} (части - до {m_MaxObjectsPerPart} объектов)");
+            builder.AppendLine($"  игрок в здании: {m_IsPlayerInside} (объёмов здания: {m_InsideVolumes.Count}; без них - по " +
+                               $"текущей локации), включены этажи вне здания (Outside Floors, {m_OutsideFloorCount}): {m_IsOutsideFloors}");
 
             for (int i = 0; i < m_SortedFloors.Count; i++)
             {

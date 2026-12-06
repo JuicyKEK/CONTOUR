@@ -9,7 +9,7 @@ namespace Game.Scripts.NPC.Runtime.Core
     /// Проход бота через дверной проём своей анимацией (NpcDoorway + NpcAnimationSoundProfileSO.DoorwayClips).
     /// Когда путь агента пересекает открытый проём и до проёма осталось StartDistance клипа, бот перестаёт идти по
     /// NavMesh: его ведут прямо через проём по кривой клипа (Progress: доля пути от доли времени), выравнивая по
-    /// центру проёма, а аниматор играет клип прохода (шагом или бегом - по скорости). После клипа агент снова ставится
+    /// центру проёма, а аниматор играет клип прохода (шагом или бегом - по заданной скорости агента). После клипа агент снова ставится
     /// на NavMesh и продолжает свой путь. Пока бот в проёме, состояние поведения не тикает.
     /// </summary>
     public sealed class NpcDoorwayTraversal
@@ -17,19 +17,26 @@ namespace Game.Scripts.NPC.Runtime.Core
         private const float SearchRadius = 3.5f;
         private const float MinSpeed = 0.15f;
         private const float AlignSeconds = 0.3f;
+        // Run -> doorway clip blend: the pass often starts right at the door, and a long blend keeps the run pose in the opening.
+        private const float AnimatorFadeSeconds = 0.1f;
 
         private NpcDoorway m_Doorway;
         private NpcDoorwayClip m_Clip;
         private float m_Time;
         private float m_StartTime;
+        private int m_BeginFrame;
         private Vector3 m_Dir;
         private Vector3 m_Right;
         private float m_Lateral0;
         private float m_Y;
         private Quaternion m_Rotation0;
         private Vector3 m_Destination;
+        private float m_MaxAlong; // how far past the plane the clip may carry the body straight (room ahead)
 
         public bool IsActive { get; private set; }
+
+        /// <summary>Сейчас идёт проход беговым клипом (NpcDoorwayClip.Run).</summary>
+        public bool IsRunClip => IsActive && m_Clip.Run;
 
         /// <summary>
         /// Начать проход, если бот идёт через проём и его профиль умеет проходить проёмы. true - проход начался.
@@ -54,7 +61,8 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             var definition = blackboard.Definition;
-            bool run = speed >= (definition.PatrolSpeed + definition.ChaseSpeed) * 0.5f;
+            // Шагом или бегом - по заданной скорости агента (патруль/погоня), не по мгновенной: на развороте она падает.
+            bool run = agent.speed >= (definition.PatrolSpeed + definition.ChaseSpeed) * 0.5f;
 
             if (!profile.TryGetDoorwayClip(run, out var clip))
             {
@@ -100,25 +108,39 @@ namespace Game.Scripts.NPC.Runtime.Core
                 return;
             }
 
-            m_Time += deltaTime;
+            // In the frame the pass began the animator shows the clip at m_StartTime (the cross-fade does not advance it yet).
+            if (Time.frameCount != m_BeginFrame)
+            {
+                m_Time += deltaTime;
+            }
+
             float u = m_Clip.Duration > 0f ? Mathf.Clamp01(m_Time / m_Clip.Duration) : 1f;
             float along = m_Clip.Travel * Progress(u) - m_Clip.StartDistance;   // metres past the plane
+            // No room for the whole clip (NavMesh edge, the next doorway): the straight carry stops at m_MaxAlong.
+            bool cut = m_MaxAlong < m_Clip.Travel - m_Clip.StartDistance - 0.001f && along >= m_MaxAlong;
+            along = Mathf.Min(along, m_MaxAlong);
             float align = Mathf.SmoothStep(0f, 1f, (m_Time - m_StartTime) / AlignSeconds);
             var position = m_Doorway.Centre + m_Dir * along + m_Right * (m_Lateral0 * (1f - align));
             position.y = m_Y;
             var self = blackboard.Self;
             self.SetPositionAndRotation(position, Quaternion.Slerp(m_Rotation0, Quaternion.LookRotation(m_Dir), align));
 
-            if (m_Time >= m_Clip.Duration)
+            if (cut)
             {
-                Finish(blackboard);
+                Finish(blackboard, ExitSpeed(u), true);
+            }
+            else if (m_Time >= m_Clip.Duration)
+            {
+                Finish(blackboard, ExitSpeed(1f));
             }
         }
 
         /// <summary>
         /// Закончить проход сейчас (конец клипа или внешняя команда): агент снова на NavMesh там, где бот стоит.
+        /// exitSpeed больше 0 (конец клипа) - путь считается сразу, и агент идёт дальше с этой скоростью вдоль прохода, не с места.
+        /// followPath (проход обрезан) - эта скорость сразу вдоль первого отрезка пути, а не вдоль прохода.
         /// </summary>
-        public void Finish(NpcBlackboard blackboard)
+        public void Finish(NpcBlackboard blackboard, float exitSpeed = 0f, bool followPath = false)
         {
             if (!IsActive)
             {
@@ -146,7 +168,45 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             if (agent.isOnNavMesh)
             {
-                agent.SetDestination(m_Destination);
+                if (exitSpeed <= 0f)
+                {
+                    agent.SetDestination(m_Destination);
+                }
+                else
+                {
+                    // End of the clip: the path right away and the clip's end speed, so the bot does not stop and start again.
+                    var path = new NavMeshPath();
+                    float speed = Mathf.Min(exitSpeed, agent.speed);
+                    var dir = m_Dir;
+
+                    if (agent.CalculatePath(m_Destination, path))
+                    {
+                        agent.SetPath(path);
+
+                        // Pass cut, or a NavMesh edge within the braking distance straight ahead: start along the path's first
+                        // segment, not on past the cut / into the edge. In open space keep the pass direction - the agent turns by itself.
+                        float lookAhead = speed * speed / (2f * Mathf.Max(agent.acceleration, 0.01f));
+                        var from = agent.nextPosition;
+                        var corners = path.corners;
+
+                        if (corners.Length >= 2 && (followPath || NavMesh.Raycast(from, from + m_Dir * lookAhead, out _, agent.areaMask)))
+                        {
+                            var segment = corners[1] - corners[0];
+                            segment.y = 0f;
+
+                            if (segment.sqrMagnitude > 1e-6f)
+                            {
+                                dir = segment.normalized;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        agent.SetDestination(m_Destination);
+                    }
+
+                    agent.velocity = dir * speed;
+                }
             }
 
             blackboard.Controller.LogDebug("прошёл проём");
@@ -167,18 +227,83 @@ namespace Game.Scripts.NPC.Runtime.Core
             // Closer than the clip's start: the clip is entered where its root would be now.
             m_StartTime = TimeAt(clip, clip.StartDistance - distance);
             m_Time = m_StartTime;
+            m_BeginFrame = Time.frameCount;
+            float full = clip.Travel - clip.StartDistance;
+            m_MaxAlong = MaxAlong(agent, full);
             agent.isStopped = true;
             agent.velocity = Vector3.zero;
             agent.updatePosition = false;
             agent.updateRotation = false;
             IsActive = true;
-            animator.TrySetTrigger(clip.AnimatorState);
+            animator.TrySetTrigger(clip.AnimatorState, m_StartTime, AnimatorFadeSeconds); // pose at the body's clip time, short blend
             blackboard.Controller.LogDebug($"проходит проём ({clip.AnimatorState}), до проёма {distance:0.00} м");
+
+            if (m_MaxAlong < full - 0.001f)
+            {
+                blackboard.Controller.LogDebug($"проход обрежется на {m_MaxAlong:0.00} м за проёмом (клип {full:0.00} м)");
+            }
+        }
+
+        /// <summary>
+        /// Докуда за плоскостью проёма (м, по m_Dir от центра) клип может нести тело прямо: до края NavMesh (без 0.1 м)
+        /// и до плоскости другого проёма впереди (без радиуса агента), но не меньше радиуса агента.
+        /// </summary>
+        private float MaxAlong(NavMeshAgent agent, float full)
+        {
+            var centre = m_Doorway.Centre;
+            var to = centre + m_Dir * full;
+            float limit = full;
+
+            if (NavMesh.SamplePosition(centre, out var start, 0.6f, agent.areaMask))
+            {
+                var end = to;
+                end.y = start.position.y;
+
+                if (NavMesh.Raycast(start.position, end, out var edge, agent.areaMask))
+                {
+                    limit = Vector3.Dot(edge.position - centre, m_Dir) - 0.1f;
+                }
+            }
+
+            foreach (var other in NpcDoorway.All)
+            {
+                if (other == m_Doorway || Mathf.Abs(other.Centre.y - centre.y) >= 1.5f)
+                {
+                    continue;
+                }
+
+                var n = other.Normal;
+                float a = Vector3.Dot(centre - other.Centre, n);
+                float b = Vector3.Dot(to - other.Centre, n);
+
+                if (a * b >= 0f)
+                {
+                    continue;
+                }
+
+                float t = a / (a - b);
+                var crossing = Vector3.Lerp(centre, to, t);
+
+                if (Mathf.Abs(Vector3.Dot(crossing - other.Centre, Vector3.Cross(Vector3.up, n))) <= other.Width / 2f + agent.radius)
+                {
+                    limit = Mathf.Min(limit, full * t - agent.radius);
+                }
+            }
+
+            return Mathf.Max(Mathf.Min(full, limit), agent.radius);
         }
 
         private float Progress(float u)
         {
             return m_Clip.Progress != null && m_Clip.Progress.length > 0 ? m_Clip.Progress.Evaluate(u) : u;
+        }
+
+        /// <summary>Скорость клипа (м/с) в доле времени u: Travel на наклон кривой Progress у u, делённое на Duration.</summary>
+        private float ExitSpeed(float u)
+        {
+            const float du = 0.01f;
+            float u0 = Mathf.Max(u - du, 0f);
+            return m_Clip.Duration > 0f && u > u0 ? m_Clip.Travel * (Progress(u) - Progress(u0)) / (u - u0) / m_Clip.Duration : 0f;
         }
 
         private static float TimeAt(NpcDoorwayClip clip, float travelled)

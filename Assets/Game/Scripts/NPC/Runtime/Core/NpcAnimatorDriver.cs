@@ -77,8 +77,9 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         /// <summary>
         /// Срабатывает триггер, если он есть в контроллере. Возвращает false, если такого триггера нет.
+        /// fixedTimeOffset (секунды от начала клипа) и fadeSeconds (длительность перехода) - только для перехода в состояние: триггеру их не передать.
         /// </summary>
-        public bool TrySetTrigger(string triggerName)
+        public bool TrySetTrigger(string triggerName, float fixedTimeOffset = 0f, float fadeSeconds = StateFadeSeconds)
         {
             if (string.IsNullOrEmpty(triggerName) || !EnsureParameters())
             {
@@ -89,7 +90,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             if (!m_Parameters.TryGetValue(hash, out var type) || type != AnimatorControllerParameterType.Trigger)
             {
-                return TryPlayState(hash);
+                return TryPlayState(hash, fixedTimeOffset, fadeSeconds);
             }
 
             m_ReturnStateHash = 0;
@@ -100,7 +101,7 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// <summary>
         /// Плавно перейти в состояние аниматора (слой 0) с этим именем, если оно есть. Возвращает false, если такого нет.
         /// </summary>
-        private bool TryPlayState(int stateHash)
+        private bool TryPlayState(int stateHash, float fixedTimeOffset, float fadeSeconds)
         {
             if (!m_Animator.HasState(0, stateHash))
             {
@@ -109,7 +110,11 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             if (m_ReturnStateHash == 0)
             {
-                int current = m_Animator.GetCurrentAnimatorStateInfo(0).shortNameHash;
+                // В переходе - то состояние, куда аниматор идёт: иначе при возврате из того же действия вернулись бы в него.
+                var info = m_Animator.IsInTransition(0)
+                    ? m_Animator.GetNextAnimatorStateInfo(0)
+                    : m_Animator.GetCurrentAnimatorStateInfo(0);
+                int current = info.shortNameHash;
                 m_ReturnStateHash = current != stateHash ? current : 0;
                 m_HasStoppedSinceAction = false;
             }
@@ -118,7 +123,7 @@ namespace Game.Scripts.NPC.Runtime.Core
                 m_ReturnStateHash = 0;
             }
 
-            m_Animator.CrossFadeInFixedTime(stateHash, StateFadeSeconds, 0);
+            m_Animator.CrossFadeInFixedTime(stateHash, fadeSeconds, 0, fixedTimeOffset);
             return true;
         }
 

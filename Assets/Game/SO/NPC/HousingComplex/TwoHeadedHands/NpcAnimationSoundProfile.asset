@@ -54,7 +54,13 @@ MonoBehaviour:
   - {fileID: 8300000, guid: 4918a3ca0c06fd344b8f8f572b5a8234, type: 3}
   - {fileID: 8300000, guid: 3ac1654a3b4505f4a97dcb435fc9d631, type: 3}
   - {fileID: 8300000, guid: 6deb5ec04c996304389b5ef801f4c234, type: 3}
-  m_RunSteps: []
+  m_RunSteps:
+  - {fileID: 8300000, guid: 7c52e1199c9415e4f87696468fcaab98, type: 3}
+  - {fileID: 8300000, guid: 98d1675ae9104ec4e8286501890730db, type: 3}
+  - {fileID: 8300000, guid: 3f167470543b5d045847e334ceb04d63, type: 3}
+  - {fileID: 8300000, guid: ed577e111152f744b8555e9c143b4539, type: 3}
+  - {fileID: 8300000, guid: 2000bf820f867bd4c87ea2ad52b5f813, type: 3}
+  - {fileID: 8300000, guid: 4b2bf32703eecdc46a5b531f31e09ae7, type: 3}
   m_RunSpeedThreshold: 2.5
   m_WalkStepDistance: 0.91
   m_RunStepDistance: 1.69
@@ -69,7 +75,83 @@ MonoBehaviour:
     MinInterval: 2.5
     MaxInterval: 4.5
     Volume: 0.8
-  m_DoorwayClips: []
+  m_DoorwayClips:
+  - AnimatorState: Door_Squeeze
+    Run: 0
+    StartDistance: 2.08
+    Travel: 3.678
+    Duration: 11.933
+    Progress:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 1.1049453
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.4157933
+        value: 0.45942888
+        inSlope: 1.1049453
+        outSlope: 0.77345556
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.73563683
+        value: 0.70681363
+        inSlope: 0.77345556
+        outSlope: 1.1090288
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 1.1090288
+        outSlope: 0
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - AnimatorState: Door_Burst_Run
+    Run: 1
+    StartDistance: 1.637
+    Travel: 3.782
+    Duration: 1
+    Progress:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 1
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 1
+        outSlope: 0
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
   m_KillClips:
   - AnimatorState: Kill_Tear
     Duration: 5.8

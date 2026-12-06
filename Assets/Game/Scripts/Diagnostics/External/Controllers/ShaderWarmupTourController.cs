@@ -276,8 +276,10 @@ namespace Game.Scripts.Diagnostics.External.Controllers
 
         private bool IsGameReady()
         {
+            // Пока виден экран загрузки, игра стоит на паузе (Time.timeScale = 0) - плавление и разрастание не шли бы.
             var current = m_LocationService?.CurrentLocation.CurrentValue;
-            return current != null && m_LocationService.IsLocationLoaded(current) && !m_LocationService.IsSceneOperationRunning;
+            return current != null && m_LocationService.IsLocationLoaded(current) && !m_LocationService.IsSceneOperationRunning
+                   && !LocationGameStarter.IsLoading;
         }
 
         #region Игрок

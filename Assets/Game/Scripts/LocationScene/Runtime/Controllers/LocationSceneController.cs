@@ -25,6 +25,10 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
     ///  - игрок вернулся из перехода обратно - соседняя локация выгружается. Загрузку сцены Unity прервать
     ///    не даёт, поэтому сцена, которая ещё грузится, выгружается сразу, как только догрузится, - её
     ///    бины при этом не регистрируются и не запускаются.
+    /// Игра стартует на чекпоинте в переходной сцене (сохранились на лестнице) - игрок уже внутри перехода, как будто
+    /// вошёл в него из текущей локации: локация на другом конце перехода сразу становится подгружаемой и загружается
+    /// за экраном загрузки. Дальше всё как обычно: задел триггер у неё - она становится текущей (уже загруженная, без
+    /// повторной загрузки), а прежняя выгружается; вышел из перехода в текущую локацию - соседняя выгружается.
     ///
     /// Сцены грузятся асинхронно (SceneManager.LoadSceneAsync): файл сцены читается в фоне. Но включение
     /// объектов сцены (их Awake/OnEnable) Unity всегда выполняет в основном потоке за один кадр - если
@@ -82,6 +86,7 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
         private readonly Dictionary<string, SceneEntry> m_Scenes = new();
         private readonly List<SceneEntry> m_EntriesBuffer = new();
         private readonly List<GameObject> m_RootObjectsBuffer = new();
+        private readonly List<LocationCheckpoint> m_CheckpointsBuffer = new();
         private readonly ReactiveProperty<LocationDefinitionSO> m_CurrentLocation = new(null);
         private readonly Subject<LocationDefinitionSO> m_LocationLoaded = new();
         private readonly Subject<LocationDefinitionSO> m_LocationUnloaded = new();
@@ -98,6 +103,13 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
         public Observable<LocationDefinitionSO> LocationUnloaded => m_LocationUnloaded;
         public Observable<Scene> SceneUnloading => m_SceneUnloading;
         public bool IsSceneOperationRunning => IsAnySceneBusy();
+        public bool IsGameStarted => m_IsGameStarted;
+
+        /// <summary>
+        /// Все сцены, которые должны быть загружены, загружены (или их нельзя загрузить - нет в Build Settings),
+        /// и ни одна сцена не грузится и не выгружается.
+        /// </summary>
+        public bool IsSceneSetReady => AreWantedScenesReady() && !IsAnySceneBusy();
 
         public bool IsLocationLoaded(LocationDefinitionSO location)
         {
@@ -194,9 +206,14 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
         /// <summary>
         /// Делает локацию текущей и ждёт, пока загрузятся её сцена и все её переходные сцены, а сцены
         /// каталога, которые этой локации не нужны (открытая в редакторе сцена другой локации), выгрузятся.
+        /// Если чекпоинт, на котором появится игрок, стоит в переходной сцене, игрок появляется внутри перехода:
+        /// локация на другом конце перехода становится подгружаемой, и ждём ещё и её. Иначе на её месте была бы
+        /// пустота, пока игрок не заденет триггер перехода. Какая сцена у чекпоинта, видно только по загруженным
+        /// сценам, поэтому соседняя локация грузится после переходных сцен текущей.
         /// Сцены при этом не инициализируются - это делает LocationGameStarter.
         /// </summary>
-        public async UniTask LoadStartLocationAsync(LocationDefinitionSO location, CancellationToken token)
+        /// <param name="checkpointId">Чекпоинт, на котором появится игрок (не найден - чекпоинт локации по умолчанию).</param>
+        public async UniTask LoadStartLocationAsync(LocationDefinitionSO location, string checkpointId, CancellationToken token)
         {
             if (m_Catalog == null)
             {
@@ -212,7 +229,23 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
 
             UpdateWantedScenes();
 
-            await UniTask.WaitUntil(() => AreWantedScenesReady() && !IsAnySceneBusy(), cancellationToken: token);
+            await UniTask.WaitUntil(() => IsSceneSetReady, cancellationToken: token);
+
+            var transition = FindSpawnTransition(location, checkpointId);
+            var pendingLocation = transition != null ? transition.GetOpposite(location) : null;
+
+            if (pendingLocation == null)
+            {
+                return;
+            }
+
+            m_PendingLocation = pendingLocation;
+            Log($"игрок появится в переходе '{transition.name}' - подгружаемая локация: {GetName(pendingLocation)} " +
+                "(загружается до того, как уберётся экран загрузки)");
+
+            UpdateWantedScenes();
+
+            await UniTask.WaitUntil(() => IsSceneSetReady, cancellationToken: token);
         }
 
         /// <summary>
@@ -576,6 +609,82 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
             }
 
             return starter;
+        }
+
+        /// <summary>
+        /// Переход, в сцене которого появится игрок, - так же, как его ставит PlayerCheckpointController: запрошенный
+        /// чекпоинт (если таких несколько - в сцене локации), а если его нет - чекпоинт локации по умолчанию.
+        /// null - игрок появится не в переходной сцене. Ищется по загруженным сценам: JuicyDI ещё не запущен.
+        /// </summary>
+        private LocationTransitionDefinitionSO FindSpawnTransition(LocationDefinitionSO location, string checkpointId)
+        {
+            if (location == null)
+            {
+                return null;
+            }
+
+            string scenePath = FindCheckpointScenePath(checkpointId, location.ScenePath)
+                               ?? FindCheckpointScenePath(location.DefaultCheckpointId, location.ScenePath);
+
+            return scenePath != null ? m_Catalog.FindTransitionByScenePath(scenePath) : null;
+        }
+
+        /// <summary>
+        /// Путь загруженной сцены, в которой стоит чекпоинт с таким ключом (сцена <paramref name="preferredScenePath"/>,
+        /// если он есть и в ней); null - чекпоинта нет.
+        /// </summary>
+        private string FindCheckpointScenePath(string checkpointId, string preferredScenePath)
+        {
+            if (string.IsNullOrEmpty(checkpointId))
+            {
+                return null;
+            }
+
+            string result = null;
+
+            foreach (var entry in m_Scenes.Values)
+            {
+                if (!entry.IsWanted || entry.State != SceneLoadState.Loaded || !HasCheckpoint(entry, checkpointId))
+                {
+                    continue;
+                }
+
+                if (entry.Path == preferredScenePath)
+                {
+                    return entry.Path;
+                }
+
+                result ??= entry.Path;
+            }
+
+            return result;
+        }
+
+        private bool HasCheckpoint(SceneEntry entry, string checkpointId)
+        {
+            var scene = SceneManager.GetSceneByPath(entry.Path);
+            bool isFound = false;
+
+            m_RootObjectsBuffer.Clear();
+
+            if (scene.IsValid() && scene.isLoaded)
+            {
+                scene.GetRootGameObjects(m_RootObjectsBuffer);
+            }
+
+            for (int i = 0; i < m_RootObjectsBuffer.Count && !isFound; i++)
+            {
+                m_RootObjectsBuffer[i].GetComponentsInChildren(true, m_CheckpointsBuffer);
+
+                for (int j = 0; j < m_CheckpointsBuffer.Count && !isFound; j++)
+                {
+                    isFound = m_CheckpointsBuffer[j].CheckpointId == checkpointId;
+                }
+            }
+
+            m_CheckpointsBuffer.Clear();
+            m_RootObjectsBuffer.Clear();
+            return isFound;
         }
 
         /// <summary>

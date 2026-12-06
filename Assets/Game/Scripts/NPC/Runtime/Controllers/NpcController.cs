@@ -221,6 +221,13 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 ? m_Appearance.Current.SoundProfile
                 : m_Definition != null ? m_Definition.AnimationSoundProfile : null;
 
+        /// <summary>
+        /// Скорость для шагов. В проёме скорость 0 (бота ведёт клип, не агент), поэтому беговому клипу прохода - порог бега
+        /// из профиля звука, шаговому - 0 (шаг).
+        /// </summary>
+        private float FootstepSpeed =>
+            m_Doorway.IsRunClip && m_Audio?.Profile != null ? m_Audio.Profile.RunSpeedThreshold : m_CurrentSpeed;
+
         public void MethodInit()
         {
         }
@@ -417,7 +424,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
             m_CurrentSpeed = 0f;
 
-            // In a doorway the bot is moved by the doorway clip, not by the agent: no speed for the animator and steps.
+            // In a doorway the bot is moved by the doorway clip, not by the agent: no speed for the animator (steps: FootstepSpeed).
             if (NpcNavigation.IsReady(m_Agent) && !m_Doorway.IsActive)
             {
                 var velocity = m_Agent.velocity;
@@ -426,7 +433,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
 
             m_AnimatorDriver.Update(m_CurrentSpeed, m_StateMachine.CurrentStateId, m_Blackboard.IsAggressive, Anger);
-            m_Audio.Tick(transform.position, m_CurrentSpeed, deltaTime);
+            m_Audio.Tick(transform.position, FootstepSpeed, deltaTime);
             UpdatePose(deltaTime);
             UpdateHeadLook();
         }
@@ -1314,7 +1321,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// <summary>Шаг (событие анимации, NpcAnimationEventRelay).</summary>
         public void PlayFootstep()
         {
-            m_Audio?.PlayFootstep(m_CurrentSpeed);
+            m_Audio?.PlayFootstep(FootstepSpeed);
         }
 
         public void LogDebug(string message)
