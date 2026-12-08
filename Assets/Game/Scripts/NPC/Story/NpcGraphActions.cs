@@ -144,6 +144,34 @@ namespace Game.Scripts.NPC.Story
         }
     }
 
+    /// <summary>
+    /// Погоня, которая не сбрасывается (NpcController.SetRelentless): бот не успокаивается, у запертой двери на пути к
+    /// игроку стоит и стучит. Бежать за игроком велит "NPC/Set State" - "Сюжетная погоня". Флаг в сейв
+    /// не пишется: ставить его в ноде, с которой граф начинается после загрузки.
+    /// </summary>
+    [Serializable, GBSMenu("NPC/Set Relentless")]
+    public class NpcSetRelentless : GBSAction
+    {
+        [Tooltip("Включено - погоня не сбрасывается, пока её не выключат этим же шагом, 'Потерять интерес' или 'Обход' " +
+                 "(NPC/Set State) или пока бот не исчезнет (NPC/Despawn).")]
+        [SerializeField] private bool m_IsRelentless = true;
+
+        public NpcSetRelentless()
+        {
+        }
+
+        public NpcSetRelentless(bool isRelentless)
+        {
+            m_IsRelentless = isRelentless;
+        }
+
+        public override UniTask ExecuteAsync(StoryContext context, CancellationToken token)
+        {
+            NpcGraphStep.GetOwner(context, "NPC/Set Relentless")?.Npc.SetRelentless(m_IsRelentless);
+            return UniTask.CompletedTask;
+        }
+    }
+
     [Serializable, GBSMenu("NPC/Move To Point")]
     public class NpcMoveToPoint : GBSAction
     {
@@ -152,6 +180,9 @@ namespace Game.Scripts.NPC.Story
         [SerializeField] private NpcPace m_Pace = NpcPace.Calm;
         [Tooltip("По прибытии повернуться так же, как повёрнута точка.")]
         [SerializeField] private bool m_FacePointRotation = true;
+        [Tooltip("Точно в точку: бот встаёт в саму точку (до 2 см), а не в Stopping Distance агента от неё, и, уже стоя в " +
+                 "точке, не стучит в запертую дверь за ней (например, перед ударом в дверь).")]
+        [SerializeField] private bool m_IsExact;
         [Tooltip("Ждать прибытия внутри шага. Пока шаг ждёт, переходы ноды не проверяются - обычно лучше не ждать, " +
                  "а сделать переход с условием 'NPC/Arrived'.")]
         [SerializeField] private bool m_WaitForArrival;
@@ -185,7 +216,7 @@ namespace Game.Scripts.NPC.Story
 
             var npc = owner.Npc;
             int arrivalsBefore = npc.ArrivedCount;
-            npc.MoveTo(point.position, m_FacePointRotation ? point.rotation : (Quaternion?)null, m_Pace, m_PointKey);
+            npc.MoveTo(point.position, m_FacePointRotation ? point.rotation : (Quaternion?)null, m_Pace, m_PointKey, m_IsExact);
 
             if (!m_WaitForArrival)
             {

@@ -1,0 +1,246 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4d78c35314d066d4a84fcb1e8943ebc8, type: 3}
+  m_Name: NpcAnimationSoundProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.NpcAnimationSoundProfileSO
+  m_Entries:
+  - Key: Scream
+    AnimatorTrigger: Scream
+    Sounds:
+    - Clip: {fileID: 8300000, guid: ce45ac3882a596740aff00dffd3419e4, type: 3}
+      Delay: 0.3
+      Volume: 0
+      Loop: 0
+  - Key: Kill
+    AnimatorTrigger: 
+    Sounds:
+    - Clip: {fileID: 8300000, guid: e145182201cacd0499113c0d2e40b10d, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: Knock
+    AnimatorTrigger: Door_Bash
+    Sounds:
+    - Clip: {fileID: 8300000, guid: c7ec753d009e1a641a10bc9b49c2ab45, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: DoorLockedTry
+    AnimatorTrigger: Door_Bash
+    Sounds:
+    - Clip: {fileID: 8300000, guid: c7ec753d009e1a641a10bc9b49c2ab45, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: Grab_Throw
+    AnimatorTrigger: 
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 16db229ded0f31f45ab763c7ef7201bf, type: 3}
+      Delay: 1.72
+      Volume: 0
+      Loop: 0
+  m_FootstepsFromAnimation: 0
+  m_WalkSteps:
+  - {fileID: 8300000, guid: 4918a3ca0c06fd344b8f8f572b5a8234, type: 3}
+  - {fileID: 8300000, guid: 3ac1654a3b4505f4a97dcb435fc9d631, type: 3}
+  - {fileID: 8300000, guid: 6deb5ec04c996304389b5ef801f4c234, type: 3}
+  m_RunSteps: []
+  m_RunSpeedThreshold: 2.5
+  m_WalkStepDistance: 0.565
+  m_RunStepDistance: 1.31
+  m_StepVolume: 0.6
+  m_RunClipSpeed: 0
+  m_Voices:
+  - State: 3
+    Clips:
+    - {fileID: 8300000, guid: 986698cc50dab7745988a6a1eb39e9fe, type: 3}
+    - {fileID: 8300000, guid: 7201f8787d9abe14abf0c9f9acf11215, type: 3}
+    - {fileID: 8300000, guid: c7078759cef933148b70d1b49ad80619, type: 3}
+    Loop: 0
+    MinInterval: 2.5
+    MaxInterval: 4.5
+    Volume: 0.8
+  m_DoorwayClips:
+  - AnimatorState: Door_Pass
+    Run: 0
+    StartDistance: 1.25
+    Travel: 2.2592
+    Duration: 3.2
+    Progress:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 1
+        outSlope: 1
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 1
+        outSlope: 1
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - AnimatorState: Door_Pass_Run
+    Run: 1
+    StartDistance: 2.3
+    Travel: 5.2375
+    Duration: 1.4666667
+    Progress:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 1
+        outSlope: 1
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 1
+        outSlope: 1
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  m_KillClips:
+  - AnimatorState: Kill_Key
+    Duration: 6.4
+    FadeAt: 5.4
+    Distance: 0.8
+    EndOffset: {x: -0.02, y: -0.78}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - AnimatorState: Kill_Neck
+    Duration: 5
+    FadeAt: 4.1
+    Distance: 0.92
+    EndOffset: {x: 0, y: -0.75}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - AnimatorState: Kill_Eye
+    Duration: 5
+    FadeAt: 4.58
+    Distance: 0.72
+    EndOffset: {x: -0.03, y: 0.31}
+    Darkness:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 4.12
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 4.2
+        value: 0.5
+        inSlope: 6.249987
+        outSlope: 6.249987
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 4.28
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  m_KillEyeBone: PlayerEye
+  m_DoorBreak:
+    AnimatorState: Door_Break_Short
+    Duration: 4.9
+    StartDistance: 0.75
+    BreakTime: 3.4
+    EndOffset: {x: 0, y: 1.471}
+    ExitState: Idle
+  m_Throw:
+    AnimatorState: Grab_Throw
+    Duration: 4.8
+    Distance: 1
+    ReleaseTime: 4.2
+    ReleaseEye: {x: 0, y: 2.08, z: 0.97}
+    ReleaseVelocity: {x: 0, y: 2.24, z: 4}
+    EndOffset: {x: 0, y: 0}
+    ExitState: Run
+    GrabTime: 0.92
+    StepTime: {x: 0.15, y: 0.75}
+    StepLength: 0.565
+    StepFromDistance: 0.5
+  m_ClimbClips: []
+  m_DoorSlam:
+    AnimatorState: 
+    Duration: 0
+    SlamTime: 0
+  m_MinDistance: 1
+  m_MaxDistance: 18

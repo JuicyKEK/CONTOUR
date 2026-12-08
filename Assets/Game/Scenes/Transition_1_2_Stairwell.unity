@@ -8061,6 +8061,37 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &685468405
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 685468406}
+  m_Layer: 0
+  m_Name: HCEntrance6
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &685468406
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 685468405}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 3.47, y: 22.23, z: -20.6}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1371941013}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &713282843
 GameObject:
   m_ObjectHideFlags: 0
@@ -9512,30 +9543,6 @@ MonoBehaviour:
     Response:
       m_PersistentCalls:
         m_Calls:
-        - m_Target: {fileID: 1673355911}
-          m_TargetAssemblyTypeName: UnityEngine.AudioSource, UnityEngine
-          m_MethodName: set_time
-          m_Mode: 4
-          m_Arguments:
-            m_ObjectArgument: {fileID: 0}
-            m_ObjectArgumentAssemblyTypeName: 
-            m_IntArgument: 0
-            m_FloatArgument: 10
-            m_StringArgument: 
-            m_BoolArgument: 0
-          m_CallState: 2
-        - m_Target: {fileID: 1673355911}
-          m_TargetAssemblyTypeName: UnityEngine.AudioSource, UnityEngine
-          m_MethodName: Play
-          m_Mode: 0
-          m_Arguments:
-            m_ObjectArgument: {fileID: 0}
-            m_ObjectArgumentAssemblyTypeName: 
-            m_IntArgument: 0
-            m_FloatArgument: 0
-            m_StringArgument: 
-            m_BoolArgument: 0
-          m_CallState: 2
         - m_Target: {fileID: 116980002}
           m_TargetAssemblyTypeName: UnityEngine.AudioSource, UnityEngine
           m_MethodName: PlayDelayed
@@ -9544,7 +9551,7 @@ MonoBehaviour:
             m_ObjectArgument: {fileID: 0}
             m_ObjectArgumentAssemblyTypeName: 
             m_IntArgument: 0
-            m_FloatArgument: 3.1
+            m_FloatArgument: 0
             m_StringArgument: 
             m_BoolArgument: 0
           m_CallState: 2
@@ -14473,7 +14480,6 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1162258691}
-  - component: {fileID: 1162258690}
   m_Layer: 0
   m_Name: InfectionZone_Stairwell
   m_TagString: Untagged
@@ -14481,21 +14487,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 2147483647
   m_IsActive: 1
---- !u!114 &1162258690
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1162258689}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 6fe65d1cebbf4a289b0254f2cb544d7f, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: InfectionZone::Game.Scripts.InfectionZone.Runtime.Controllers.InfectionZone
-  m_ZoneId: Stairwell
-  m_DisplayName: "\u041F\u043E\u0434\u044A\u0435\u0437\u0434"
-  m_StartInfectionLevel: 0
 --- !u!4 &1162258691
 Transform:
   m_ObjectHideFlags: 0
@@ -17029,6 +17020,7 @@ Transform:
   - {fileID: 280933314}
   - {fileID: 1363380201}
   - {fileID: 1416489064}
+  - {fileID: 685468406}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1376310111
@@ -19566,7 +19558,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: a6b7fc74aab34db1a077ed5d49040721, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InfectionZone.External.Controllers.InfectionZoneAreaTrigger
-  m_ZoneSource: {fileID: 1162258690}
+  m_ZoneSource: {fileID: 0}
+  m_ZoneId: HousingComplex
   m_PlayerTag: Player
 --- !u!65 &1529894641
 BoxCollider:
@@ -30704,7 +30697,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f48c0e81830465a8a05d382a78b71d2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: InfectionZone::Game.Scripts.InfectionZone.Runtime.Controllers.InfectionRangeObject
-  m_ZoneSource: {fileID: 1162258690}
+  m_ZoneSource: {fileID: 0}
+  m_ZoneId: HousingComplex
   m_MinInfectionPercent: 70
   m_MaxInfectionPercent: 100
   m_TargetObjects:
@@ -30723,7 +30717,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 7f48c0e81830465a8a05d382a78b71d2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: InfectionZone::Game.Scripts.InfectionZone.Runtime.Controllers.InfectionRangeObject
-  m_ZoneSource: {fileID: 1162258690}
+  m_ZoneSource: {fileID: 0}
+  m_ZoneId: HousingComplex
   m_MinInfectionPercent: 0
   m_MaxInfectionPercent: 69.99
   m_TargetObjects:
@@ -32427,6 +32422,18 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 2678315666599294646, guid: 7fabe1c0e3058b34588b6214dd9eb8d8, type: 3}
+      propertyPath: m_StateId
+      value: a9ceb014f6a54c15a324672e9411b4bf
+      objectReference: {fileID: 0}
+    - target: {fileID: 2678315666599294646, guid: 7fabe1c0e3058b34588b6214dd9eb8d8, type: 3}
+      propertyPath: m_Points.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 2678315666599294646, guid: 7fabe1c0e3058b34588b6214dd9eb8d8, type: 3}
+      propertyPath: m_Points.Array.data[3].Key
+      value: HCEntrance6
+      objectReference: {fileID: 0}
+    - target: {fileID: 2678315666599294646, guid: 7fabe1c0e3058b34588b6214dd9eb8d8, type: 3}
       propertyPath: m_Points.Array.data[0].Point
       value: 
       objectReference: {fileID: 280933314}
@@ -32438,6 +32445,26 @@ PrefabInstance:
       propertyPath: m_Points.Array.data[2].Point
       value: 
       objectReference: {fileID: 1416489064}
+    - target: {fileID: 2678315666599294646, guid: 7fabe1c0e3058b34588b6214dd9eb8d8, type: 3}
+      propertyPath: m_Points.Array.data[3].Point
+      value: 
+      objectReference: {fileID: 685468406}
+    - target: {fileID: 2678315666599294646, guid: 7fabe1c0e3058b34588b6214dd9eb8d8, type: 3}
+      propertyPath: m_CheckpointStarts.Array.size
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2678315666599294646, guid: 7fabe1c0e3058b34588b6214dd9eb8d8, type: 3}
+      propertyPath: m_CheckpointStarts.Array.data[0].Point
+      value: 
+      objectReference: {fileID: 1416489064}
+    - target: {fileID: 2678315666599294646, guid: 7fabe1c0e3058b34588b6214dd9eb8d8, type: 3}
+      propertyPath: m_CheckpointStarts.Array.data[0].NodeId
+      value: 58a7aa20-4fb5-43fb-a6a6-0db736a7bcbb
+      objectReference: {fileID: 0}
+    - target: {fileID: 2678315666599294646, guid: 7fabe1c0e3058b34588b6214dd9eb8d8, type: 3}
+      propertyPath: m_CheckpointStarts.Array.data[0].CheckpointId
+      value: HousingComplex/Utility
+      objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []

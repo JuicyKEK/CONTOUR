@@ -6,24 +6,46 @@ namespace Game.Scripts.NPC.Runtime.States
     /// <summary>
     /// Идёт в точку по команде (NpcController.MoveTo, шаг графа "NPC/Move To Point") спокойно, быстро или бегом
     /// и там останавливается (дальше - Idle), сообщив о прибытии (условие графа "NPC/Arrived").
+    /// Точно в точку (галочка в шаге графа): агент идёт до самой точки (Stopping Distance агента на время шага - 0), без
+    /// доезда на месте.
     /// Двери на пути: незапертые открывает (если умеет), у запертых стучит и ждёт, пока откроют.
     /// На игрока сам не реагирует - поведением управляет тот, кто дал команду.
     /// </summary>
     public class NpcMoveToState : NpcState
     {
         private const float FaceDegreesPerSecond = 360f;
+        // Точно в точку: прибыл, если до точки осталось меньше этого (м).
+        private const float ArriveDistance = 0.02f;
+        // Точно в точку: агент встал сам, не дойдя до точки (обходит другого бота и т.п.), - прибыл, если ближе прежнего
+        // допуска (Stopping Distance агента и 5 см) и стоит (медленнее этого, м/с).
+        private const float StoppedSpeed = 0.05f;
 
         private bool m_HasArrived;
         private bool m_HasDestination;
+        private bool m_IsExact;
+        private float m_StoppingDistance = -1f;
 
         public override NpcStateId Id => NpcStateId.MoveTo;
 
         public override void Enter(NpcBlackboard blackboard)
         {
             m_HasArrived = false;
+            m_IsExact = blackboard.IsMoveExact;
             blackboard.DoorKnockTimer = 0f;
             NpcNavigation.SetSpeed(blackboard.Agent, blackboard.GetSpeed(blackboard.MovePace));
             NpcNavigation.SetStopped(blackboard.Agent, false);
+
+            // Точно в точку: агент идёт до самой точки, а не до Stopping Distance от неё.
+            if (m_IsExact && blackboard.Agent != null)
+            {
+                if (m_StoppingDistance < 0f)
+                {
+                    m_StoppingDistance = blackboard.Agent.stoppingDistance;
+                }
+
+                blackboard.Agent.stoppingDistance = 0f;
+            }
+
             m_HasDestination = NpcNavigation.TrySetDestination(blackboard.Agent, blackboard.MoveTarget);
 
             switch (blackboard.MovePace)
@@ -47,7 +69,10 @@ namespace Game.Scripts.NPC.Runtime.States
                 return TickArrived(blackboard, deltaTime);
             }
 
-            var door = NpcDoorNavigator.DetectDoorAhead(blackboard);
+            // Точно в точку и уже в точке: дверь "впереди" (за точкой - куда он смотрит, пути больше нет) не на его пути, у неё
+            // не стучит.
+            bool isAtTarget = m_IsExact && m_HasDestination && HasArrived(blackboard.Agent) && IsNearTarget(blackboard);
+            var door = isAtTarget ? null : NpcDoorNavigator.DetectDoorAhead(blackboard);
 
             if (door != null)
             {
@@ -91,8 +116,9 @@ namespace Game.Scripts.NPC.Runtime.States
                 return null;
             }
 
-            // Встаём точно в точку (у окна, у ворот): допуск - только stoppingDistance агента и 5 см.
-            if (!NpcNavigation.HasArrived(blackboard.Agent, 0.05f) || !IsNearTarget(blackboard))
+            // Встаём точно в точку (у окна, у ворот): допуск - только stoppingDistance агента и 5 см; с галочкой "точно в точку"
+            // (перед ударом в дверь) - до самой точки.
+            if (!HasArrived(blackboard.Agent) || !IsNearTarget(blackboard))
             {
                 return null;
             }
@@ -130,6 +156,22 @@ namespace Game.Scripts.NPC.Runtime.States
             return null;
         }
 
+        private bool HasArrived(UnityEngine.AI.NavMeshAgent agent)
+        {
+            if (!m_IsExact)
+            {
+                return NpcNavigation.HasArrived(agent, 0.05f);
+            }
+
+            if (NpcNavigation.HasArrived(agent, ArriveDistance))
+            {
+                return true;
+            }
+
+            float tolerance = Mathf.Max(0f, m_StoppingDistance) + 0.05f;
+            return NpcNavigation.HasArrived(agent, tolerance) && agent.velocity.sqrMagnitude < StoppedSpeed * StoppedSpeed;
+        }
+
         private static bool IsNearTarget(NpcBlackboard blackboard)
         {
             var offset = blackboard.MoveTarget - blackboard.Self.position;
@@ -143,6 +185,12 @@ namespace Game.Scripts.NPC.Runtime.States
         public override void Exit(NpcBlackboard blackboard)
         {
             NpcNavigation.SetStopped(blackboard.Agent, false);
+
+            if (blackboard.Agent != null && m_StoppingDistance >= 0f)
+            {
+                blackboard.Agent.stoppingDistance = m_StoppingDistance;
+                m_StoppingDistance = -1f;
+            }
         }
     }
 }

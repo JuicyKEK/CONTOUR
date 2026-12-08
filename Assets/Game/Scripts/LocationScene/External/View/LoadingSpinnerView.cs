@@ -1,4 +1,5 @@
 using DG.Tweening;
+using JuicyDI.Attributes;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -6,12 +7,14 @@ namespace Game.Scripts.LocationScene.External.View
 {
     /// <summary>
     /// Значок загрузки на экране загрузки (справа снизу): дуга кольца, которая крутится, пока значок включён. Лежит на
-    /// дочернем объекте экрана загрузки, поэтому показывается и прячется вместе с ним - отдельно им никто не управляет.
+    /// дочернем объекте экрана загрузки, поэтому показывается и прячется вместе с ним. Загрузка после смерти игрока
+    /// останавливает его (<see cref="Stop"/>, LoadingContinueController), пока ждёт нажатия.
     ///
     /// Крутится по реальному времени (DOTween, SetUpdate(true)): пока виден экран загрузки, игра стоит на паузе
     /// (Time.timeScale = 0). Сама дуга - картинка кольца типа Filled, Radial 360: видна её часть (Arc Fill Amount).
     /// Вращение идёт вокруг Pivot объекта картинки - он должен быть в её середине (0.5, 0.5).
     /// </summary>
+    [JDIMonoController]
     public class LoadingSpinnerView : MonoBehaviour
     {
         [Tooltip("Картинка дуги: Image типа Filled, Fill Method Radial 360 (например, кольцо HoldRing). Крутится её объект.")]
@@ -52,10 +55,18 @@ namespace Game.Scripts.LocationScene.External.View
                 .SetUpdate(true);
         }
 
-        private void OnDisable()
+        /// <summary>
+        /// Остановить вращение: дуга остаётся видна там, где остановилась. При следующем показе значок снова крутится.
+        /// </summary>
+        public void Stop()
         {
             m_SpinTween?.Kill();
             m_SpinTween = null;
+        }
+
+        private void OnDisable()
+        {
+            Stop();
         }
     }
 }

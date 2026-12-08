@@ -81,6 +81,12 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// </summary>
         public bool IsHunting { get; set; }
 
+        /// <summary>
+        /// Погоня не сбрасывается (шаг графа "NPC/Set Relentless"): возврат к спокойному поведению сюжетную погоню не
+        /// снимает. Снимается той же командой, LoseInterest, ForcePatrol и когда бот исчез (Despawn).
+        /// </summary>
+        public bool IsRelentless { get; set; }
+
         // --- Поиск ---
         /// <summary>Вокруг этой точки бот ищет игрока (обычно - где видел его последним).</summary>
         public Vector3 SearchCenter { get; set; }
@@ -94,6 +100,8 @@ namespace Game.Scripts.NPC.Runtime.Core
         public Quaternion? MoveTargetRotation { get; set; }
         public NpcPace MovePace { get; set; }
         public string MoveTargetKey { get; set; }
+        /// <summary>Встать точно в точку (галочка "точно в точку" в шаге графа "NPC/Move To Point").</summary>
+        public bool IsMoveExact { get; set; }
 
         // --- Команда "действие на месте" (Perform) ---
         public string PerformKey { get; set; }

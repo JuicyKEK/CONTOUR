@@ -37,6 +37,12 @@ namespace Game.Scripts.InteractionObjects.Controllers
         [Tooltip("Створка уходит от того, кто вбегает: если он с той стороны, куда дверь открывается, она откроется " +
                  "в обратную сторону на тот же угол. Выключите у двери, которой в обратную сторону мешает стена или мебель.")]
         [SerializeField] private bool _rushSwingAwayFromOpener = true;
+        [Header("Захлопнуть")]
+        [Tooltip("Дверь захлопнули (InteractionDoor.SlamShutAndLock - зовёт сюжет): за сколько секунд створка закрывается.")]
+        [SerializeField, Min(0.01f)] private float _slamDuration = 0.15f;
+        [Tooltip("Как створка захлопывается: по умолчанию разгоняется и бьёт в коробку на полной скорости.")]
+        [SerializeField] private AnimationCurve _slamCloseCurve =
+            new AnimationCurve(new Keyframe(0f, 0f, 0f, 0f), new Keyframe(1f, 1f, 2f, 0f));
         [Header("Locked Shake Settings")]
         [SerializeField] private float _lockedShakeAngle = 5f;
         [SerializeField] private float _lockedShakeDuration = 0.15f;
@@ -74,6 +80,10 @@ namespace Game.Scripts.InteractionObjects.Controllers
                     .AddTo(_disposables);
                 _door.IsTryingOpenLockedDoor.Subscribe(_ => TryOpenDoor())
                     .AddTo(_disposables);
+                _door.IsBroken.Skip(1)
+                    .Where(isBroken => isBroken)
+                    .Subscribe(_ => SetBroken())
+                    .AddTo(_disposables);
             }
         }
 
@@ -82,6 +92,13 @@ namespace Game.Scripts.InteractionObjects.Controllers
             // Дверь может позвать вид напрямую ещё до его Start (восстановление стороны открытой створки).
             _door ??= GetComponent<IInteractionDoor>();
             _collider ??= GetComponent<Collider>();
+
+            // Створка сорвана с петель - её двигает вид выбивания, а не этот.
+            if (_door != null && _door.IsBroken.CurrentValue)
+            {
+                SetBroken();
+                return;
+            }
 
             // Состояние пришло из сохранения - дверь должна просто стоять открытой/закрытой.
             if (_door != null && _door.IsRestoringState)
@@ -117,6 +134,12 @@ namespace Game.Scripts.InteractionObjects.Controllers
 
         private void SetDoorStateInstant(bool isOpen)
         {
+            if (_door != null && _door.IsBroken.CurrentValue)
+            {
+                SetBroken();
+                return;
+            }
+
             _cts?.Cancel();
             _currentTween?.Kill();
             bool isReversed = _door != null && _door.IsOpenReversed;
@@ -141,12 +164,13 @@ namespace Game.Scripts.InteractionObjects.Controllers
 
             bool isRush = isOpen && _door.IsRushOpen;
             bool isReversed = isOpen && _door.IsOpenReversed;
+            bool isSlam = !isOpen && _door.IsSlamClose;
 
             Quaternion targetRotation = isOpen
                 ? GetOpenRotation(isMonster ? _monsterOpenAngle : _openAngle, isReversed)
                 : _closedRotation;
-            float duration = isRush ? _rushDuration : isMonster ? _monsterDuration : _duration;
-            AnimationCurve curve = isRush ? _rushOpenCurve : isMonster ? _monsterOpenCurve : _openCurve;
+            float duration = isSlam ? _slamDuration : isRush ? _rushDuration : isMonster ? _monsterDuration : _duration;
+            AnimationCurve curve = isSlam ? _slamCloseCurve : isRush ? _rushOpenCurve : isMonster ? _monsterOpenCurve : _openCurve;
 
             _currentTween = transform
                 .DOLocalRotateQuaternion(targetRotation, duration)
@@ -180,12 +204,20 @@ namespace Game.Scripts.InteractionObjects.Controllers
             {
 
             }
-            
-            _collider.enabled = true;
+
+            // Дверь могли выбить, пока створка поворачивалась: у сорванной створки коллайдера нет.
+            _collider.enabled = !_door.IsBroken.CurrentValue;
         }
 
         private void TryOpenDoor()
         {
+            // Открытая запертая дверь (стоит на сцене открытой и запертой) не дёргается: дёрганье идёт от закрытого
+            // положения, и створка прыгала бы в закрытое, хотя дверь открыта. Звук попытки играет InteractionDoorSound.
+            if (_door != null && (_door.IsOpen.CurrentValue || _door.IsBroken.CurrentValue))
+            {
+                return;
+            }
+
             _currentTween?.Kill();
 
             Quaternion shakeRotation =
@@ -208,6 +240,22 @@ namespace Game.Scripts.InteractionObjects.Controllers
 
 
             _currentTween = seq;
+        }
+
+        /// <summary>
+        /// Дверь выбита: створка сорвана с петель - этот вид её больше не поворачивает (её двигает вид выбивания,
+        /// DoorTearOffView), коллайдера у неё нет: проём свободен, нажимать E не на что.
+        /// </summary>
+        private void SetBroken()
+        {
+            _cts?.Cancel();
+            _currentTween?.Kill();
+            _collider ??= GetComponent<Collider>();
+
+            if (_collider != null)
+            {
+                _collider.enabled = false;
+            }
         }
 
         private void OnDestroy()

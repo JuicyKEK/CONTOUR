@@ -26,13 +26,16 @@ namespace GBS
     ///
     /// GBSStarter - владелец состояния сюжета (флаги и сигналы по ключам): отдаёт его сцене как
     /// IStoryState (StorySignalEmitter, StoryTriggerZone, NPC и т.д.) и сохраняет вместе с прогрессом.
+    /// Шаг графов, которые запускает не он (графы NPC), он помнит по ключу запуска только до следующей загрузки
+    /// (IGBSRunnerProgressStore) - в сейв этот шаг не пишется.
     ///
     /// Сохранение - только по вызову (IGBSProgressSave): проект подключает его к своей системе сохранений
     /// и вызывает на чекпоинтах. Загрузка - при старте сцены.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(200)]
-    public class GBSStarter : MonoBehaviour, ISequence, IGBSGraphProgressProvider, IGBSGraphProgressRecorder, IStoryState, IGBSProgressSave
+    public class GBSStarter : MonoBehaviour, ISequence, IGBSGraphProgressProvider, IGBSGraphProgressRecorder, IGBSRunnerProgressStore,
+        IStoryState, IGBSProgressSave
     {
         [Header("Graphs")]
         [SerializeField] private List<GBSGraphSO> m_Graphs = new List<GBSGraphSO>();
@@ -54,6 +57,12 @@ namespace GBS
 
         // Прогресс и исходы всех известных графов (свои, с других сцен, графы NPC, из сейва).
         private readonly IGBSProgressDataController m_ProgressData = new GBSProgressDataController();
+
+        // Графы, которые запускает не этот стартер (графы NPC), - только до следующей загрузки, в сейв не пишутся: идущие
+        // (ключ запуска -> раннер), шаг тех, чей владелец исчез со сцены, и ключи всех, что уже запускались.
+        private readonly Dictionary<string, GBSGraphRunner> m_TrackedRunners = new Dictionary<string, GBSGraphRunner>();
+        private readonly Dictionary<string, GBSGraphProgressData> m_ReleasedRunners = new Dictionary<string, GBSGraphProgressData>();
+        private readonly HashSet<string> m_StartedRunners = new HashSet<string>();
 
         // Создаётся сразу (а не в MethodInit), чтобы сцена могла писать в состояние в любой момент.
         private readonly StoryState m_State = new StoryState();
@@ -144,6 +153,63 @@ namespace GBS
             }
         }
 
+        public bool IsRunnerStarted(string runnerKey)
+        {
+            return !string.IsNullOrEmpty(runnerKey) && m_StartedRunners.Contains(runnerKey);
+        }
+
+        public GBSGraphProgressData GetRunnerProgress(string runnerKey)
+        {
+            return !string.IsNullOrEmpty(runnerKey) && m_ReleasedRunners.TryGetValue(runnerKey, out var progress) ? progress : null;
+        }
+
+        public void TrackRunner(string runnerKey, GBSGraphRunner runner)
+        {
+            if (string.IsNullOrEmpty(runnerKey) || runner == null)
+            {
+                return;
+            }
+
+            if (m_TrackedRunners.TryGetValue(runnerKey, out var tracked) && tracked != runner)
+            {
+                Debug.LogError($"[GBS] Два графа с одним ключом запуска '{runnerKey}' ('{tracked.Graph.GraphName}' и " +
+                               $"'{runner.Graph.GraphName}') - шаг запоминается только у первого.", this);
+                return;
+            }
+
+            m_TrackedRunners[runnerKey] = runner;
+            m_StartedRunners.Add(runnerKey);
+        }
+
+        public void ReleaseRunner(string runnerKey, GBSGraphRunner runner, bool keepProgress)
+        {
+            if (string.IsNullOrEmpty(runnerKey))
+            {
+                return;
+            }
+
+            if (m_TrackedRunners.TryGetValue(runnerKey, out var tracked))
+            {
+                // Ключ занят другим графом (ошибка в TrackRunner) - его шаг не трогаем.
+                if (tracked != runner)
+                {
+                    return;
+                }
+
+                m_TrackedRunners.Remove(runnerKey);
+            }
+
+            // Завершённый или ещё не вошедший ни в одну ноду граф не запоминается: следующий запуск - с начала.
+            if (keepProgress && runner != null && !runner.IsCompleted && !string.IsNullOrEmpty(runner.CurrentNodeId))
+            {
+                m_ReleasedRunners[runnerKey] = runner.CaptureProgress();
+            }
+            else
+            {
+                m_ReleasedRunners.Remove(runnerKey);
+            }
+        }
+
         /// <summary>Сохранить прогресс сюжета в файл.</summary>
         [ContextMenu("Save Progress")]
         public void SaveProgress()
@@ -197,6 +263,10 @@ namespace GBS
 
             m_ProgressData.Clear();
             m_State.Clear();
+
+            // Графы NPC, что уже идут, продолжают идти; запомненный шаг исчезнувших и отметки о запуске - сбрасываются.
+            m_ReleasedRunners.Clear();
+            m_StartedRunners.Clear();
 
             for (int i = 0; i < m_Runners.Count; i++)
             {

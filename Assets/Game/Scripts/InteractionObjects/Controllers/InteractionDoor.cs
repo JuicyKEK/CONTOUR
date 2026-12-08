@@ -4,24 +4,36 @@ using JuicyDI;
 using R3;
 using UnityEngine;
 
-public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
+public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction, IBreakableDoor
 {
     public ReadOnlyReactiveProperty<bool> IsOpen => _isOpen;
     public ReadOnlyReactiveProperty<bool> IsLocked => _isLocked;
     public ReadOnlyReactiveProperty<DoorOpenerKind> LastOpener => _lastOpener;
     public Subject<Unit> IsTryingOpenLockedDoor => _isTryingOpenLockedDoor;
 
+    public ReadOnlyReactiveProperty<bool> IsBroken
+    {
+        get
+        {
+            EnsureState();
+            return _isBroken;
+        }
+    }
+
     [SerializeField] private bool _isLockedOnStart;
     [SerializeField] private bool _isOpenOnStart;
-    
+
     public bool IsRestoringState => _isRestoringState;
     public bool IsRushOpen => _isRushOpen;
     public bool IsOpenReversed => _isOpenReversed;
+    public bool IsSlamClose => _isSlamClose;
 
     private bool _isRushOpen;
     private bool _isOpenReversed;
+    private bool _isSlamClose;
     private ReactiveProperty<bool> _isOpen;
     private ReactiveProperty<bool> _isLocked;
+    private ReactiveProperty<bool> _isBroken;
     private ReactiveProperty<DoorOpenerKind> _lastOpener;
     private Subject<Unit> _isTryingOpenLockedDoor = new Subject<Unit>();
     private bool _isRestoringState;
@@ -41,6 +53,7 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
         _isOpen ??= new ReactiveProperty<bool>(_isOpenOnStart);
         _isLocked ??= new ReactiveProperty<bool>(_isLockedOnStart);
         _lastOpener ??= new ReactiveProperty<DoorOpenerKind>(DoorOpenerKind.Human);
+        _isBroken ??= new ReactiveProperty<bool>(false);
     }
 
     public void GetState(out bool isOpen, out bool isLocked)
@@ -58,12 +71,22 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
     public void RestoreState(bool isOpen, bool isLocked, bool isOpenReversed)
     {
         EnsureState();
+
+        // Выбитая дверь (её восстановил BreakableDoorStateSaver раньше) - проём открыт и не заперт, что бы ни пришло.
+        if (_isBroken.Value)
+        {
+            isOpen = true;
+            isLocked = false;
+            isOpenReversed = false;
+        }
+
         _isRestoringState = true;
 
         try
         {
             bool sideChanged = _isOpenReversed != (isOpen && isOpenReversed);
             _isRushOpen = false;
+            _isSlamClose = false;
             _isOpenReversed = isOpen && isOpenReversed;
             _isLocked.Value = isLocked;
 
@@ -90,12 +113,19 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
 
     public virtual void Interact()
     {
+        // Створка сорвана с петель - открывать и закрывать нечего.
+        if (IsBroken.CurrentValue)
+        {
+            return;
+        }
+
         _lastOpener.Value = DoorOpenerKind.Human;
 
         if (!_isLocked.Value)
         {
             _isRushOpen = false;
             _isOpenReversed = false;
+            _isSlamClose = false;
             _isOpen.Value = !_isOpen.Value;
         }
         else
@@ -110,6 +140,12 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
     /// </summary>
     public bool TryOpenBy(DoorOpenerKind opener)
     {
+        // Выбитая дверь: проём открыт.
+        if (IsBroken.CurrentValue)
+        {
+            return true;
+        }
+
         _lastOpener.Value = opener;
 
         if (_isLocked.Value)
@@ -122,6 +158,7 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
         {
             _isRushOpen = false;
             _isOpenReversed = false;
+            _isSlamClose = false;
             _isOpen.Value = true;
         }
 
@@ -131,6 +168,12 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
     public bool TryRushOpen(DoorOpenerKind opener, Vector3 openerPosition)
     {
         EnsureState();
+
+        if (_isBroken.Value)
+        {
+            return true;
+        }
+
         _lastOpener.Value = opener;
 
         if (_isLocked.Value)
@@ -143,6 +186,7 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
         {
             _isRushOpen = true;
             _isOpenReversed = ShouldOpenReversed(openerPosition);
+            _isSlamClose = false;
             _isOpen.Value = true;
         }
 
@@ -170,6 +214,11 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
     /// </summary>
     public void Lock()
     {
+        if (IsBroken.CurrentValue)
+        {
+            return;
+        }
+
         if (!_isLocked.Value && (_isOpen.Value || IsLeafMoving()))
         {
             return;
@@ -185,6 +234,98 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction
     {
         EnsureState();
         _isLocked.Value = false;
+    }
+
+    /// <summary>
+    /// Захлопнуть и запереть (зовёт сюжет - реакция в StorySceneReactions): открытая дверь резко закрывается (вид - настройки
+    /// "Захлопнуть", звук - хлопок) и остаётся запертой, как запертая дверь: игрок и боты её дёргают, но не открывают.
+    /// Отпереть её может только то, что отпирает двери (щеколда, ключ), - у HousingDoor их нет. Закрытая дверь просто
+    /// запирается. Состояние сохраняет DoorStateSaver: после загрузки дверь сразу закрыта и заперта.
+    /// </summary>
+    public void SlamShutAndLock()
+    {
+        EnsureState();
+
+        if (_isBroken.Value)
+        {
+            return;
+        }
+
+        if (_isOpen.Value)
+        {
+            _isRushOpen = false;
+            _isOpenReversed = false;
+            _isSlamClose = true;
+            _isOpen.Value = false;
+        }
+
+        _isLocked.Value = true;
+    }
+
+    /// <summary>
+    /// Выбить дверь (зовёт действие бота в момент удара или сюжет): створка сорвана с петель - как она отлетает и падает,
+    /// показывает вид выбивания (DoorTearOffView). Проём после этого открыт и не заперт (боты проходят, видимость зон
+    /// через него открыта), дверь больше не открывают, не закрывают и не запирают. Состояние сохраняет
+    /// BreakableDoorStateSaver.
+    /// </summary>
+    public void Break()
+    {
+        EnsureState();
+
+        if (_isBroken.Value)
+        {
+            return;
+        }
+
+        // Сначала "выбита": вид выбивания берёт створку с того места, где она стоит, и виды двери её больше не трогают.
+        _isBroken.Value = true;
+        OpenBrokenDoorway();
+    }
+
+    void IBreakableDoor.RestoreState(bool isBroken)
+    {
+        EnsureState();
+
+        // Целая дверь стоит, как в сцене (или как её поставил DoorStateSaver).
+        if (!isBroken || _isBroken.Value)
+        {
+            return;
+        }
+
+        _isRestoringState = true;
+
+        try
+        {
+            _isBroken.Value = true;
+        }
+        finally
+        {
+            _isRestoringState = false;
+        }
+
+        OpenBrokenDoorway();
+    }
+
+    /// <summary>
+    /// Проём выбитой двери - открыт и не заперт. Виды и звук двери получают это как восстановление состояния: без анимации
+    /// и звука (створку они больше не поворачивают).
+    /// </summary>
+    private void OpenBrokenDoorway()
+    {
+        _isRestoringState = true;
+
+        try
+        {
+            _isRushOpen = false;
+            _isOpenReversed = false;
+            _isSlamClose = false;
+            _isLocked.Value = false;
+            _isOpen.Value = true;
+        }
+        finally
+        {
+            _isRestoringState = false;
+        }
     }
 
     private bool IsLeafMoving()

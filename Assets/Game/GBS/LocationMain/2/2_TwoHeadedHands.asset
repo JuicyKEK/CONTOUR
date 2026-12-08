@@ -23,6 +23,8 @@ MonoBehaviour:
   - rid: 1143132680857583766
   - rid: 1143132680857583767
   - rid: 1143132680857583768
+  - rid: 1143132717568491728
+  - rid: 1143132717568491729
   m_Edges:
   - m_FromNodeId: 2c6dd5de-a29f-47e5-a0ce-a7791e14a0ef
     m_FromPortId: out
@@ -35,10 +37,6 @@ MonoBehaviour:
   - m_FromNodeId: d416dac0-94d2-4527-9ffe-462f8c2e1a30
     m_FromPortId: cba91f32-1927-401d-ad12-6e97ab5af8e0
     m_ToNodeId: 58a7aa20-4fb5-43fb-a6a6-0db736a7bcbb
-    m_ToPortId: in
-  - m_FromNodeId: d416dac0-94d2-4527-9ffe-462f8c2e1a30
-    m_FromPortId: f6f8aa06-ddfd-40db-99a1-7ca3500c00d8
-    m_ToNodeId: 884a013f-f292-464c-b3c8-e0dce9feaf1a
     m_ToPortId: in
   - m_FromNodeId: 884a013f-f292-464c-b3c8-e0dce9feaf1a
     m_FromPortId: 25dc1077-4a40-4a49-b5af-1b2997a829dd
@@ -71,6 +69,30 @@ MonoBehaviour:
   - m_FromNodeId: 58a7aa20-4fb5-43fb-a6a6-0db736a7bcbb
     m_FromPortId: 46995657-0dff-4802-8354-582476d4c2a3
     m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+    m_ToPortId: in
+  - m_FromNodeId: d416dac0-94d2-4527-9ffe-462f8c2e1a30
+    m_FromPortId: f6f8aa06-ddfd-40db-99a1-7ca3500c00d8
+    m_ToNodeId: 604d4949-aef3-4c0d-83cc-6e84da0067bf
+    m_ToPortId: in
+  - m_FromNodeId: 604d4949-aef3-4c0d-83cc-6e84da0067bf
+    m_FromPortId: c775883d-4bff-4282-9f4d-400ce670a7b7
+    m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+    m_ToPortId: in
+  - m_FromNodeId: 604d4949-aef3-4c0d-83cc-6e84da0067bf
+    m_FromPortId: d6b535d7-eae0-4c7f-aa2e-2c2a3b0e276e
+    m_ToNodeId: 884a013f-f292-464c-b3c8-e0dce9feaf1a
+    m_ToPortId: in
+  - m_FromNodeId: 604d4949-aef3-4c0d-83cc-6e84da0067bf
+    m_FromPortId: 7ad7b7dc-4e66-430e-b6b6-ab2142ba7093
+    m_ToNodeId: 32f98e16-cc44-403b-ba07-a371f0e9d1af
+    m_ToPortId: in
+  - m_FromNodeId: 32f98e16-cc44-403b-ba07-a371f0e9d1af
+    m_FromPortId: f1f46851-64e2-4d2f-9536-eb711f2660e9
+    m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
+    m_ToPortId: in
+  - m_FromNodeId: 32f98e16-cc44-403b-ba07-a371f0e9d1af
+    m_FromPortId: 1dad452d-77d0-488d-9ce7-f0e1ed9e0444
+    m_ToNodeId: 884a013f-f292-464c-b3c8-e0dce9feaf1a
     m_ToPortId: in
   references:
     version: 2
@@ -111,6 +133,7 @@ MonoBehaviour:
         m_NodeName: "\u041F\u043E\u0433\u043E\u043D\u044F"
         m_Position: {x: 700, y: 100}
         m_Actions:
+        - rid: 1143132717568491857
         - rid: 1143132680857583771
         m_Branches:
         - m_Id: 25dc1077-4a40-4a49-b5af-1b2997a829dd
@@ -121,7 +144,7 @@ MonoBehaviour:
           m_BranchName: "\u0412\u044B\u0448\u0435\u043B \u0432 \u043A\u043E\u0440\u0438\u0434\u043E\u0440
             \u0445\u043E\u0437\u0431\u043B\u043E\u043A\u0430"
           m_InlineCondition:
-            rid: 1143132680857583773
+            rid: 1143132717568491609
     - rid: 1143132680857583764
       type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
       data:
@@ -178,6 +201,7 @@ MonoBehaviour:
         m_Position: {x: 700, y: 500}
         m_Actions:
         - rid: 1143132680857583782
+        - rid: 1143132717568491858
         - rid: 1143132680857583783
         m_Branches:
         - m_Id: 46995657-0dff-4802-8354-582476d4c2a3
@@ -274,3 +298,95 @@ MonoBehaviour:
     - rid: 1143132680857583785
       type: {class: NpcDespawn, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data: 
+    - rid: 1143132717568491609
+      type: {class: AnyOf, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Conditions:
+        - rid: 1143132680857583773
+        - rid: 1143132717568491610
+    - rid: 1143132717568491610
+      type: {class: NpcNearPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_PointKey: UtilityWatch
+        m_Distance: 2.5
+    - rid: 1143132717568491728
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 604d4949-aef3-4c0d-83cc-6e84da0067bf
+        m_NodeName: "\u041A \u0432\u0445\u043E\u0434\u0443 \u0432 \u0416\u041A"
+        m_Position: {x: 700, y: -250}
+        m_Actions:
+        - rid: 1143132717568491730
+        m_Branches:
+        - m_Id: c775883d-4bff-4282-9f4d-400ce670a7b7
+          m_BranchName: "\u041C\u043E\u043D\u0441\u0442\u0440 \u0438\u0441\u0447\u0435\u0437"
+          m_InlineCondition:
+            rid: 1143132717568491731
+        - m_Id: d6b535d7-eae0-4c7f-aa2e-2c2a3b0e276e
+          m_BranchName: "\u0418\u0433\u0440\u043E\u043A \u0440\u044F\u0434\u043E\u043C"
+          m_InlineCondition:
+            rid: 1143132717568491732
+        - m_Id: 7ad7b7dc-4e66-430e-b6b6-ab2142ba7093
+          m_BranchName: "\u0412\u0441\u0442\u0430\u043B \u0443 \u0432\u0445\u043E\u0434\u0430"
+          m_InlineCondition:
+            rid: 1143132717568491733
+    - rid: 1143132717568491729
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 32f98e16-cc44-403b-ba07-a371f0e9d1af
+        m_NodeName: "\u041A\u0440\u0438\u0447\u0438\u0442 \u0443 \u0432\u0445\u043E\u0434\u0430"
+        m_Position: {x: 1100, y: -250}
+        m_Actions:
+        - rid: 1143132717568491734
+        m_Branches:
+        - m_Id: f1f46851-64e2-4d2f-9536-eb711f2660e9
+          m_BranchName: "\u041C\u043E\u043D\u0441\u0442\u0440 \u0438\u0441\u0447\u0435\u0437"
+          m_InlineCondition:
+            rid: 1143132717568491735
+        - m_Id: 1dad452d-77d0-488d-9ce7-f0e1ed9e0444
+          m_BranchName: "\u041F\u043E\u043A\u0440\u0438\u0447\u0430\u043B"
+          m_InlineCondition:
+            rid: 1143132717568491736
+    - rid: 1143132717568491730
+      type: {class: NpcMoveToPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_PointKey: HCEntrance6
+        m_Pace: 2
+        m_FacePointRotation: 1
+        m_WaitForArrival: 0
+    - rid: 1143132717568491731
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Monster/Gone
+        m_Expected: 1
+    - rid: 1143132717568491732
+      type: {class: NpcPlayerNear, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_Distance: 2
+    - rid: 1143132717568491733
+      type: {class: NpcStateIs, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_State: 0
+    - rid: 1143132717568491734
+      type: {class: NpcPlayAction, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_ActionKey: Roar
+        m_Duration: 3.9
+        m_NextState: 0
+        m_WaitForEnd: 0
+    - rid: 1143132717568491735
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Monster/Gone
+        m_Expected: 1
+    - rid: 1143132717568491736
+      type: {class: NpcActionFinished, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data: 
+    - rid: 1143132717568491857
+      type: {class: NpcSetRelentless, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_IsRelentless: 1
+    - rid: 1143132717568491858
+      type: {class: NpcSetRelentless, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_IsRelentless: 1

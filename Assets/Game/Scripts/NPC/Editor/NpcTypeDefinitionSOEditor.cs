@@ -79,6 +79,7 @@ namespace Game.Scripts.NPC.Editor
                         Field("m_RoarPreludeKey", "Действие перед рыком (ключ)");
                         Field("m_RoarPreludeDuration", "Действие перед рыком, с");
                         Field("m_RoarDuration", "Рык, с");
+                        Field("m_RoarInPoseKeepsFacing", "Рык из позы на точке - не поворачиваясь к игроку");
                         Hint("Шипение - голос состояния Threaten в профиле анимаций и звуков; рык - ключ 'Roar' (анимация и звук).");
                     }
                     else

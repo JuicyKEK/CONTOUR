@@ -42,5 +42,16 @@ namespace Game.Scripts.InteractionObjects.Interfaces
         /// Как <see cref="IRestorableDoor.RestoreState"/>, но ещё и в какую сторону открыта створка.
         /// </summary>
         public void RestoreState(bool isOpen, bool isLocked, bool isOpenReversed);
+
+        /// <summary>
+        /// Дверь захлопнули (InteractionDoor.SlamShutAndLock) - вид двери берёт для этого закрытия быстрые настройки
+        /// "Захлопнуть", звук двери - звук хлопка.
+        /// </summary>
+        public bool IsSlamClose { get; }
+
+        /// <summary>
+        /// Дверь выбита: створка сорвана с петель, проём открыт навсегда - виды двери створку больше не поворачивают.
+        /// </summary>
+        public ReadOnlyReactiveProperty<bool> IsBroken { get; }
     }
 }

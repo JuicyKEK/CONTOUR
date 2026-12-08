@@ -24,6 +24,10 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
     /// выключается. Состояние на старте (из сохранения) применяется ко всем объектам сразу, без анимаций.
     /// Пока заражение меняется внутри диапазона (или вне его), объекты не трогаются.
     ///
+    /// Зона в другой сцене (перила подъезда следят за заражением ЖК) - вместо ссылки её Id в m_ZoneId: зона берётся из
+    /// реестра, когда её сцена загружена; её уровень применяется сразу, без анимаций, как на старте. Пока зоны нет
+    /// (сцена выгружена), объекты остаются как были.
+    ///
     /// Когда сцена запустилась, компонент встаёт в очередь камеры прогрева (<see cref="IShaderPrewarmService"/>): его
     /// выключенные объекты (появятся, когда заражение войдёт в диапазон) один раз рисуются невидимо - копиями их
     /// MeshRenderer, сами объекты не включаются. SkinnedMeshRenderer и частицы так не показать - они пропускаются.
@@ -34,6 +38,10 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
         [Header("Ссылка на зону")]
         [Tooltip("Зона, за степенью заражения которой следит этот объект.")]
         [SerializeField] private MonoBehaviour m_ZoneSource; // должен реализовывать IInfectionZone
+
+        [Tooltip("Или Id зоны из другой сцены (например HousingComplex) - если ссылка выше пуста. Зона берётся из реестра, " +
+                 "пока её сцена загружена.")]
+        [SerializeField] private string m_ZoneId;
 
         [Header("Диапазон появления (%)")]
         [Tooltip("Нижняя граница диапазона заражения, при которой объект становится активным.")]
@@ -52,6 +60,8 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
 
         private readonly CompositeDisposable m_Disposables = new();
         private IInfectionZone m_Zone;
+        private IInfectionZoneRegistry m_SubscribedRegistry;
+        private bool m_UsesZoneId;
         private bool m_HasState;
         private bool m_IsInRange;
 
@@ -98,6 +108,20 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
         {
             // Не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка.
             BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+
+            // Зона по Id: берём её, если её сцена уже загружена, и следим за реестром - сцена зоны может загрузиться
+            // позже или выгрузиться.
+            if (m_UsesZoneId && m_SubscribedRegistry == null)
+            {
+                m_SubscribedRegistry = BinController.GetContext()?.GetBean<IInfectionZoneRegistry>();
+
+                if (m_SubscribedRegistry != null)
+                {
+                    m_SubscribedRegistry.ZoneRegistered += OnZoneRegistered;
+                    m_SubscribedRegistry.ZoneUnregistering += OnZoneUnregistering;
+                    BindZone(m_SubscribedRegistry.GetZone(m_ZoneId));
+                }
+            }
         }
 
         public bool TryGetPrewarmBounds(out Bounds bounds)
@@ -185,10 +209,11 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
         private void Awake()
         {
             m_Zone = m_ZoneSource as IInfectionZone;
+            m_UsesZoneId = m_Zone == null && !string.IsNullOrEmpty(m_ZoneId);
 
-            if (m_Zone == null)
+            if (m_Zone == null && !m_UsesZoneId)
             {
-                Debug.LogError($"[InfectionRangeObject] {name}: m_ZoneSource должен реализовывать IInfectionZone.", this);
+                Debug.LogError($"[InfectionRangeObject] {name}: m_ZoneSource должен реализовывать IInfectionZone (или задайте m_ZoneId).", this);
             }
 
             if (m_TargetObjects == null || m_TargetObjects.Length == 0)
@@ -212,6 +237,61 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
         private void OnDisable()
         {
             m_Disposables.Clear();
+        }
+
+        private void OnDestroy()
+        {
+            if (m_SubscribedRegistry != null)
+            {
+                m_SubscribedRegistry.ZoneRegistered -= OnZoneRegistered;
+                m_SubscribedRegistry.ZoneUnregistering -= OnZoneUnregistering;
+                m_SubscribedRegistry = null;
+            }
+        }
+
+        private void OnZoneRegistered(IInfectionZone zone)
+        {
+            if (zone != null && zone.ZoneId == m_ZoneId)
+            {
+                BindZone(zone);
+            }
+        }
+
+        private void OnZoneUnregistering(IInfectionZone zone)
+        {
+            if (zone != null && ReferenceEquals(zone, m_Zone))
+            {
+                BindZone(null);
+            }
+        }
+
+        /// <summary>
+        /// Сменить зону по Id. Уровень новой зоны применяется сразу, без анимаций (как состояние на старте);
+        /// зоны нет - объекты остаются как были.
+        /// </summary>
+        private void BindZone(IInfectionZone zone)
+        {
+            if (ReferenceEquals(zone, m_Zone))
+            {
+                return;
+            }
+
+            m_Disposables.Clear();
+            m_Zone = zone;
+
+            if (m_Zone == null)
+            {
+                return;
+            }
+
+            m_HasState = false;
+
+            if (isActiveAndEnabled)
+            {
+                m_Zone.InfectionLevel
+                    .Subscribe(UpdateVisibility)
+                    .AddTo(m_Disposables);
+            }
         }
 
         /// <summary>

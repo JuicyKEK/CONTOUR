@@ -2,10 +2,14 @@
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Game.Scripts.LocationScene.Runtime.Interfaces;
 using GBS;
 using GBS.Data;
 using GBS.Runtime;
+using GBS.Save;
+using JuicyDI;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Game.Scripts.NPC.Runtime.Controllers
 {
@@ -14,8 +18,11 @@ namespace Game.Scripts.NPC.Runtime.Controllers
     /// описывается отдельным графом, а не веткой основного сюжета. Граф идёт параллельно основному сюжету
     /// и видит то же состояние сюжета (флаги и сигналы: "ворота открыты", "документы проверены"...).
     ///
-    /// Шаги графа для бота - в меню "NPC/..." (идти в точку, погоня, превращение, отдать запасы, исчезнуть;
-    /// условия "дошёл", "ударил игрока", "игрок взаимодействовал"...). Они управляют именно этим ботом.
+    /// Шаги графа для бота - в меню "NPC/..." (идти в точку, погоня, погоня, которая не сбрасывается, превращение,
+    /// отдать запасы, исчезнуть; условия "дошёл", "ударил игрока", "игрок взаимодействовал"...). Они управляют именно этим
+    /// ботом. "NPC/Set Relentless" (NpcController.SetRelentless) - настройка бота, а не шаг графа: держится, пока её не
+    /// снимут (тем же шагом, "Потерять интерес", "Обход", "NPC/Despawn"), и в сейв не пишется - после загрузки её снова
+    /// ставит нода, с которой граф начинается (у двухголового - «Погоня» и «Стучит в хозблок»).
     /// Точки и маршруты сцены граф называет ключами - их сопоставление объектам сцены задаётся здесь
     /// (в графе нельзя хранить ссылки на объекты сцены).
     ///
@@ -27,7 +34,20 @@ namespace Game.Scripts.NPC.Runtime.Controllers
     /// m_RunOnEnable). Stop() и Run() сбрасывают граф полностью; шаг "NPC/Despawn" тоже завершает граф полностью -
     /// снова появившийся бот начнёт граф с начала.
     ///
-    /// Прогресс графа бота не сохраняется: после загрузки сохранения сцена бота начинается сначала.
+    /// Сохранение игры - чекпоинт для бота (m_CheckpointStarts). Шаг графа и место бота в сейв не пишутся. Для чекпоинта
+    /// игрока (ключ из каталога, как в действии графа "Save/Set Player Checkpoint"; сам чекпоинт может стоять в другой
+    /// сцене) задаётся, где бот появится (точка в его сцене) и с какой ноды его графа начнёт. Когда бот впервые появляется
+    /// после загрузки сохранения, сделанного на этом чекпоинте, он встаёт на точку (на ближайшее место NavMesh не дальше
+    /// StartPointSearchRadius, поворот - как у точки; NavMesh рядом нет - стоит, где стоит в сцене) и начинает граф с этой
+    /// ноды: её действия выполняются, условия ждутся. Только пока чекпоинт игрока тот же, с которого загрузились: бот,
+    /// впервые появившийся уже после смены чекпоинта, начинает граф с начала. Для чекпоинта нет записи (или бот без ключа
+    /// m_StateId) - после загрузки граф с начала, по флагам сюжета, как раньше.
+    ///
+    /// Сцену бота выгрузили и загрузили снова, без загрузки сохранения: граф продолжается с той же ноды, как после
+    /// выключения бота, а бот появляется, где стоит в сцене (его точка появления), - не на месте, где был. Этот шаг
+    /// помнит GBSStarter (IGBSRunnerProgressStore) до следующей загрузки игры, по ключу: путь сцены и ключ бота
+    /// m_StateId (проставляется сам при сохранении сцены - NpcGraphRunnerIdBaker). Граф завершён (End, "NPC/Despawn",
+    /// Stop(), Run()) - при следующем появлении с начала, как раньше.
     /// </summary>
     public class NpcGraphRunner : MonoBehaviour
     {
@@ -59,6 +79,34 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             public int ActionSerial;
         }
 
+        /// <summary>
+        /// Старт бота после загрузки сохранения, сделанного на чекпоинте игрока: где бот появляется и с какой ноды
+        /// начинает граф.
+        /// </summary>
+        [Serializable]
+        public struct CheckpointStart
+        {
+            [Tooltip("Чекпоинт игрока - ключ из каталога, как в действии графа 'Save/Set Player Checkpoint'. Сам чекпоинт " +
+                     "(LocationCheckpoint) может стоять в другой сцене.")]
+            [StoryKey(StoryKeyKind.Checkpoint)] public string CheckpointId;
+            [Tooltip("Где бот появляется - точка в его сцене; синяя стрелка (ось Z) - куда он смотрит. Пусто - бот стоит, " +
+                     "где стоит в сцене.")]
+            public Transform Point;
+            [Tooltip("С какой ноды графа бота начинается граф (выбор из нод графа m_Graph).")]
+            public string NodeId;
+        }
+
+        // Откуда начинается граф при запуске.
+        private enum RunStart
+        {
+            // С начала (Start-нода).
+            Beginning,
+            // С шага, на котором бот исчез со сцены (сцену выгрузили) в этой игре.
+            Remembered,
+            // С ноды, заданной для чекпоинта, с которого загружена игра.
+            Checkpoint
+        }
+
         [SerializeField] private NpcController m_Npc;
         [SerializeField] private GBSGraphSO m_Graph;
         [Tooltip("Запускать граф (с начала), когда бот появляется - включается объект. Граф, прерванный выключением " +
@@ -66,17 +114,35 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         [SerializeField] private bool m_RunOnEnable = true;
         [SerializeField] private NamedPoint[] m_Points = Array.Empty<NamedPoint>();
         [SerializeField] private NamedRoute[] m_Routes = Array.Empty<NamedRoute>();
+        [Tooltip("Сохранение как чекпоинт для бота: после загрузки сохранения, сделанного на этом чекпоинте игрока, бот " +
+                 "появляется в точке и начинает граф с ноды. Для чекпоинтов, которых здесь нет, граф после загрузки - с начала.")]
+        [SerializeField] private CheckpointStart[] m_CheckpointStarts = Array.Empty<CheckpointStart>();
+        [Tooltip("Ключ бота в сцене: по нему граф продолжает шаг после возврата на выгруженную сцену и старт с чекпоинта " +
+                 "срабатывает один раз. Проставляется сам при сохранении сцены - руками не менять. Пусто - ни того, ни другого.")]
+        [SerializeField] private string m_StateId;
         [Tooltip("Писать в консоль, в какую ноду графа вошёл бот.")]
         [SerializeField] private bool m_DebugLog;
 
+        // Точка старта с чекпоинта не на NavMesh (на ступеньке, у стены) - ближайшее место NavMesh не дальше (м).
+        private const float StartPointSearchRadius = 2f;
+
         private CancellationTokenSource m_Cts;
         private GBSGraphRunner m_Runner;
+
+        // Где GBSStarter помнит шаг графа до следующей загрузки, и ключ этого бота.
+        private IGBSRunnerProgressStore m_ProgressStore;
+        private string m_ProgressKey;
+        // Запомненный шаг и старт с чекпоинта берутся только при первом запуске графа на сцене; Stop()/Run() - с начала.
+        private bool m_CanRestoreProgress = true;
 
         public NpcController Npc => m_Npc;
         public GBSGraphSO Graph => m_Graph;
         public Snapshot NodeEnterSnapshot { get; private set; }
         public bool IsRunning => m_Runner != null && m_Runner.IsRunning;
         public bool IsCompleted => m_Runner != null && m_Runner.IsCompleted;
+
+        /// <summary>Ключ, по которому GBSStarter помнит шаг графа бота (для отладки и проверок); null - у бота нет m_StateId.</summary>
+        public string ProgressKey => m_ProgressKey;
 
         /// <summary>Граф прерван выключением бота и продолжится с текущей ноды, когда бот включится.</summary>
         public bool IsPaused => m_Runner != null && !m_Runner.IsCompleted && m_Cts == null;
@@ -103,6 +169,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             {
                 m_Npc = GetComponentInParent<NpcController>();
             }
+
+            m_ProgressKey = BuildProgressKey();
         }
 
         private void OnEnable()
@@ -111,6 +179,13 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             if (m_Runner != null && !m_Runner.IsCompleted)
             {
                 Resume();
+                return;
+            }
+
+            // Бот впервые появился на сцене: запомненный шаг или старт с чекпоинта сработают и без m_RunOnEnable.
+            if (m_Runner == null && m_CanRestoreProgress && (m_RunOnEnable || HasStartToRestore()))
+            {
+                Begin();
                 return;
             }
 
@@ -125,26 +200,26 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             Pause();
         }
 
+        private void OnDestroy()
+        {
+            // Бот удаляется (сцену выгружают): его шаг запоминается до следующего появления бота (до загрузки игры).
+            ReleaseProgress(true);
+        }
+
         /// <summary>Запустить граф с начала (UnityEvent/сюжет).</summary>
         public void Run()
         {
             Stop();
-
-            if (m_Graph == null || m_Npc == null)
-            {
-                Debug.LogWarning($"[NPC] {name}: у NpcGraphRunner не назначен граф или бот.", this);
-                return;
-            }
-
-            m_Cts = new CancellationTokenSource();
-            RunAsync(m_Cts.Token).Forget();
+            Begin();
         }
 
-        /// <summary>Остановить граф совсем: следующий запуск - с начала.</summary>
+        /// <summary>Остановить граф совсем: следующий запуск - с начала, запомненный шаг забывается.</summary>
         public void Stop()
         {
             CancelRun();
+            ReleaseProgress(false);
             m_Runner = null;
+            m_CanRestoreProgress = false;
         }
 
         public bool TryGetPoint(string key, out Transform point)
@@ -177,6 +252,20 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             return false;
         }
 
+        private void Begin()
+        {
+            CancelRun();
+
+            if (m_Graph == null || m_Npc == null)
+            {
+                Debug.LogWarning($"[NPC] {name}: у NpcGraphRunner не назначен граф или бот.", this);
+                return;
+            }
+
+            m_Cts = new CancellationTokenSource();
+            RunAsync(m_Cts.Token).Forget();
+        }
+
         private async UniTaskVoid RunAsync(CancellationToken token)
         {
             try
@@ -200,14 +289,29 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 // Исход графа бота попадает в общий прогресс: его видят другие графы и сейв.
                 runner.Completed += completed => recorder?.RecordGraphCompleted(completed.Graph, completed.Outcome);
                 runner.NodeEntered += OnNodeEntered;
+                // При первом запуске на сцене граф продолжает запомненный шаг или начинает с ноды, заданной для чекпоинта.
+                var start = TrackProgress(runner, baseResolver.Resolve<IGBSRunnerProgressStore>(), out var checkpointStart);
                 m_Runner = runner;
-                TakeSnapshot();
 
                 if (m_DebugLog)
                 {
-                    Debug.Log($"[NPC] {m_Npc.name}: граф '{m_Graph.GraphName}' запущен.", this);
+                    Debug.Log(start switch
+                    {
+                        RunStart.Remembered => $"[NPC] {m_Npc.name}: граф '{m_Graph.GraphName}' продолжается с шага, на котором бот " +
+                                               $"исчез со сцены, нода '{CurrentNodeName}'; бот стоит, где стоит в сцене, {m_Npc.transform.position}.",
+                        RunStart.Checkpoint => $"[NPC] {m_Npc.name}: граф '{m_Graph.GraphName}' начинается с ноды '{CurrentNodeName}' - " +
+                                               $"старт для чекпоинта '{checkpointStart.CheckpointId}', с которого загружена игра.",
+                        _ => $"[NPC] {m_Npc.name}: граф '{m_Graph.GraphName}' запущен."
+                    }, this);
                 }
 
+                // Старт с чекпоинта: бот сначала встаёт на точку, потом нода выполняет свои действия.
+                if (start == RunStart.Checkpoint)
+                {
+                    PlaceAtCheckpointStart(checkpointStart);
+                }
+
+                TakeSnapshot();
                 await runner.RunAsync(token);
 
                 if (m_DebugLog && runner.IsCompleted)
@@ -252,6 +356,175 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_Cts.Cancel();
             m_Cts.Dispose();
             m_Cts = null;
+        }
+
+        /// <summary>
+        /// Регистрирует граф у GBSStarter (IGBSRunnerProgressStore). При первом запуске на сцене ставит раннеру
+        /// запомненный шаг (бот исчезал со сцены в этой игре) или, если граф в этой игре ещё не запускался, ноду, заданную
+        /// для чекпоинта, с которого загружена игра. Возвращает, откуда начнётся граф.
+        /// </summary>
+        private RunStart TrackProgress(GBSGraphRunner runner, IGBSRunnerProgressStore store, out CheckpointStart checkpointStart)
+        {
+            checkpointStart = default;
+            bool canRestore = m_CanRestoreProgress;
+            m_CanRestoreProgress = false;
+
+            if (store == null)
+            {
+                return RunStart.Beginning;
+            }
+
+            if (m_ProgressKey == null)
+            {
+                Debug.LogWarning($"[NPC] {name}: у NpcGraphRunner нет ключа m_StateId - граф не продолжит шаг после возврата на " +
+                                 $"выгруженную сцену, старт с чекпоинта не сработает. Сохраните сцену '{gameObject.scene.name}', " +
+                                 "ключ проставится сам.", this);
+                return RunStart.Beginning;
+            }
+
+            var start = RunStart.Beginning;
+            m_ProgressStore = store;
+
+            if (canRestore)
+            {
+                var remembered = store.GetRunnerProgress(m_ProgressKey);
+
+                if (IsResumable(remembered))
+                {
+                    runner.RestoreProgress(remembered);
+                    start = RunStart.Remembered;
+                }
+                else if (!store.IsRunnerStarted(m_ProgressKey) && TryFindCheckpointStart(true, out checkpointStart))
+                {
+                    runner.RestoreProgress(new GBSGraphProgressData
+                    {
+                        GraphId = m_Graph.GraphId,
+                        GraphName = m_Graph.GraphName,
+                        CurrentNodeId = checkpointStart.NodeId
+                    });
+
+                    start = RunStart.Checkpoint;
+                }
+            }
+
+            store.TrackRunner(m_ProgressKey, runner);
+            return start;
+        }
+
+        /// <summary>
+        /// Старт для чекпоинта, с которого загружена игра, - пока чекпоинт игрока всё тот же. Нода не задана или её нет
+        /// в графе - старта нет (с предупреждением, если logProblems).
+        /// </summary>
+        private bool TryFindCheckpointStart(bool logProblems, out CheckpointStart result)
+        {
+            result = default;
+
+            if (m_CheckpointStarts.Length == 0 || m_Graph == null)
+            {
+                return false;
+            }
+
+            // Не [Inject]: в сценах без ядра игры чекпоинта игрока нет, и это не ошибка.
+            var checkpointService = BinController.GetContext()?.GetBean<IPlayerCheckpointService>();
+            string checkpointId = checkpointService?.LoadedCheckpointId;
+
+            if (string.IsNullOrEmpty(checkpointId) || checkpointId != checkpointService.CheckpointId)
+            {
+                return false;
+            }
+
+            foreach (var entry in m_CheckpointStarts)
+            {
+                if (entry.CheckpointId != checkpointId)
+                {
+                    continue;
+                }
+
+                if (m_Graph.GetNode(entry.NodeId) is GBSStoryNodeData)
+                {
+                    result = entry;
+                    return true;
+                }
+
+                if (logProblems)
+                {
+                    Debug.LogWarning($"[NPC] {name}: для чекпоинта '{checkpointId}' не выбрана нода графа '{m_Graph.GraphName}' " +
+                                     "(или её больше нет в графе) - граф начнётся с начала.", this);
+                }
+
+                return false;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Поставить бота на точку старта с чекпоинта: на ближайшее место NavMesh (не дальше StartPointSearchRadius),
+        /// повернуть, как смотрит точка. Точки нет или NavMesh рядом нет - бот стоит, где стоит в сцене.
+        /// </summary>
+        private void PlaceAtCheckpointStart(CheckpointStart start)
+        {
+            if (start.Point == null)
+            {
+                if (m_DebugLog)
+                {
+                    Debug.Log($"[NPC] {m_Npc.name}: у старта с чекпоинта нет точки - бот стоит, где стоит в сцене, {m_Npc.transform.position}.", this);
+                }
+
+                return;
+            }
+
+            var point = start.Point.position;
+            int areaMask = m_Npc.Agent != null ? m_Npc.Agent.areaMask : NavMesh.AllAreas;
+
+            if (!NavMesh.SamplePosition(point, out var hit, StartPointSearchRadius, areaMask))
+            {
+                Debug.LogWarning($"[NPC] {m_Npc.name}: точка старта с чекпоинта '{start.Point.name}' {point} не на NavMesh (ближе " +
+                                 $"{StartPointSearchRadius} м его нет) - бот стоит, где стоит в сцене, {m_Npc.transform.position}.", this);
+                return;
+            }
+
+            float yaw = start.Point.eulerAngles.y;
+            m_Npc.Teleport(hit.position, Quaternion.Euler(0f, yaw, 0f));
+
+            if (m_DebugLog)
+            {
+                Debug.Log($"[NPC] {m_Npc.name}: встал на точку старта с чекпоинта '{start.Point.name}' {hit.position}, поворот {yaw:F0} " +
+                          $"(до NavMesh {Vector3.Distance(point, hit.position):F2} м).", this);
+            }
+        }
+
+        private void ReleaseProgress(bool keepProgress)
+        {
+            m_ProgressStore?.ReleaseRunner(m_ProgressKey, m_Runner, keepProgress);
+            m_ProgressStore = null;
+        }
+
+        /// <summary>Есть запомненный шаг графа или старт с чекпоинта, который сработает при первом запуске.</summary>
+        private bool HasStartToRestore()
+        {
+            // Не [Inject]: в сценах без ядра игры GBSStarter нет, и это не ошибка.
+            var store = BinController.GetContext()?.GetBean<IGBSRunnerProgressStore>();
+
+            if (store == null || m_ProgressKey == null)
+            {
+                return false;
+            }
+
+            return IsResumable(store.GetRunnerProgress(m_ProgressKey))
+                   || (!store.IsRunnerStarted(m_ProgressKey) && TryFindCheckpointStart(false, out _));
+        }
+
+        private bool IsResumable(GBSGraphProgressData remembered)
+        {
+            return remembered != null && !remembered.IsCompleted && m_Graph != null && remembered.GraphId == m_Graph.GraphId
+                   && m_Graph.GetNode(remembered.CurrentNodeId) != null;
+        }
+
+        private string BuildProgressKey()
+        {
+            // Как у объектов локации (LocationStateSaver.StateKey): путь сцены и ключ бота в сцене. Нет ключа - шаг не запоминается.
+            return string.IsNullOrEmpty(m_StateId) ? null : $"{gameObject.scene.path}:{m_StateId}";
         }
 
         private async UniTaskVoid ResumeAsync(GBSGraphRunner runner, CancellationToken token)

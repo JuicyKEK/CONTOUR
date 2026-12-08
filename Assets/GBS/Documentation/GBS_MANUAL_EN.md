@@ -214,6 +214,12 @@ location: enable objects, take control away, command NPCs/monsters (`ForceChase`
 `SetPatrolRoute`, `ForceIdle`...), play an animation. In the graph use `Scene/Invoke Scene Reaction`
 with the same key. Several reactions may share a key (different components/scenes) — all are invoked.
 
+A bot's own graph (`NpcGraphRunner`, `NPC/...` steps) commands only that bot. Chasing in it:
+`NPC/Set State` → "story chase" — the bot always knows where the player is and never stops the chase by itself;
+`NPC/Set Relentless` — a chase that is never dropped: returning to calm behaviour (after a roar, a hit) does not end
+it, and at a locked door on its way to the player it stands and knocks. Turned off by the same step (off), "Lose
+interest", "Patrol" and `NPC/Despawn`.
+
 `IStoryState` is provided by `GBSStarter` — without it in the scene `StorySignalEmitter` /
 `StoryTriggerZone` report a DI error.
 
@@ -279,6 +285,18 @@ Returning to a checkpoint = reloading the scene.
 - The story saves: the current node of each graph, completion and **outcome**, latched conditions, **story state**.
 - Graphs this `GBSStarter` does not run (other scenes, NPC graphs) stay in the save: saving adds its own graphs to
   what is already in the file. Format version 3; a version 2 save loads as is (empty outcome).
+- The step of graphs not run by `GBSStarter` (NPC graphs, `NpcGraphRunner`) and the bot's place are **not saved**.
+  After a load a bot's graph starts from the beginning (then follows the story flags) or from the node set on the
+  bot for the checkpoint the save was made at: `NpcGraphRunner` → `Checkpoint Starts` — player checkpoint (key from
+  the catalog; the checkpoint itself may be in another scene) → spawn point in the bot's scene → node of its graph.
+  This is the save as a checkpoint for the monster: it applies when the bot first appears after a load, while the
+  player's checkpoint is still the same. Checkpoints not in the list — graph from the beginning.
+- The bot's scene was unloaded and loaded again without loading a save: the graph continues the same step (`GBSStarter`
+  remembers it, `IGBSRunnerProgressStore`, until the next game load), and the bot appears at its point in the scene,
+  not where it was. A bot's key is the scene path plus its `m_StateId` field (assigned automatically when the scene
+  is saved, like location objects).
+- Bot settings set by steps of its graph (for example `NPC/Set Relentless` — a chase that is never dropped) are not
+  saved either: the node the graph starts from after a load sets them.
 - Graph progress is stored at the node where the save ran: after loading, the story resumes there and runs
   **its** actions again. A dedicated checkpoint node with `Save Game` as its first action works well.
 - Delete all saves: `UnityDev → Saves → Delete All Saves`; open the folder: `UnityDev → Saves → Open Saves Folder`.

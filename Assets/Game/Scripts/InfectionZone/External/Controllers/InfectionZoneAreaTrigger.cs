@@ -1,4 +1,5 @@
 ﻿using Game.Scripts.InfectionZone.Runtime.Interfaces;
+using JuicyDI;
 using JuicyDI.Attributes;
 using UnityEngine;
 
@@ -11,6 +12,9 @@ namespace Game.Scripts.InfectionZone.External.Controllers
     /// (см. InfectionLevelHudController).
     ///
     /// Настройка: GameObject с коллайдером (или несколькими) по границам зоны, ссылка на зону в m_ZoneSource.
+    /// Зона в другой сцене (подъезд считается территорией ЖК) - вместо ссылки её Id в m_ZoneId: зона берётся из реестра
+    /// (<see cref="IInfectionZoneRegistry"/>), когда её сцена загружена, и отпускается, когда сцена выгружается. Пока зоны нет,
+    /// триггер помнит, что игрок внутри, и сообщает о входе, как только зона появится.
     /// Триггеры соседних зон могут перекрываться на стыке, у одной зоны может быть несколько триггеров.
     /// При добавлении компонента коллайдер сам становится триггером, а объект - слоем Ignore Raycast
     /// (иначе большие триггеры перехватывают лучи взаимодействия игрока).
@@ -21,7 +25,7 @@ namespace Game.Scripts.InfectionZone.External.Controllers
     /// <see cref="Runtime.Controllers.StoryInfectionTrigger"/>).
     /// </summary>
     [JDIMonoController]
-    public class InfectionZoneAreaTrigger : MonoBehaviour
+    public class InfectionZoneAreaTrigger : MonoBehaviour, ISequence
     {
         private const int IgnoreRaycastLayer = 2;
 
@@ -29,13 +33,20 @@ namespace Game.Scripts.InfectionZone.External.Controllers
         [Tooltip("Зона, территорию которой покрывает этот триггер.")]
         [SerializeField] private MonoBehaviour m_ZoneSource; // должен реализовывать IInfectionZone
 
+        [Tooltip("Или Id зоны из другой сцены (например HousingComplex) - если ссылка выше пуста. Зона берётся из реестра, " +
+                 "пока её сцена загружена.")]
+        [SerializeField] private string m_ZoneId;
+
         [Header("Игрок")]
         [Tooltip("Тег объекта игрока - вход коллайдера с этим тегом в триггер считается 'входом в зону'.")]
         [SerializeField] private string m_PlayerTag = "Player";
 
         [Inject] private IPlayerInfectionZoneTracker m_ZoneTracker;
+        [Inject] private IInfectionZoneRegistry m_Registry;
 
         private IInfectionZone m_Zone;
+        private IInfectionZoneRegistry m_SubscribedRegistry;
+        private bool m_UsesZoneId;
         private int m_PlayerOverlapCount;
 
         /// <summary>
@@ -57,36 +68,65 @@ namespace Game.Scripts.InfectionZone.External.Controllers
             gameObject.layer = IgnoreRaycastLayer;
         }
 
+        public void MethodInit()
+        {
+        }
+
+        public void MethodStart()
+        {
+            // Зона по Id: берём её, если её сцена уже загружена, и следим за реестром - сцена зоны может загрузиться
+            // позже или выгрузиться, пока триггер на месте.
+            if (!m_UsesZoneId || m_Registry == null || m_SubscribedRegistry != null)
+            {
+                return;
+            }
+
+            m_SubscribedRegistry = m_Registry;
+            m_SubscribedRegistry.ZoneRegistered += OnZoneRegistered;
+            m_SubscribedRegistry.ZoneUnregistering += OnZoneUnregistering;
+            BindZone(m_SubscribedRegistry.GetZone(m_ZoneId));
+        }
+
         private void Awake()
         {
             m_Zone = m_ZoneSource as IInfectionZone;
+            m_UsesZoneId = m_Zone == null && !string.IsNullOrEmpty(m_ZoneId);
 
-            if (m_Zone == null)
+            if (m_Zone == null && !m_UsesZoneId)
             {
-                Debug.LogError($"[InfectionZoneAreaTrigger] {name}: m_ZoneSource должен реализовывать IInfectionZone.", this);
+                Debug.LogError($"[InfectionZoneAreaTrigger] {name}: m_ZoneSource должен реализовывать IInfectionZone (или задайте m_ZoneId).", this);
             }
         }
 
         private void OnTriggerEnter(Collider other)
         {
-            if (m_Zone == null || !other.CompareTag(m_PlayerTag))
+            if (!other.CompareTag(m_PlayerTag))
             {
                 return;
             }
 
+            // Пересечение помним и без зоны: зона по Id может появиться позже (её сцена ещё грузится).
             m_PlayerOverlapCount++;
-            m_ZoneTracker?.EnterZone(m_Zone);
+
+            if (m_Zone != null)
+            {
+                m_ZoneTracker?.EnterZone(m_Zone);
+            }
         }
 
         private void OnTriggerExit(Collider other)
         {
-            if (m_Zone == null || m_PlayerOverlapCount == 0 || !other.CompareTag(m_PlayerTag))
+            if (m_PlayerOverlapCount == 0 || !other.CompareTag(m_PlayerTag))
             {
                 return;
             }
 
             m_PlayerOverlapCount--;
-            m_ZoneTracker?.ExitZone(m_Zone);
+
+            if (m_Zone != null)
+            {
+                m_ZoneTracker?.ExitZone(m_Zone);
+            }
         }
 
         private void OnDisable()
@@ -95,7 +135,67 @@ namespace Game.Scripts.InfectionZone.External.Controllers
             while (m_PlayerOverlapCount > 0)
             {
                 m_PlayerOverlapCount--;
-                m_ZoneTracker?.ExitZone(m_Zone);
+
+                if (m_Zone != null)
+                {
+                    m_ZoneTracker?.ExitZone(m_Zone);
+                }
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (m_SubscribedRegistry != null)
+            {
+                m_SubscribedRegistry.ZoneRegistered -= OnZoneRegistered;
+                m_SubscribedRegistry.ZoneUnregistering -= OnZoneUnregistering;
+                m_SubscribedRegistry = null;
+            }
+        }
+
+        private void OnZoneRegistered(IInfectionZone zone)
+        {
+            if (zone != null && zone.ZoneId == m_ZoneId)
+            {
+                BindZone(zone);
+            }
+        }
+
+        private void OnZoneUnregistering(IInfectionZone zone)
+        {
+            if (zone != null && ReferenceEquals(zone, m_Zone))
+            {
+                BindZone(null);
+            }
+        }
+
+        /// <summary>
+        /// Сменить зону по Id: игрок, который уже стоит в триггере, выходит из прежней зоны и входит в новую
+        /// (столько раз, сколько коллайдеров триггера он пересекает).
+        /// </summary>
+        private void BindZone(IInfectionZone zone)
+        {
+            if (ReferenceEquals(zone, m_Zone))
+            {
+                return;
+            }
+
+            if (m_Zone != null)
+            {
+                for (int i = 0; i < m_PlayerOverlapCount; i++)
+                {
+                    m_ZoneTracker?.ExitZone(m_Zone);
+                }
+            }
+
+            m_Zone = zone;
+
+            if (m_Zone != null)
+            {
+                for (int i = 0; i < m_PlayerOverlapCount; i++)
+                {
+                    m_ZoneTracker?.EnterZone(m_Zone);
+                }
             }
         }
     }

@@ -54,6 +54,7 @@ MonoBehaviour:
   m_WalkStepDistance: 0.7
   m_RunStepDistance: 1.3
   m_StepVolume: 0.6
+  m_RunClipSpeed: 0
   m_Voices:
   - State: 10
     Clips:
@@ -319,5 +320,42 @@ MonoBehaviour:
       m_PostInfinity: 2
       m_RotationOrder: 4
   m_KillEyeBone: PlayerEye
+  m_DoorBreak:
+    AnimatorState: 
+    Duration: 0
+    StartDistance: 0
+    BreakTime: 0
+    EndOffset: {x: 0, y: 0}
+    ExitState: 
+  m_Throw:
+    AnimatorState: 
+    Duration: 0
+    Distance: 0
+    ReleaseTime: 0
+    ReleaseEye: {x: 0, y: 0, z: 0}
+    ReleaseVelocity: {x: 0, y: 0, z: 0}
+    EndOffset: {x: 0, y: 0}
+    ExitState: 
+    GrabTime: 0
+    StepTime: {x: 0, y: 0}
+    StepLength: 0
+    StepFromDistance: 0
+  m_ClimbClips:
+  - AnimatorState: Table_Climb_Over_Stand
+    Duration: 2.4
+    EndOffset: {x: 0.4, y: 2.35}
+    EndTurn: 0
+    ExitState: Run
+    BodyBone: Hips
+  - AnimatorState: Table_Climb_Back
+    Duration: 4.4
+    EndOffset: {x: 0.4, y: 2.35}
+    EndTurn: 180
+    ExitState: Eat_Soup
+    BodyBone: Hips
+  m_DoorSlam:
+    AnimatorState: Door_Slam_Reach
+    Duration: 3.8
+    SlamTime: 2
   m_MinDistance: 1
   m_MaxDistance: 18

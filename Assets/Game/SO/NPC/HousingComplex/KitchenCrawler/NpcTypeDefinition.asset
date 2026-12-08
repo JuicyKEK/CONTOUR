@@ -25,11 +25,17 @@ MonoBehaviour:
   m_AggressionMode: 3
   m_StartsAggressive: 0
   m_InfectionAggressionThreshold: 60
-  m_AngerRisePerSecond: 0.06
+  m_AngerRisePerSecond: 0.06666667
   m_AngerDecayPerSecond: 0
-  m_AngerInfectionMultiplier: 3
+  m_AngerInfectionMultiplier: 1
   m_InstantAggressionInfectionLevel: 101
-  m_AngerActions: []
+  m_AngerActions:
+  - SignalKey: 2_Story/Concierge/Drink
+    Delta: -1
+    OnlyInSight: 0
+  - SignalKey: 2_Story/Concierge/WaterPlant
+    Delta: -1
+    OnlyInSight: 0
   m_AngerAfterCalm: 0
   m_KeepAngerAfterChase: 1
   m_HeadLookAngerThreshold: 0.7
@@ -38,6 +44,7 @@ MonoBehaviour:
   m_RoarPreludeKey: 
   m_RoarPreludeDuration: 0
   m_RoarDuration: 3.4
+  m_RoarInPoseKeepsFacing: 1
   m_PatrolSpeed: 0.252
   m_SearchSpeed: 2.22225
   m_ChaseSpeed: 2.963

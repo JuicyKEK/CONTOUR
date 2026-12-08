@@ -9,13 +9,19 @@ namespace Game.Scripts.NPC.Runtime.States
     ///  - Игрок пропал из виду (забежал за угол) - бот добегает до места, где видел его последним, и если игрока
     ///    там не видно - начинает поиск (NpcStateId.Search). Не добежал за LoseSightGiveUpDelay - тоже поиск.
     ///  - Сюжетная погоня (Blackboard.IsHunting: ForceHunt или ChaseStopsOnlyByStory) - бот всегда знает, где
-    ///    игрок, не ищет и сам не останавливается: только по команде сюжета.
+    ///    игрок, не ищет и сам не останавливается: только по команде сюжета. Погоня, которая не сбрасывается
+    ///    (Blackboard.IsRelentless, NpcController.SetRelentless), - та же сюжетная погоня, её не снимает и возврат
+    ///    к спокойному поведению.
     ///  - Агрессию сняли извне (сюжет) - бросает погоню и возвращается к спокойному поведению.
     ///
     /// Двери на пути (NpcDoorNavigator - поиск двери по курсу движения): незапертую бот, если умеет,
     /// открывает на ходу (анимация открытия - человек или монстр, по облику). Запертую (или если
     /// открывать не умеет) - стоит и периодически дёргает ("DoorLockedTry"), а через LockedDoorGiveUpDelay
-    /// переходит к поиску игрока по эту сторону двери. В сюжетной погоне от двери не отходит.
+    /// переходит к поиску игрока по эту сторону двери. В сюжетной погоне от двери не отходит. В погоне, которая не
+    /// сбрасывается (Blackboard.IsRelentless), - не отходит, пока путь к игроку идёт через неё: путь к игроку
+    /// пересчитывается и у двери, до проверки двери, "впереди" - по свежему пути. Игрок оказался там, куда можно
+    /// добежать не через запертую дверь (вышел за спину), - дверь уже не впереди, бот бежит к нему и нападает.
+    /// Через запертую дверь бот не нападает.
     /// </summary>
     public class NpcChaseState : NpcState
     {
@@ -73,6 +79,14 @@ namespace Game.Scripts.NPC.Runtime.States
                 UpdatePlayerPosition(blackboard);
             }
 
+            // Погоня, которая не сбрасывается: путь - до проверки двери, дверь ищется по ходу пути. Иначе бот, вставший у
+            // запертой двери (или поставленный к ней графом - пути после переноса нет, "впереди" - куда он смотрит), не
+            // перестраивал бы путь и считал бы дверь своей, даже когда игрок уже у него за спиной.
+            if (blackboard.IsRelentless)
+            {
+                MoveTowards(blackboard, blackboard.LastKnownPlayerPosition, deltaTime);
+            }
+
             var doorResult = HandleDoorsAhead(blackboard, deltaTime);
 
             if (doorResult.HasValue)
@@ -87,7 +101,10 @@ namespace Game.Scripts.NPC.Runtime.States
                 return NpcStateId.Attack;
             }
 
-            MoveTowards(blackboard, blackboard.LastKnownPlayerPosition, deltaTime);
+            if (!blackboard.IsRelentless)
+            {
+                MoveTowards(blackboard, blackboard.LastKnownPlayerPosition, deltaTime);
+            }
 
             if (!knowsWherePlayerIs)
             {

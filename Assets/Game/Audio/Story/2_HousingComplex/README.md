@@ -25,5 +25,7 @@
 | DoorPound | | shelbyshark_444701_SeriesOfDoorPounding | 0:07, серия сильных ударов в дверь | https://freesound.org/people/shelbyshark/sounds/444701/ |
 | DoorPound | | TRP_576454_DoorFranticPoundingBasement | 0:38, отчаянный стук в деревянную дверь, гулкое помещение | https://freesound.org/people/TRP/sounds/576454/ |
 | DoorPound | | mrh4hn_426618_HeavyDoorPounding | 0:02, тяжёлые удары в дверь | https://freesound.org/people/mrh4hn/sounds/426618/ |
+| Drink | глоток из чашки на кухне W2 (злость мимика в 0); скачан 2026-12-07 с его разрешения «Скачать оба» | OwlStorm_320139_DrinkSipAndSwallow | 0:02.5, глоток из чашки кофе и проглатывание | https://freesound.org/people/OwlStorm/sounds/320139/ |
+| WaterPlant | полив цветка в зале W1 (злость мимика в 0); скачан 2026-12-07 с его разрешения «Скачать оба» | omsatalkar_739415_WateringPlant | 0:30, полив цветка в горшке с высоты, вода по земле (в игре — кусок ~3 с) | https://freesound.org/people/om.satalkar/sounds/739415/ |
 
 Длины — со страниц Freesound; на слух звуки не отбирались. Какой вариант стоит в сцене — см. записи о сюжете ЖК; заменить можно клипом в AudioSource / SoundPlayer соответствующего объекта.

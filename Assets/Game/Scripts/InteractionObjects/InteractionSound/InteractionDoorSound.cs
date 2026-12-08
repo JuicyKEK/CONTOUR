@@ -12,8 +12,10 @@ namespace Game.Scripts.InteractionObjects.Controllers
         [SerializeField] private AudioClip m_SoundClipsOpen;
         [SerializeField] private AudioClip m_SoundClipsClose;
         [SerializeField] private AudioClip m_SoundClipsTryOpen;
-        
-        [Header("Диапазоны рандомизации")] 
+        [Tooltip("Дверь захлопнули (InteractionDoor.SlamShutAndLock). Пусто - обычный звук закрытия.")]
+        [SerializeField] private AudioClip m_SoundClipsSlam;
+
+        [Header("Диапазоны рандомизации")]
         [SerializeField] private bool m_IsRandomPitchSound = false;
         [SerializeField] private float m_MinPitch = 0.9f;
         [SerializeField] private float m_MaxPitch = 1.1f;
@@ -58,9 +60,14 @@ namespace Game.Scripts.InteractionObjects.Controllers
 
             RandomizePitchSound();
 
-            m_AudioSource.resource = isOpen ? m_SoundClipsOpen : m_SoundClipsClose;
+            m_AudioSource.resource = isOpen ? m_SoundClipsOpen : GetCloseClip();
 
             m_AudioSource.Play();
+        }
+
+        private AudioClip GetCloseClip()
+        {
+            return m_SoundPlay.IsSlamClose && m_SoundClipsSlam != null ? m_SoundClipsSlam : m_SoundClipsClose;
         }
         
         private void PlaySoundTryOpen()

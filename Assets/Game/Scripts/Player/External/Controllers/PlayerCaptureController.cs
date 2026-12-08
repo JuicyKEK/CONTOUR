@@ -13,7 +13,8 @@ namespace Game.Scripts.Player.External.Controllers
     /// Дальше смерть показывает тот, кто схватил (NpcController: поедание, затемнение, возврат к сохранению).
     /// Вешается на корень игрока. Release - вернуть управление (если сцену после поимки не перезагружают).
     /// Анимация убийства от первого лица: AttachView - камера идёт за костью глаз игрока в скелете монстра
-    /// (её показывает PlayerKillCameraView).
+    /// (её показывает PlayerKillCameraView). AttachView с длительностью - вид переезжает туда плавно, тело игрока
+    /// подтягивается под него (PlayerGrabPullView): монстр хватает игрока с места.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(121)]
@@ -34,6 +35,7 @@ namespace Game.Scripts.Player.External.Controllers
 
         public bool IsCaptured { get; private set; }
         public ReadOnlyReactiveProperty<Transform> ViewAnchor => m_ViewAnchor;
+        public float ViewBlendDuration { get; private set; }
 
         public void MethodInit()
         {
@@ -75,10 +77,19 @@ namespace Game.Scripts.Player.External.Controllers
 
         public void AttachView(Transform anchor)
         {
-            if (IsCaptured)
+            AttachView(anchor, 0f);
+        }
+
+        public void AttachView(Transform anchor, float blendDuration)
+        {
+            if (!IsCaptured)
             {
-                m_ViewAnchor.Value = anchor;
+                return;
             }
+
+            // Длительность - до смены точки: подписчики (камера, тело) читают её, когда точка меняется.
+            ViewBlendDuration = anchor != null ? Mathf.Max(0f, blendDuration) : 0f;
+            m_ViewAnchor.Value = anchor;
         }
 
         public void Release()
@@ -90,6 +101,7 @@ namespace Game.Scripts.Player.External.Controllers
 
             IsCaptured = false;
             m_Attacker = null;
+            ViewBlendDuration = 0f;
             m_ViewAnchor.Value = null;
 
             // Взгляд по вертикали - как до поимки: его помнит камера игрока, иначе при первом движении мыши вид дёрнется.

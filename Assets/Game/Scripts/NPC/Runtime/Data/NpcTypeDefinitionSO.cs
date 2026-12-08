@@ -137,6 +137,9 @@ namespace Game.Scripts.NPC.Runtime.Data
         [SerializeField, Min(0f)] private float m_RoarPreludeDuration;
         [Tooltip("Сколько секунд длится рык (ключ анимации/звука 'Roar'), после него - погоня.")]
         [SerializeField, Min(0f)] private float m_RoarDuration = 2f;
+        [Tooltip("Рык начался в позе на точке (мимик стоит у стола) - бот рычит, не поворачиваясь к игроку. Выключено - " +
+                 "во время рыка поворачивается к игроку.")]
+        [SerializeField] private bool m_RoarInPoseKeepsFacing;
 
         [Header("Скорости (NavMeshAgent.speed)")]
         [Tooltip("Спокойное поведение: обход маршрута, роль мимика, походка по команде графа.")]
@@ -243,6 +246,7 @@ namespace Game.Scripts.NPC.Runtime.Data
         public string RoarPreludeKey => m_RoarPreludeKey;
         public float RoarPreludeDuration => m_RoarPreludeDuration;
         public float RoarDuration => m_RoarDuration;
+        public bool RoarInPoseKeepsFacing => m_RoarInPoseKeepsFacing;
 
         public float PatrolSpeed => m_PatrolSpeed;
         public float SearchSpeed => m_SearchSpeed;

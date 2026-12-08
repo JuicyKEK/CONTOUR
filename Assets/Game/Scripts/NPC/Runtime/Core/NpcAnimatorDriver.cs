@@ -13,6 +13,9 @@ namespace Game.Scripts.NPC.Runtime.Core
     /// мытьё посуды, еда - к ним в контроллере нет переходов), аниматор плавно переходит в это состояние. Как только
     /// бот пойдёт (Speed больше 0.1), аниматор плавно возвращается в состояние, из которого действие началось
     /// (обычно Idle с переходами по Speed).
+    ///
+    /// Задана скорость клипа бега (профиль бота, RunClipSpeed) - каждый кадр выставляется и RunSpeedMultiplier =
+    /// скорость / (скорость клипа × масштаб модели): в контроллере он - множитель скорости состояния бега, ноги не скользят.
     /// </summary>
     public class NpcAnimatorDriver
     {
@@ -20,11 +23,13 @@ namespace Game.Scripts.NPC.Runtime.Core
         public const string StateParameter = "State";
         public const string AggressiveParameter = "IsAggressive";
         public const string AngerParameter = "Anger";
+        public const string RunSpeedMultiplierParameter = "RunSpeedMultiplier";
 
         private static readonly int s_SpeedHash = Animator.StringToHash(SpeedParameter);
         private static readonly int s_StateHash = Animator.StringToHash(StateParameter);
         private static readonly int s_AggressiveHash = Animator.StringToHash(AggressiveParameter);
         private static readonly int s_AngerHash = Animator.StringToHash(AngerParameter);
+        private static readonly int s_RunSpeedMultiplierHash = Animator.StringToHash(RunSpeedMultiplierParameter);
 
         private const float StateFadeSeconds = 0.25f;
         private const float MovingSpeed = 0.1f;
@@ -33,6 +38,7 @@ namespace Game.Scripts.NPC.Runtime.Core
         private Animator m_Animator;
         private RuntimeAnimatorController m_BoundController;
         private int m_ReturnStateHash; // куда вернуться, когда бот пойдёт после действия-состояния (0 - некуда)
+        private float m_RunClipSpeed; // м/с при масштабе 1; 0 - множитель бега не выставляется
 
         // Бот успел остановиться после начала действия. Пока нет - скорость не значит "пошёл": в кадре остановки
         // агент ещё отдаёт прежнюю скорость (удар сразу после погони), и действие сорвалось бы возвратом.
@@ -47,6 +53,14 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_Parameters.Clear();
             m_ReturnStateHash = 0;
             m_HasStoppedSinceAction = false;
+        }
+
+        /// <summary>
+        /// Скорость клипа бега из профиля бота (м/с при масштабе модели 1). 0 - RunSpeedMultiplier не выставляется.
+        /// </summary>
+        public void SetRunClipSpeed(float clipSpeed)
+        {
+            m_RunClipSpeed = Mathf.Max(0f, clipSpeed);
         }
 
         public void Update(float speed, NpcStateId state, bool isAggressive, float anger)
@@ -73,6 +87,22 @@ namespace Game.Scripts.NPC.Runtime.Core
             SetInt(s_StateHash, (int)state);
             SetBool(s_AggressiveHash, isAggressive);
             SetFloat(s_AngerHash, anger);
+            UpdateRunSpeedMultiplier(speed);
+        }
+
+        /// <summary>
+        /// Множитель скорости бега = скорость / (скорость клипа × масштаб модели). Пока бот стоит, множитель не трогаем:
+        /// бег уже не играет, а 0 заморозил бы позу на переходе из бега.
+        /// </summary>
+        private void UpdateRunSpeedMultiplier(float speed)
+        {
+            if (m_RunClipSpeed <= 0f || speed <= MovingSpeed)
+            {
+                return;
+            }
+
+            float scale = Mathf.Abs(m_Animator.transform.lossyScale.z);
+            SetFloat(s_RunSpeedMultiplierHash, speed / (m_RunClipSpeed * Mathf.Max(scale, 0.01f)));
         }
 
         /// <summary>
@@ -95,6 +125,31 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             m_ReturnStateHash = 0;
             m_Animator.SetTrigger(hash);
+            return true;
+        }
+
+        /// <summary>
+        /// Сразу, без перехода, встать в кадр 0 состояния (слой 0): анимация действия доиграла, и тело уже в позе этого
+        /// состояния (конец перелезания - кадр 0 бега). Возвращаться после действия больше некуда - бот уже там.
+        /// Возвращает false, если такого состояния нет.
+        /// </summary>
+        public bool PlayStateNow(string stateName)
+        {
+            if (m_Animator == null || !m_Animator.isActiveAndEnabled || string.IsNullOrEmpty(stateName))
+            {
+                return false;
+            }
+
+            int hash = Animator.StringToHash(stateName);
+
+            if (!m_Animator.HasState(0, hash))
+            {
+                return false;
+            }
+
+            m_ReturnStateHash = 0;
+            m_Animator.Play(hash, 0, 0f);
+            m_Animator.Update(0f);
             return true;
         }
 

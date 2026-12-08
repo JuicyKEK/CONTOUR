@@ -36,19 +36,28 @@ namespace Game.Scripts.LocationScene.External.Controllers
         [SerializeField] private bool m_LogCheckpointChanges = true;
 
         [Inject] private ILocationSceneService m_LocationService;
+        [Inject] private IDeathReloadMark m_DeathReloadMark;
 
         private readonly CompositeDisposable m_Disposables = new();
 
         private string m_CheckpointLocationId;
         private string m_CheckpointId;
+        private string m_LoadedCheckpointId;
 
         public string SavePath => JsonSaveFile.GetPath(m_FileName);
         public bool HasSave => JsonSaveFile.Exists(m_FileName);
         public string CheckpointLocationId => m_CheckpointLocationId;
         public string CheckpointId => m_CheckpointId;
+        public string LoadedCheckpointId => m_LoadedCheckpointId;
 
         public void MethodInit()
         {
+            // К этому моменту LocationGameStarter уже поставил игрока на чекпоинт: если это чекпоинт из сохранения,
+            // игра загружена с него.
+            m_LoadedCheckpointId = TryReadSave(out var save) && save.LocationId == m_CheckpointLocationId
+                                   && save.CheckpointId == m_CheckpointId
+                ? m_CheckpointId
+                : null;
         }
 
         public void MethodStart()
@@ -98,7 +107,13 @@ namespace Game.Scripts.LocationScene.External.Controllers
         [ContextMenu("Return To Last Save")]
         public void ReturnToLastSave()
         {
-            LocationGameLauncher.LoadGame(m_LocationService?.Catalog);
+            // Загрузка после смерти: на экране загрузки игра будет ждать нажатия (LocationGameStarter).
+            m_DeathReloadMark?.SetDeathReload(true);
+
+            if (!LocationGameLauncher.LoadGame(m_LocationService?.Catalog))
+            {
+                m_DeathReloadMark?.SetDeathReload(false);
+            }
         }
 
         [ContextMenu("Save")]

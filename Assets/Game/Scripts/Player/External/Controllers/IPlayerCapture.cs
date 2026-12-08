@@ -22,9 +22,20 @@ namespace Game.Scripts.Player.External.Controllers
         ReadOnlyReactiveProperty<Transform> ViewAnchor { get; }
 
         /// <summary>
-        /// Камера игрока идёт за anchor (положение и поворот), пока игрока не отпустят (Release).
+        /// За сколько секунд вид игрока переезжает в ViewAnchor (и тело - под него). 0 - сразу, без переезда (убийства).
+        /// </summary>
+        float ViewBlendDuration { get; }
+
+        /// <summary>
+        /// Камера игрока идёт за anchor (положение и поворот), пока игрока не отпустят (Release). Сразу, без переезда.
         /// </summary>
         void AttachView(Transform anchor);
+
+        /// <summary>
+        /// То же, но вид плавно переезжает от того места, где игрок стоял, в anchor за blendDuration секунд, а тело игрока
+        /// за это же время - под него (монстр хватает игрока с места и подтягивает к себе).
+        /// </summary>
+        void AttachView(Transform anchor, float blendDuration);
 
         /// <summary>
         /// Вернуть управление (если сцену не перезагружают - например, сюжет показал смерть сам).

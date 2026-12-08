@@ -7,7 +7,8 @@ namespace Game.Scripts.NPC.Runtime.States
     ///  1) Необязательное действие перед рыком (NpcTypeDefinitionSO.RoarPreludeKey, например встать из ванны) -
     ///     RoarPreludeDuration секунд.
     ///  2) Бот выходит из позы на точке (если стоял в ней) и рычит - ключ анимации/звука "Roar" (обычно триггер Scream
-    ///     и звук рыка) - RoarDuration секунд, поворачиваясь к игроку.
+    ///     и звук рыка) - RoarDuration секунд, поворачиваясь к игроку (у типа задано "рык из позы на точке - не
+    ///     поворачиваясь" и рык начался в позе - не поворачивается).
     ///  3) Агрессия и погоня.
     /// </summary>
     public class NpcRoarState : NpcState
@@ -16,6 +17,7 @@ namespace Game.Scripts.NPC.Runtime.States
 
         private float m_Time;
         private bool m_IsRoaring;
+        private bool m_KeepsFacing;
 
         public override NpcStateId Id => NpcStateId.Roar;
 
@@ -52,7 +54,7 @@ namespace Game.Scripts.NPC.Runtime.States
                 return null;
             }
 
-            if (!blackboard.Controller.IsPosed && blackboard.PlayerTransform != null)
+            if (!m_KeepsFacing && !blackboard.Controller.IsPosed && blackboard.PlayerTransform != null)
             {
                 NpcNavigation.FaceTowards(blackboard.Self, blackboard.PlayerTransform.position, FaceDegreesPerSecond, deltaTime);
             }
@@ -75,6 +77,7 @@ namespace Game.Scripts.NPC.Runtime.States
         {
             m_IsRoaring = true;
             m_Time = 0f;
+            m_KeepsFacing = blackboard.Definition.RoarInPoseKeepsFacing && blackboard.Controller.IsPosed;
             blackboard.Controller.ClearPose();
             blackboard.Controller.PlayAnimationSound("Roar");
             blackboard.Controller.LogDebug("рычит - дальше погоня");

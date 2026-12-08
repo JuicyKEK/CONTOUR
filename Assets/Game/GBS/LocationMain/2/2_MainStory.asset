@@ -23,6 +23,8 @@ MonoBehaviour:
   - rid: 1143132680857583870
   - rid: 1143132680857583871
   - rid: 1143132680857583872
+  - rid: 1143132717568491602
+  - rid: 1143132717568491603
   m_Edges:
   - m_FromNodeId: 41432520-3bf9-4c80-901a-bf60e53cef51
     m_FromPortId: out
@@ -51,6 +53,14 @@ MonoBehaviour:
   - m_FromNodeId: ce0cc53b-170b-4c1a-94aa-ee33e8445741
     m_FromPortId: 4527d36d-8fdc-4757-a2af-01758963259f
     m_ToNodeId: 03afbe2d-7b70-4a1a-8a08-a25d5bba8dfa
+    m_ToPortId: in
+  - m_FromNodeId: 03afbe2d-7b70-4a1a-8a08-a25d5bba8dfa
+    m_FromPortId: 2be87e39-04e5-4aaa-a1ff-bdc75d6bc801
+    m_ToNodeId: 527ae8c6-f4b2-48fa-b3bc-916a71e2c713
+    m_ToPortId: in
+  - m_FromNodeId: 527ae8c6-f4b2-48fa-b3bc-916a71e2c713
+    m_FromPortId: 3b1c5338-d6d2-4f58-8797-6da2e39ccae6
+    m_ToNodeId: c24c65a7-213d-443e-8783-250150a77139
     m_ToPortId: in
   references:
     version: 2
@@ -221,7 +231,7 @@ MonoBehaviour:
     - rid: 1143132680857583885
       type: {class: WaitSeconds, ns: GBS.Steps, asm: GBS}
       data:
-        m_Seconds: 9.5
+        m_Seconds: 6.4
     - rid: 1143132680857583886
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
@@ -285,3 +295,44 @@ MonoBehaviour:
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
         m_Key: 2_Story/Infection/HousingComplex
+    - rid: 1143132717568491602
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 527ae8c6-f4b2-48fa-b3bc-916a71e2c713
+        m_NodeName: "2.6 \u0416\u0434\u0451\u043C \u043A\u043E\u0440\u0438\u0434\u043E\u0440
+          5 \u044D\u0442\u0430\u0436\u0430"
+        m_Position: {x: 3167, y: 673}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 3b1c5338-d6d2-4f58-8797-6da2e39ccae6
+          m_BranchName: "\u0412\u044B\u0448\u0435\u043B \u0432 \u043A\u043E\u0440\u0438\u0434\u043E\u0440
+            5 \u044D\u0442\u0430\u0436\u0430"
+          m_InlineCondition:
+            rid: 1143132717568491604
+    - rid: 1143132717568491603
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: c24c65a7-213d-443e-8783-250150a77139
+        m_NodeName: "2.7 \u0421\u0435\u0439\u0432 \u0432 \u043A\u043E\u0440\u0438\u0434\u043E\u0440\u0435
+          5 \u044D\u0442\u0430\u0436\u0430"
+        m_Position: {x: 3587, y: 673}
+        m_Actions:
+        - rid: 1143132717568491605
+        - rid: 1143132717568491606
+        m_Branches:
+        - m_Id: d20ac3fd-259e-4ae0-a9bc-fd75af6d865f
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143132717568491604
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Floor5/Corridor
+        m_Expected: 1
+    - rid: 1143132717568491605
+      type: {class: SetPlayerCheckpoint, ns: Game.Scripts.LocationScene.Story, asm: Assembly-CSharp}
+      data:
+        m_CheckpointId: HousingComplex/Floor5Corridor
+    - rid: 1143132717568491606
+      type: {class: SaveGame, ns: Game.Scripts.Utilities.Save.Story, asm: Assembly-CSharp}
+      data: 
