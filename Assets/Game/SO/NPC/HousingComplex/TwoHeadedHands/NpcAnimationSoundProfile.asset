@@ -339,5 +339,42 @@ MonoBehaviour:
     ReleaseVelocity: {x: 0, y: 0, z: 0}
     EndOffset: {x: 0, y: 0}
     ExitState: 
+    GrabTime: 0
+    StepTime: {x: 0, y: 0}
+    StepLength: 0
+    StepFromDistance: 0
+  m_ClimbClips:
+  - AnimatorState: Breach_In
+    Duration: 1.8
+    EndOffset: {x: 0.95, y: 1.72}
+    EndHeight: 0
+    EndTurn: 22.5
+    ExitState: Run
+    BodyBone: Hips
+  - AnimatorState: Breach_Out
+    Duration: 1.8
+    EndOffset: {x: -0.544, y: 1.888}
+    EndHeight: 0
+    EndTurn: 45
+    ExitState: Run
+    BodyBone: Hips
+  - AnimatorState: Ramp_Up
+    Duration: 3
+    EndOffset: {x: -6.905, y: 1.253}
+    EndHeight: 3.96
+    EndTurn: -112.5
+    ExitState: Run
+    BodyBone: Hips
+  - AnimatorState: Ramp_Down
+    Duration: 2.6
+    EndOffset: {x: 3.8, y: 5.9}
+    EndHeight: -3.96
+    EndTurn: 135
+    ExitState: Run
+    BodyBone: Hips
+  m_DoorSlam:
+    AnimatorState: 
+    Duration: 0
+    SlamTime: 0
   m_MinDistance: 1
   m_MaxDistance: 18

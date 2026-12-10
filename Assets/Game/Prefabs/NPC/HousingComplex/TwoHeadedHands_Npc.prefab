@@ -58,7 +58,7 @@ NavMeshAgent:
   m_AutoRepath: 1
   m_Height: 1.8
   m_BaseOffset: 0
-  m_WalkableMask: 4294967295
+  m_WalkableMask: 4294967291
   m_ObstacleAvoidanceType: 4
 --- !u!136 &2564390028229251885
 CapsuleCollider:
@@ -201,6 +201,7 @@ MonoBehaviour:
   m_Appearance: {fileID: 0}
   m_PatrolRoute: {fileID: 0}
   m_UseDoorwayAnimations: 1
+  m_WalkNavMeshLinks: 1
   m_FaceMoveDirection: 0
   m_InitialState: 0
   m_CalmState: 0
@@ -268,6 +269,8 @@ MonoBehaviour:
   - Key: UtilityDoor
     Point: {fileID: 0}
   m_Routes: []
+  m_CheckpointStarts: []
+  m_StateId: 
   m_DebugLog: 1
 --- !u!1001 &4309645723525572629
 PrefabInstance:

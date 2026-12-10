@@ -79,10 +79,6 @@ MonoBehaviour:
     m_ToNodeId: 2136bd74-b4e0-49ee-b832-ec5ceecbc249
     m_ToPortId: in
   - m_FromNodeId: 604d4949-aef3-4c0d-83cc-6e84da0067bf
-    m_FromPortId: d6b535d7-eae0-4c7f-aa2e-2c2a3b0e276e
-    m_ToNodeId: 884a013f-f292-464c-b3c8-e0dce9feaf1a
-    m_ToPortId: in
-  - m_FromNodeId: 604d4949-aef3-4c0d-83cc-6e84da0067bf
     m_FromPortId: 7ad7b7dc-4e66-430e-b6b6-ab2142ba7093
     m_ToNodeId: 32f98e16-cc44-403b-ba07-a371f0e9d1af
     m_ToPortId: in
@@ -144,7 +140,7 @@ MonoBehaviour:
           m_BranchName: "\u0412\u044B\u0448\u0435\u043B \u0432 \u043A\u043E\u0440\u0438\u0434\u043E\u0440
             \u0445\u043E\u0437\u0431\u043B\u043E\u043A\u0430"
           m_InlineCondition:
-            rid: 1143132717568491609
+            rid: 1143132717568491610
     - rid: 1143132680857583764
       type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
       data:
@@ -236,17 +232,13 @@ MonoBehaviour:
       data:
         m_Key: 2_Story/Monster/Gone
         m_Expected: 1
-    - rid: 1143132680857583773
-      type: {class: NpcNearPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
-      data:
-        m_PointKey: UtilityCorridor
-        m_Distance: 1.5
     - rid: 1143132680857583774
       type: {class: NpcMoveToPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data:
         m_PointKey: UtilityWatch
         m_Pace: 2
         m_FacePointRotation: 1
+        m_IsExact: 0
         m_WaitForArrival: 0
     - rid: 1143132680857583775
       type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
@@ -298,12 +290,6 @@ MonoBehaviour:
     - rid: 1143132680857583785
       type: {class: NpcDespawn, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data: 
-    - rid: 1143132717568491609
-      type: {class: AnyOf, ns: GBS.Steps, asm: GBS}
-      data:
-        m_Conditions:
-        - rid: 1143132680857583773
-        - rid: 1143132717568491610
     - rid: 1143132717568491610
       type: {class: NpcNearPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data:
@@ -322,10 +308,6 @@ MonoBehaviour:
           m_BranchName: "\u041C\u043E\u043D\u0441\u0442\u0440 \u0438\u0441\u0447\u0435\u0437"
           m_InlineCondition:
             rid: 1143132717568491731
-        - m_Id: d6b535d7-eae0-4c7f-aa2e-2c2a3b0e276e
-          m_BranchName: "\u0418\u0433\u0440\u043E\u043A \u0440\u044F\u0434\u043E\u043C"
-          m_InlineCondition:
-            rid: 1143132717568491732
         - m_Id: 7ad7b7dc-4e66-430e-b6b6-ab2142ba7093
           m_BranchName: "\u0412\u0441\u0442\u0430\u043B \u0443 \u0432\u0445\u043E\u0434\u0430"
           m_InlineCondition:
@@ -353,16 +335,13 @@ MonoBehaviour:
         m_PointKey: HCEntrance6
         m_Pace: 2
         m_FacePointRotation: 1
+        m_IsExact: 0
         m_WaitForArrival: 0
     - rid: 1143132717568491731
       type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
       data:
         m_Key: 2_Story/Monster/Gone
         m_Expected: 1
-    - rid: 1143132717568491732
-      type: {class: NpcPlayerNear, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
-      data:
-        m_Distance: 2
     - rid: 1143132717568491733
       type: {class: NpcStateIs, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data:

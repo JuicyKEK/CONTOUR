@@ -72,6 +72,12 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                  "через проём, как шёл до него: той же походкой (шаг, бег), по NavMesh.")]
         [SerializeField] private bool m_UseDoorwayAnimations = true;
 
+        [Header("Связи NavMesh")]
+        [Tooltip("Обычные связи NavMesh (NavMeshLink без NpcClimbLink - например вход из подъезда в ЖК) бот проходит своим " +
+                 "ходом: со своей скоростью и разгоном, шагом или бегом, как по полу. Выключено - связь проходит агент " +
+                 "(NavMeshAgent) сам: рывком, примерно в 2,35 раза быстрее скорости бота.")]
+        [SerializeField] private bool m_WalkNavMeshLinks;
+
         [Header("Поворот")]
         [Tooltip("Бот сам разворачивается лицом по ходу со скоростью поворота агента (NavMeshAgent Angular Speed). " +
                  "Выключено - разворачивает NavMeshAgent: он доворачивает тело с запаздыванием, и после поворота пути " +
@@ -145,6 +151,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         private readonly NpcAnimatorDriver m_AnimatorDriver = new();
         private readonly NpcDoorwayTraversal m_Doorway = new();
         private readonly NpcClimbLinkTraversal m_Climb = new();
+        private readonly NpcNavMeshLinkWalk m_LinkWalk = new();
 
         private NpcBlackboard m_Blackboard;
         private NpcStateMachine m_StateMachine;
@@ -439,7 +446,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
             m_AngerMeter?.Tick(m_Blackboard.CanSeePlayer, m_Blackboard.ZoneInfectionLevel, deltaTime);
 
-            // В проёме бота ведёт анимация прохода, на связи перелезания - анимация перелезания; состояние поведения ждёт.
+            // В проёме бота ведёт анимация прохода, на связи перелезания - анимация перелезания, на обычной связи
+            // (m_WalkNavMeshLinks) - он идёт сам; состояние поведения ждёт.
             if (m_Doorway.IsActive || m_UseDoorwayAnimations && m_Doorway.TryStart(m_Blackboard, CurrentProfile, m_AnimatorDriver))
             {
                 m_Doorway.Tick(m_Blackboard, deltaTime);
@@ -447,6 +455,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             else if (m_Climb.IsActive || m_Climb.TryStart(m_Blackboard, CurrentProfile, m_AnimatorDriver))
             {
                 m_Climb.Tick(m_Blackboard, m_AnimatorDriver, deltaTime);
+            }
+            else if (m_LinkWalk.IsActive || m_WalkNavMeshLinks && m_LinkWalk.TryStart(m_Blackboard))
+            {
+                m_LinkWalk.Tick(m_Blackboard, deltaTime);
             }
             else
             {
@@ -474,6 +486,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             if (m_Climb.IsActive)
             {
                 m_CurrentSpeed = m_Climb.MoveSpeed;
+            }
+            else if (m_LinkWalk.IsMoving)
+            {
+                m_CurrentSpeed = m_LinkWalk.MoveSpeed;
             }
             else
             {

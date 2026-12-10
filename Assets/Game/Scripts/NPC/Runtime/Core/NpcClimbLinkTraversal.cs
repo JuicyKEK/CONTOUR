@@ -92,8 +92,11 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             // Связь перелезания впереди на пути - агент по ней сам не идёт, её проходит анимация. По другим связям - как обычно.
-            var link = FindClimbLink(agent.isOnOffMeshLink ? agent.currentOffMeshLinkData : agent.nextOffMeshLinkData);
-            agent.autoTraverseOffMeshLink = link == null;
+            // Связь впереди ещё не известна (путь к новой цели не посчитан) - агент сам тоже не идёт: в длинном кадре он
+            // успевал дойти до связи перелезания и пройти её раньше, чем её увидят здесь.
+            var data = agent.isOnOffMeshLink ? agent.currentOffMeshLinkData : agent.nextOffMeshLinkData;
+            var link = FindClimbLink(data);
+            agent.autoTraverseOffMeshLink = data.valid && link == null;
 
             if (link == null || !agent.isOnOffMeshLink || blackboard.Controller.IsPosed)
             {
@@ -225,7 +228,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             m_Start = new Vector3(start.x, self.position.y, start.z);
             m_StartRotation = Quaternion.Euler(0f, yaw, 0f);
-            m_End = m_Start + m_StartRotation * offset;
+            m_End = m_Start + m_StartRotation * offset + Vector3.up * clip.EndHeight;
             m_EndRotation = m_StartRotation * Quaternion.Euler(0f, clip.EndTurn, 0f);
             m_HasDestination = agent.hasPath || agent.pathPending;
             m_Destination = agent.destination;
@@ -398,7 +401,8 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         /// <summary>
         /// Капсула под телом: смещение кости тела от начала анимации по полу, последние BodyToEndSeconds - плавно туда,
-        /// где бот встанет. Кости нет - капсула стоит на месте начала.
+        /// где бот встанет. Анимация на другой этаж (EndHeight не 0) - капсула идёт за телом и по высоте. Кости нет -
+        /// капсула стоит на месте начала.
         /// </summary>
         private void FollowBody(Transform self)
         {
@@ -408,8 +412,20 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             var body = BodyLocal(self) - m_BodyStart;
-            body.y = 0f;
-            var end = new Vector3(m_Clip.EndOffset.x, 0f, m_Clip.EndOffset.y);
+            Vector3 end;
+
+            if (m_Clip.EndHeight == 0f)
+            {
+                body.y = 0f;
+                end = new Vector3(m_Clip.EndOffset.x, 0f, m_Clip.EndOffset.y);
+            }
+            else
+            {
+                // Конец - в осях объекта бота (с его масштабом): EndOffset и EndHeight заданы в метрах мира.
+                end = self.InverseTransformVector(m_StartRotation *
+                                                  new Vector3(m_Clip.EndOffset.x, m_Clip.EndHeight, m_Clip.EndOffset.y));
+            }
+
             float toEnd = Mathf.SmoothStep(0f, 1f, (m_Time - (m_Clip.Duration - BodyToEndSeconds)) / BodyToEndSeconds);
             m_Capsule.center = m_CapsuleCenter + Vector3.Lerp(body, end, toEnd);
         }
