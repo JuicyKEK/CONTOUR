@@ -48,10 +48,10 @@ namespace Game.Scripts.Player.External.Controllers
         {
         }
 
-        public void Throw(Vector3 eyePosition, Quaternion eyeRotation, Vector3 velocity)
+        public void Throw(Vector3 eyePosition, Quaternion eyeRotation, Vector3 velocity, Transform thrower)
         {
             m_ThrowNumber++;
-            ThrowStart = new PlayerThrowStart(eyePosition, eyeRotation, velocity);
+            ThrowStart = new PlayerThrowStart(eyePosition, eyeRotation, velocity, thrower);
             SetControlEnabled(false);
 
             // Новый бросок, пока не кончился прежний, - виды должны начать заново.

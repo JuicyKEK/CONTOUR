@@ -1,4 +1,5 @@
-﻿using Game.Scripts.NPC.Runtime.Core;
+﻿using Game.Scripts.InteractionObjects.Interfaces;
+using Game.Scripts.NPC.Runtime.Core;
 using UnityEngine;
 
 namespace Game.Scripts.NPC.Runtime.States
@@ -22,12 +23,23 @@ namespace Game.Scripts.NPC.Runtime.States
     /// пересчитывается и у двери, до проверки двери, "впереди" - по свежему пути. Игрок оказался там, куда можно
     /// добежать не через запертую дверь (вышел за спину), - дверь уже не впереди, бот бежит к нему и нападает.
     /// Через запертую дверь бот не нападает.
+    /// В погоне, которая не сбрасывается, запертая дверь замечается по пути с учётом тормозного пути (скорость и
+    /// ускорение агента): бот тормозит заранее и встаёт центром в LockedDoorStopGap от полотна. Агент двигается до
+    /// Update, и долгий кадр проносит его за черту - бот возвращается к черте в том же кадре, до отрисовки; дверь
+    /// заперли у него перед носом (стоял ближе черты) - отходит шагом. Дверь впереди, пока центр бота по эту сторону её плоскости
+    /// (сфера, начавшаяся внутри коллайдера двери, двери не теряет). Стучит, только когда встал; отсчёт стука не
+    /// сбрасывается, когда дверь на кадр пропала, - только при входе в погоню.
     /// </summary>
     public class NpcChaseState : NpcState
     {
         private const float RepathInterval = 0.25f;
         private const float RepathTargetShift = 0.5f;
         private const float AttackVerticalTolerance = 1.5f;
+        private const float LockedDoorStopGap = 0.85f;
+        private const float LockedDoorLookAheadMargin = 0.3f;
+        private const float LockedDoorArriveTolerance = 0.05f;
+        private const float LockedDoorStandSpeed = 0.2f;
+        private const float LockedDoorBackOffSpeed = 1.5f;
 
         private float m_RepathTimer;
         private Vector3 m_LastDestination;
@@ -136,7 +148,7 @@ namespace Game.Scripts.NPC.Runtime.States
             blackboard.HasLastKnownPlayerPosition = true;
         }
 
-        private static bool CanAttack(NpcBlackboard blackboard)
+        internal static bool CanAttack(NpcBlackboard blackboard)
         {
             // Игрока уже схватил другой бот - не нападаем.
             if (blackboard.AttackCooldownTimer > 0f || blackboard.PlayerTransform == null || blackboard.Controller.IsPlayerCaptured)
@@ -150,7 +162,14 @@ namespace Game.Scripts.NPC.Runtime.States
             }
 
             float verticalGap = Mathf.Abs(blackboard.PlayerTransform.position.y - blackboard.Self.position.y);
-            return verticalGap <= AttackVerticalTolerance;
+
+            if (verticalGap > AttackVerticalTolerance)
+            {
+                return false;
+            }
+
+            // Галочка "Хватать сразу": нападает, только когда луч от груди бота до игрока ничего не задевает.
+            return !blackboard.Controller.GrabAtOnce || blackboard.Controller.HasClearLineToPlayer();
         }
 
         private void MoveTowards(NpcBlackboard blackboard, Vector3 target, float deltaTime)
@@ -173,6 +192,11 @@ namespace Game.Scripts.NPC.Runtime.States
         /// </summary>
         private NpcStateId? HandleDoorsAhead(NpcBlackboard blackboard, float deltaTime)
         {
+            if (blackboard.IsRelentless)
+            {
+                return HandleDoorsAheadRelentless(blackboard, deltaTime);
+            }
+
             var door = NpcDoorNavigator.DetectDoorAhead(blackboard);
 
             if (door == null)
@@ -195,6 +219,84 @@ namespace Game.Scripts.NPC.Runtime.States
 
             // Дверь не открыть - стоим, периодически дёргаем, а потом ищем игрока по эту сторону двери.
             NpcNavigation.SetStopped(blackboard.Agent, true);
+            return StandAtLockedDoor(blackboard, door, deltaTime);
+        }
+
+        /// <summary>
+        /// Погоня, которая не сбрасывается: незапертую дверь в шаге впереди бот распахивает с разбега, как обычно;
+        /// запертую видит заранее - на тормозной путь вперёд по пути - и встаёт перед ней, не входя в неё.
+        /// </summary>
+        private NpcStateId? HandleDoorsAheadRelentless(NpcBlackboard blackboard, float deltaTime)
+        {
+            var definition = blackboard.Definition;
+            var agent = blackboard.Agent;
+            var nearDoor = NpcDoorNavigator.DetectDoorAhead(blackboard);
+
+            if (nearDoor != null && !nearDoor.IsLocked.CurrentValue && definition.CanOpenDoors)
+            {
+                nearDoor.TryRushOpen(blackboard.Controller.GetDoorOpener(true), blackboard.Self.position);
+            }
+
+            if (!NpcNavigation.IsReady(agent))
+            {
+                return null;
+            }
+
+            Vector3 velocity = agent.velocity;
+            velocity.y = 0f;
+            float speed = velocity.magnitude;
+            float acceleration = Mathf.Max(agent.acceleration, 0.1f);
+            float braking = speed * speed / (2f * acceleration);
+            float lookAhead = Mathf.Max(definition.DoorDetectionDistance,
+                LockedDoorStopGap + braking + speed * deltaTime + LockedDoorLookAheadMargin);
+
+            if (!NpcDoorNavigator.TryFindBlockingDoorOnPath(blackboard, lookAhead, LockedDoorStopGap,
+                    out var door, out Vector3 faceNormal, out float toStop)
+                || toStop > braking + speed * deltaTime + LockedDoorArriveTolerance)
+            {
+                // Запертой двери впереди нет или тормозить ещё рано. Отсчёт стука не сбрасывается: дверь могла
+                // пропасть на кадр (путь пересчитывается), а бот так и стоит у неё.
+                blackboard.DoorBlockedTimer = 0f;
+                NpcNavigation.SetStopped(agent, false);
+                return null;
+            }
+
+            NpcNavigation.SetStopped(agent, true);
+
+            if (toStop > 0f)
+            {
+                // Не быстрее, чем можно, пройдя шаг этого кадра, ещё остановиться у черты.
+                float allowed = acceleration * (Mathf.Sqrt(deltaTime * deltaTime + 2f * toStop / acceleration) - deltaTime);
+
+                if (speed > allowed)
+                {
+                    agent.velocity = velocity * (allowed / speed);
+                }
+            }
+            else
+            {
+                agent.velocity = Vector3.zero;
+
+                if (toStop < -LockedDoorArriveTolerance)
+                {
+                    // Бот ближе черты: долгий кадр пронёс его с разбега - сразу обратно к черте; стоял ближе (дверь
+                    // заперли у него перед носом) - отходит шагом. Руки и головы не в двери.
+                    float backOff = speed > LockedDoorStandSpeed ? -toStop : Mathf.Min(-toStop, LockedDoorBackOffSpeed * deltaTime);
+                    agent.Move(faceNormal * backOff);
+                }
+            }
+
+            if (toStop > LockedDoorArriveTolerance && speed > LockedDoorStandSpeed)
+            {
+                // Ещё тормозит - стучать рано.
+                return NpcStateId.Chase;
+            }
+
+            return StandAtLockedDoor(blackboard, door, deltaTime);
+        }
+
+        private static NpcStateId? StandAtLockedDoor(NpcBlackboard blackboard, IInteractionDoor door, float deltaTime)
+        {
             blackboard.DoorBlockedTimer += deltaTime;
             blackboard.DoorKnockTimer -= deltaTime;
 

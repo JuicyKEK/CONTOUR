@@ -94,9 +94,11 @@ namespace Game.Scripts.NPC.Runtime.Core
             // Связь перелезания впереди на пути - агент по ней сам не идёт, её проходит анимация. По другим связям - как обычно.
             // Связь впереди ещё не известна (путь к новой цели не посчитан) - агент сам тоже не идёт: в длинном кадре он
             // успевал дойти до связи перелезания и пройти её раньше, чем её увидят здесь.
+            // Бот проходит обычные связи своим ходом (NpcController, Walk Nav Mesh Links) - агенту они не отдаются и здесь:
+            // иначе агент шёл бы по связи сам вместе с ботом.
             var data = agent.isOnOffMeshLink ? agent.currentOffMeshLinkData : agent.nextOffMeshLinkData;
             var link = FindClimbLink(data);
-            agent.autoTraverseOffMeshLink = data.valid && link == null;
+            agent.autoTraverseOffMeshLink = data.valid && link == null && !blackboard.Controller.WalkNavMeshLinks;
 
             if (link == null || !agent.isOnOffMeshLink || blackboard.Controller.IsPosed)
             {

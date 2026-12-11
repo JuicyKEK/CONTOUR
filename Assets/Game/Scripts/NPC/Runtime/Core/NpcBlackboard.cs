@@ -66,6 +66,12 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// <summary>Индекс последнего случайного действия на точке маршрута (чтобы не повторять одно и то же подряд).</summary>
         public int LastRoutineActionIndex { get; set; } = -1;
 
+        /// <summary>
+        /// С какого действия точки маршрута бот продолжит свои дела (один раз, если оно есть среди случайных действий точки;
+        /// пусто - случайное). Ставит "тянет руки", когда бот опустил руки (NpcTypeDefinitionSO.ReachReturnActionKey).
+        /// </summary>
+        public string NextRoutineActionKey { get; set; }
+
         // --- Восприятие, пересчитывается каждый кадр в NpcController ---
         public bool CanSeePlayer { get; set; }
         public float DistanceToPlayer { get; set; } = float.MaxValue;

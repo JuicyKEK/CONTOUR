@@ -363,6 +363,12 @@ namespace Game.Scripts.NPC.Runtime.Data
         [Header("Захлопнуть дверь рукой")]
         [SerializeField] private NpcDoorSlamClip m_DoorSlam;
 
+        [Header("Убийство не вставая (монстр в ванне)")]
+        [Tooltip("Игрок подошёл к вытянутым рукам (NpcTypeDefinitionSO 'Агрессия не вставая'): бот остаётся на месте, игрока " +
+                 "подтягивает к нему - камера в кости глаз игрока (поле выше). В случайный выбор убийств не входит. " +
+                 "Distance и EndOffset здесь не используются. Пусто - бот играет действие 'Kill'.")]
+        [SerializeField] private NpcKillClip m_ReachKill;
+
         [Header("Звук в пространстве")]
         [Tooltip("Для источников шагов и голоса, которые бот создаёт сам: ближе этого расстояния звук на полной громкости...")]
         [SerializeField, Min(0.1f)] private float m_MinDistance = 1f;
@@ -393,6 +399,8 @@ namespace Game.Scripts.NPC.Runtime.Data
         public bool HasClimbClips => m_ClimbClips != null && m_ClimbClips.Length > 0;
         public bool HasDoorSlam => !string.IsNullOrEmpty(m_DoorSlam.AnimatorState);
         public NpcDoorSlamClip DoorSlam => m_DoorSlam;
+        public bool HasReachKill => !string.IsNullOrEmpty(m_ReachKill.AnimatorState);
+        public NpcKillClip ReachKill => m_ReachKill;
 
         /// <summary>
         /// Анимация перелезания с этим состоянием аниматора. False - такой нет.

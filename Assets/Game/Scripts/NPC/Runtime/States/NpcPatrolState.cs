@@ -72,14 +72,15 @@ namespace Game.Scripts.NPC.Runtime.States
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
         {
+            // Агрессия не вставая (монстр в ванне) - вместо шипения и погони тянет руки.
             if (blackboard.IsThreatening)
             {
-                return NpcStateId.Threaten;
+                return blackboard.Definition.SeatedAggression ? NpcStateId.Reach : NpcStateId.Threaten;
             }
 
             if (blackboard.IsAggressive && blackboard.CanSeePlayer)
             {
-                return NpcStateId.Chase;
+                return blackboard.Definition.SeatedAggression ? NpcStateId.Reach : NpcStateId.Chase;
             }
 
             // Незацикленный маршрут уже пройден до конца - просто стоим,
@@ -427,19 +428,44 @@ namespace Game.Scripts.NPC.Runtime.States
         }
 
         /// <summary>
-        /// Случайное действие точки, по возможности не то же, что в прошлый раз.
+        /// Случайное действие точки, по возможности не то же, что в прошлый раз. Задано NpcBlackboard.NextRoutineActionKey
+        /// (бот опустил руки) и такое действие у точки есть - оно.
         /// </summary>
         private static NpcPointAction PickRandomAction(NpcBlackboard blackboard, NpcPointAction[] actions)
         {
-            int index = Random.Range(0, actions.Length);
+            int index = FindActionIndex(actions, blackboard.NextRoutineActionKey);
+            blackboard.NextRoutineActionKey = null;
 
-            if (actions.Length > 1 && index == blackboard.LastRoutineActionIndex)
+            if (index < 0)
             {
-                index = (index + Random.Range(1, actions.Length)) % actions.Length;
+                index = Random.Range(0, actions.Length);
+
+                if (actions.Length > 1 && index == blackboard.LastRoutineActionIndex)
+                {
+                    index = (index + Random.Range(1, actions.Length)) % actions.Length;
+                }
             }
 
             blackboard.LastRoutineActionIndex = index;
             return actions[index];
+        }
+
+        private static int FindActionIndex(NpcPointAction[] actions, string key)
+        {
+            if (string.IsNullOrEmpty(key))
+            {
+                return -1;
+            }
+
+            for (int i = 0; i < actions.Length; i++)
+            {
+                if (actions[i].Key == key)
+                {
+                    return i;
+                }
+            }
+
+            return -1;
         }
 
         private static int FindNearestPointIndex(NpcBlackboard blackboard)

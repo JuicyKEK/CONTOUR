@@ -16,19 +16,22 @@ namespace Game.Scripts.Player.External.Controllers
     }
 
     /// <summary>
-    /// Откуда и как бросили: глаза игрока в этот момент (положение и поворот) и скорость, м/с.
+    /// Откуда и как бросили: глаза игрока в этот момент (положение и поворот), скорость, м/с, и кто бросил (может быть
+    /// null).
     /// </summary>
     public readonly struct PlayerThrowStart
     {
         public readonly Vector3 EyePosition;
         public readonly Quaternion EyeRotation;
         public readonly Vector3 Velocity;
+        public readonly Transform Thrower;
 
-        public PlayerThrowStart(Vector3 eyePosition, Quaternion eyeRotation, Vector3 velocity)
+        public PlayerThrowStart(Vector3 eyePosition, Quaternion eyeRotation, Vector3 velocity, Transform thrower)
         {
             EyePosition = eyePosition;
             EyeRotation = eyeRotation;
             Velocity = velocity;
+            Thrower = thrower;
         }
     }
 
@@ -48,9 +51,9 @@ namespace Game.Scripts.Player.External.Controllers
 
         /// <summary>
         /// Бросить: глаза игрока сразу в eyePosition / eyeRotation (так кончилась анимация того, кто бросил), дальше полёт
-        /// с этой скоростью.
+        /// с этой скоростью. thrower - кто бросил: пробежит над лежащим игроком - камера трясётся.
         /// </summary>
-        void Throw(Vector3 eyePosition, Quaternion eyeRotation, Vector3 velocity);
+        void Throw(Vector3 eyePosition, Quaternion eyeRotation, Vector3 velocity, Transform thrower);
     }
 
     /// <summary>

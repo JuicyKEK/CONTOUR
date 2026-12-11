@@ -31,7 +31,8 @@ namespace Game.Scripts.LocationScene.External.Controllers
     ///     как в обычной сцене, поэтому механики восстанавливают сохранения и сюжет стартует, когда
     ///     локация уже на месте;
     ///  6) ждёт, пока мир будет готов к игре (см. ниже), снимает игру с паузы и убирает экран загрузки. Если игру
-    ///     загружают после смерти игрока (IDeathReloadMark) - перед этим ждёт нажатия: значок загрузки стоит, на экране
+    ///     загружают после смерти игрока (IDeathReloadMark) или кнопкой "Загрузить игру" из главного меню
+    ///     (LocationGameLauncher.IsWaitForContinue) - перед этим ждёт нажатия: значок загрузки стоит, на экране
     ///     "Нажмите для продолжения" (ILoadingContinue); пока ждём, ядро не обновляется - нажатие не доходит до механик.
     /// Дальше ядро каждый кадр обновляет только свои бины (CustomUpdate); бины сцены локации обновляет
     /// её LocationSceneStarter, а сцены, догруженные позже, целиком запускает LocationSceneController.
@@ -129,8 +130,8 @@ namespace Game.Scripts.LocationScene.External.Controllers
 
         private void Update()
         {
-            // После смерти экран загрузки ждёт нажатия: ядро (в нём ввод игрока) не обновляется, чтобы это нажатие не
-            // сработало в игре.
+            // Экран загрузки ждёт нажатия (после смерти, после "Загрузить игру"): ядро (в нём ввод игрока) не обновляется,
+            // чтобы это нажатие не сработало в игре.
             if (m_IsWaitingForContinue)
             {
                 return;
@@ -202,18 +203,21 @@ namespace Game.Scripts.LocationScene.External.Controllers
 
             // Экран загрузки убирается и игра уходит с паузы, когда мир готов к игре и прогрев закончен.
             await UniTask.WhenAll(shaderWarmup, effectsPrewarm, WaitWorldReadyAsync(token));
-            await WaitContinueAfterDeathAsync(token);
+            await WaitContinueAsync(token);
             FinishLoading();
         }
 
         /// <summary>
-        /// Загрузка после смерти игрока (отметка IDeathReloadMark): игра стоит на паузе с экраном загрузки, пока игрок не
-        /// нажмёт любую клавишу или кнопку мыши и не отпустит всё (ILoadingContinue). Отметка снимается здесь - в конце
-        /// этой загрузки. Старт игры и "Продолжить" из меню идут без ожидания.
+        /// Загрузка после смерти игрока (отметка IDeathReloadMark) или кнопкой "Загрузить игру" из главного меню (признак
+        /// LocationGameLauncher.IsWaitForContinue): игра стоит на паузе с экраном загрузки, пока игрок не нажмёт любую
+        /// клавишу или кнопку мыши и не отпустит всё (ILoadingContinue). Отметка и признак снимаются здесь - в конце этой
+        /// загрузки. "Начать игру" из меню идёт без ожидания.
         /// </summary>
-        private async UniTask WaitContinueAfterDeathAsync(CancellationToken token)
+        private async UniTask WaitContinueAsync(CancellationToken token)
         {
-            if (m_DeathReloadMark == null || !m_DeathReloadMark.IsDeathReload)
+            bool isDeathReload = m_DeathReloadMark != null && m_DeathReloadMark.IsDeathReload;
+
+            if (!isDeathReload && !LocationGameLauncher.IsWaitForContinue)
             {
                 return;
             }
@@ -224,7 +228,8 @@ namespace Game.Scripts.LocationScene.External.Controllers
             {
                 if (m_LogLoading)
                 {
-                    Debug.Log("[LocationScene] загрузка после смерти: мир готов, ждём нажатия ('Нажмите для продолжения')", this);
+                    Debug.Log($"[LocationScene] загрузка {(isDeathReload ? "после смерти" : "сохранения из меню")}: мир готов, " +
+                              "ждём нажатия ('Нажмите для продолжения')", this);
                 }
 
                 if (m_LoadingContinue != null)
@@ -235,7 +240,13 @@ namespace Game.Scripts.LocationScene.External.Controllers
             finally
             {
                 m_IsWaitingForContinue = false;
-                m_DeathReloadMark.SetDeathReload(false);
+
+                if (m_DeathReloadMark != null)
+                {
+                    m_DeathReloadMark.SetDeathReload(false);
+                }
+
+                LocationGameLauncher.ResetWaitForContinue();
             }
         }
 

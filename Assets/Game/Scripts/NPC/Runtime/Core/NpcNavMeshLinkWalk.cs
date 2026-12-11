@@ -1,5 +1,6 @@
 ﻿using Game.Scripts.NPC.Runtime.Controllers;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Game.Scripts.NPC.Runtime.Core
 {
@@ -13,6 +14,8 @@ namespace Game.Scripts.NPC.Runtime.Core
     /// </summary>
     public sealed class NpcNavMeshLinkWalk
     {
+        private const float FinishSampleDistance = 0.6f;
+
         private Vector3 m_End;
         private float m_Speed;
         private float m_ArriveSpeed;
@@ -105,6 +108,47 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             blackboard.Controller.LogDebug("прошёл связь NavMesh");
+        }
+
+        /// <summary>
+        /// Прервать проход по связи там, где бот стоит: агент сходит со связи на ближайшее место NavMesh (нет рядом -
+        /// на ближний конец связи), бот стоит.
+        /// </summary>
+        public void Finish(NpcBlackboard blackboard)
+        {
+            if (!IsActive)
+            {
+                return;
+            }
+
+            IsActive = false;
+            m_Speed = 0f;
+            var agent = blackboard.Agent;
+
+            if (!NpcNavigation.IsReady(agent))
+            {
+                return;
+            }
+
+            var position = blackboard.Self.position;
+
+            if (NavMesh.SamplePosition(position, out var hit, FinishSampleDistance, agent.areaMask))
+            {
+                agent.Warp(hit.position);
+            }
+            else if (agent.isOnOffMeshLink)
+            {
+                var data = agent.currentOffMeshLinkData;
+                agent.Warp((position - data.startPos).sqrMagnitude <= (position - data.endPos).sqrMagnitude ? data.startPos : data.endPos);
+            }
+
+            if (agent.isOnOffMeshLink)
+            {
+                agent.CompleteOffMeshLink();
+            }
+
+            agent.velocity = Vector3.zero;
+            blackboard.Controller.LogDebug("проход по связи NavMesh прерван");
         }
 
         private static Vector3 Flat(Vector3 v)

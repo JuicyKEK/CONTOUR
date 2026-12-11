@@ -673,9 +673,19 @@ MonoBehaviour:
   m_Camera: {fileID: 5771131324818504309}
   m_FlightRotation: {x: -30, y: 0, z: 8}
   m_FlightTurnDuration: 0.5
-  m_LieRotation: {x: -55, y: 0, z: 14}
-  m_LiePosition: {x: 0, y: -1.1, z: 0}
+  m_LiePitch: -90
+  m_LieRoll: 0
+  m_LieHeight: 0.25
+  m_Controller: {fileID: 4473587456081716355}
+  m_FloorLayers:
+    serializedVersion: 2
+    m_Bits: 1
   m_FallDuration: 0.18
+  m_TrampleDistance: 0.5
+  m_TrampleShakeRotation: {x: 4, y: 4, z: 3}
+  m_TrampleShakeOffset: 0.04
+  m_TrampleShakeDuration: 0.4
+  m_TrampleShakeVibrato: 12
 --- !u!82 &4459584712617514036
 AudioSource:
   m_ObjectHideFlags: 0
@@ -2307,7 +2317,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Player.External.Controllers.PlayerThrowController
   m_Movement: {fileID: 1599558884546896224}
-  m_LieDuration: 0.8
+  m_LieDuration: 1.5
   m_GetUpDuration: 1.4
   m_MaxFlightDuration: 3
 --- !u!114 &1949587649135102268

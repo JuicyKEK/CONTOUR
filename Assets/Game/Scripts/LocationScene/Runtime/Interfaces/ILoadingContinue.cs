@@ -4,7 +4,8 @@ using Cysharp.Threading.Tasks;
 namespace Game.Scripts.LocationScene.Runtime.Interfaces
 {
     /// <summary>
-    /// Экран загрузки после смерти игрока: значок загрузки останавливается, появляется "Нажмите для продолжения".
+    /// Экран загрузки после смерти игрока и после "Загрузить игру" из главного меню: значок загрузки останавливается,
+    /// появляется "Нажмите для продолжения".
     /// </summary>
     public interface ILoadingContinue
     {

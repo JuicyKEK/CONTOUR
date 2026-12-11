@@ -109,6 +109,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 case NpcStateId.MoveTo: return "идёт к точке";
                 case NpcStateId.Threaten: return "<color=#ffa040>шипит</color>";
                 case NpcStateId.Roar: return "<color=#ff5050>рычит</color>";
+                case NpcStateId.Reach: return "<color=#ff7040>тянет руки</color>";
                 default: return state.ToString();
             }
         }

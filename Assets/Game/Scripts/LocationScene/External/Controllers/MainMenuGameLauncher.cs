@@ -10,7 +10,8 @@ namespace Game.Scripts.LocationScene.External.Controllers
     /// <summary>
     /// Запуск игры из главного меню. Методы вешаются на кнопки меню (UnityEvent кнопки):
     ///  - <see cref="StartNewGame"/> - "Начать игру": удаляет сохранения и запускает игру со стартовой локации;
-    ///  - <see cref="ContinueGame"/> - "Загрузить игру": запускает игру с сохранённой локации и чекпоинта.
+    ///  - <see cref="ContinueGame"/> - "Загрузить игру": запускает игру с сохранённой локации и чекпоинта; когда мир
+    ///    загрузился, экран загрузки ждёт нажатия ("Нажмите для продолжения").
     /// Сам компонент только загружает сцену ядра - локацию и игрока поднимает оно (LocationGameStarter).
     /// </summary>
     public class MainMenuGameLauncher : MonoBehaviour
@@ -29,11 +30,11 @@ namespace Game.Scripts.LocationScene.External.Controllers
                 m_ContinueButton.interactable = JsonSaveFile.HasAnySave();
             }
 
-            // Обход для записи прогрева шейдеров (аргумент -warmupTour) запускает игру сам. Сохранения не удаляются:
-            // на время обхода у игры своя папка сохранений.
+            // Обход для записи прогрева шейдеров (аргумент -warmupTour) запускает игру сам и нажатия не ждёт. Сохранения
+            // не удаляются: на время обхода у игры своя папка сохранений.
             if (ShaderWarmupTourController.IsRequested)
             {
-                ContinueGame();
+                LoadGame(false);
             }
         }
 
@@ -45,7 +46,7 @@ namespace Game.Scripts.LocationScene.External.Controllers
             }
 
             JsonSaveFile.DeleteAll(this);
-            LoadGame();
+            LoadGame(false);
         }
 
         public void ContinueGame()
@@ -55,12 +56,12 @@ namespace Game.Scripts.LocationScene.External.Controllers
                 return;
             }
 
-            LoadGame();
+            LoadGame(true);
         }
 
-        private void LoadGame()
+        private void LoadGame(bool waitForContinue)
         {
-            m_IsLoading = LocationGameLauncher.LoadGame(m_Catalog);
+            m_IsLoading = LocationGameLauncher.LoadGame(m_Catalog, waitForContinue);
         }
     }
 }

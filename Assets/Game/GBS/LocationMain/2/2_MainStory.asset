@@ -54,6 +54,14 @@ MonoBehaviour:
     m_FromPortId: 4527d36d-8fdc-4757-a2af-01758963259f
     m_ToNodeId: 03afbe2d-7b70-4a1a-8a08-a25d5bba8dfa
     m_ToPortId: in
+  - m_FromNodeId: 8561818b-8e57-4faa-8a62-c26271c9e265
+    m_FromPortId: 122c850d-98f2-4c3d-b315-07da687dd8be
+    m_ToNodeId: 03afbe2d-7b70-4a1a-8a08-a25d5bba8dfa
+    m_ToPortId: in
+  - m_FromNodeId: ce0cc53b-170b-4c1a-94aa-ee33e8445741
+    m_FromPortId: 228936ad-0689-467b-9c6a-d3e458503734
+    m_ToNodeId: 03afbe2d-7b70-4a1a-8a08-a25d5bba8dfa
+    m_ToPortId: in
   - m_FromNodeId: 03afbe2d-7b70-4a1a-8a08-a25d5bba8dfa
     m_FromPortId: 2be87e39-04e5-4aaa-a1ff-bdc75d6bc801
     m_ToNodeId: 527ae8c6-f4b2-48fa-b3bc-916a71e2c713
@@ -149,6 +157,11 @@ MonoBehaviour:
             5 \u044D\u0442\u0430\u0436"
           m_InlineCondition:
             rid: 1143132680857583890
+        - m_Id: 122c850d-98f2-4c3d-b315-07da687dd8be
+          m_BranchName: "\u0421\u043F\u0443\u0441\u0442\u0438\u043B\u0441\u044F \u0441
+            7 \u043D\u0430 6 \u044D\u0442\u0430\u0436"
+          m_InlineCondition:
+            rid: 1143132796894052441
     - rid: 1143132680857583871
       type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
       data:
@@ -179,6 +192,11 @@ MonoBehaviour:
             5 \u044D\u0442\u0430\u0436"
           m_InlineCondition:
             rid: 1143132680857583896
+        - m_Id: 228936ad-0689-467b-9c6a-d3e458503734
+          m_BranchName: "\u0421\u043F\u0443\u0441\u0442\u0438\u043B\u0441\u044F \u0441
+            7 \u043D\u0430 6 \u044D\u0442\u0430\u0436"
+          m_InlineCondition:
+            rid: 1143132796894052442
     - rid: 1143132680857583873
       type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
       data:
@@ -336,3 +354,13 @@ MonoBehaviour:
     - rid: 1143132717568491606
       type: {class: SaveGame, ns: Game.Scripts.Utilities.Save.Story, asm: Assembly-CSharp}
       data: 
+    - rid: 1143132796894052441
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Floor6/FromFloor7
+        m_Expected: 1
+    - rid: 1143132796894052442
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Floor6/FromFloor7
+        m_Expected: 1

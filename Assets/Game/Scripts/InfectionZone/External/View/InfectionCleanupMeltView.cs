@@ -11,6 +11,7 @@ using JuicyDI.Attributes;
 using R3;
 using Unity.Collections;
 using UnityEngine;
+using UnityEngine.AI;
 using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 
@@ -20,7 +21,8 @@ namespace Game.Scripts.InfectionZone.External.View
     /// Очищенная аномалия плавится (шейдер Custom/Cleanse/Melt) и исчезает. На время плавления материалы объекта
     /// заменяются копиями материала плавления с текстурами и цветом объекта; объект стекает на пол под собой, лужа
     /// темнеет и пузырится (пузыри - эффект Cleanse_MeltBubbles), испаряется, и объект выключается. Коллайдеры
-    /// выключаются сразу (или с доли плавления PassableFrom) - сквозь лужу можно пройти. Выключенный объект возвращается к своим материалам: снова
+    /// выключаются сразу (или с доли плавления PassableFrom) - сквозь лужу можно пройти; вместе с ними выключается NavMeshObstacle
+    /// объекта - боты тоже идут сквозь лужу, не дожидаясь конца плавления. Выключенный объект возвращается к своим материалам: снова
     /// появившаяся аномалия - целая. Стоит на корне аномалии рядом с <see cref="InfectionCleanupObject"/>.
     /// Так же исчезает объект из списка <see cref="InfectionRangeObject"/>, когда заражение выходит из его диапазона
     /// (<see cref="IInfectionObjectAnimation"/>); вернулось в диапазон, пока объект плавился, - плавление прерывается,
@@ -96,6 +98,7 @@ namespace Game.Scripts.InfectionZone.External.View
         private readonly List<Material> m_CreatedMaterials = new();
         private readonly List<PreparedRenderer> m_Prepared = new();
         private readonly List<Collider> m_DisabledColliders = new();
+        private readonly List<NavMeshObstacle> m_DisabledObstacles = new();
         private readonly List<ParticleSystem> m_StoppedParticles = new();
         private readonly List<Vector3> m_BubblePoints = new();
 
@@ -576,6 +579,15 @@ namespace Game.Scripts.InfectionZone.External.View
                     m_DisabledColliders.Add(collider);
                 }
             }
+
+            foreach (NavMeshObstacle obstacle in GetComponentsInChildren<NavMeshObstacle>())
+            {
+                if (obstacle.enabled)
+                {
+                    obstacle.enabled = false;
+                    m_DisabledObstacles.Add(obstacle);
+                }
+            }
         }
 
         // Точки пузырей - вершины объекта, сдвинутые так же, как растекается лужа: пузыри только там, где она есть.
@@ -752,6 +764,15 @@ namespace Game.Scripts.InfectionZone.External.View
             }
 
             m_DisabledColliders.Clear();
+            foreach (NavMeshObstacle obstacle in m_DisabledObstacles)
+            {
+                if (obstacle != null)
+                {
+                    obstacle.enabled = true;
+                }
+            }
+
+            m_DisabledObstacles.Clear();
             m_StoppedParticles.Clear();
         }
 

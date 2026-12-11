@@ -141,6 +141,31 @@ namespace Game.Scripts.NPC.Runtime.Data
                  "во время рыка поворачивается к игроку.")]
         [SerializeField] private bool m_RoarInPoseKeepsFacing;
 
+        [Header("Агрессия не вставая (шкала злости, монстр в ванне)")]
+        [Tooltip("Включено - при полной шкале злости бот не встаёт и не гонится: сидя в позе на точке тянет руки, пока " +
+                 "видит игрока; потерял из виду - опускает руки и возвращается к своим делам. Игрок подошёл к рукам - " +
+                 "убийство на месте ('Убийство не вставая' в профиле анимаций): бот не двигается, игрока подтягивает к нему. " +
+                 "Шипение, рык и погоня у такого бота не используются.")]
+        [SerializeField] private bool m_SeatedAggression;
+        [Tooltip("Ключ анимации/звука: тянет руки (клип не зациклен - держит последний кадр).")]
+        [SerializeField] private string m_ReachKey;
+        [Tooltip("Через сколько секунд от начала 'тянет руки' руки уже вытянуты: с этого момента бот хватает игрока.")]
+        [SerializeField, Min(0f)] private float m_ReachGrabFrom = 1f;
+        [Tooltip("Где бот достаёт игрока руками (м, от опоры бота, по полу): x - в сторону от его оси (в обе стороны), " +
+                 "y - вперёд. По кистям в конце 'тянет руки' плюс радиус тела игрока.")]
+        [SerializeField] private Vector2 m_ReachZone = new(0.65f, 1.2f);
+        [Tooltip("Насколько опора игрока может быть выше или ниже опоры бота (м), чтобы бот его достал.")]
+        [SerializeField, Min(0f)] private float m_ReachHeightTolerance = 0.5f;
+        [Tooltip("За сколько секунд игрока подтягивает к боту: вид - в глаза игрока в анимации убийства, тело - под них.")]
+        [SerializeField, Min(0f)] private float m_ReachPullDuration = 0.25f;
+        [Tooltip("Ключ анимации/звука: опускает руки (потерял игрока из виду).")]
+        [SerializeField] private string m_ReachReturnKey;
+        [Tooltip("Сколько секунд бот опускает руки, потом - к своим делам.")]
+        [SerializeField, Min(0f)] private float m_ReachReturnDuration = 1.5f;
+        [Tooltip("С какого действия точки маршрута бот продолжает свои дела, опустив руки (если оно есть среди действий " +
+                 "точки). Пусто - как обычно, случайное.")]
+        [SerializeField] private string m_ReachReturnActionKey;
+
         [Header("Скорости (NavMeshAgent.speed)")]
         [Tooltip("Спокойное поведение: обход маршрута, роль мимика, походка по команде графа.")]
         [SerializeField] private float m_PatrolSpeed = 1.6f;
@@ -247,6 +272,16 @@ namespace Game.Scripts.NPC.Runtime.Data
         public float RoarPreludeDuration => m_RoarPreludeDuration;
         public float RoarDuration => m_RoarDuration;
         public bool RoarInPoseKeepsFacing => m_RoarInPoseKeepsFacing;
+
+        public bool SeatedAggression => m_SeatedAggression;
+        public string ReachKey => m_ReachKey;
+        public float ReachGrabFrom => m_ReachGrabFrom;
+        public Vector2 ReachZone => m_ReachZone;
+        public float ReachHeightTolerance => m_ReachHeightTolerance;
+        public float ReachPullDuration => m_ReachPullDuration;
+        public string ReachReturnKey => m_ReachReturnKey;
+        public float ReachReturnDuration => m_ReachReturnDuration;
+        public string ReachReturnActionKey => m_ReachReturnActionKey;
 
         public float PatrolSpeed => m_PatrolSpeed;
         public float SearchSpeed => m_SearchSpeed;

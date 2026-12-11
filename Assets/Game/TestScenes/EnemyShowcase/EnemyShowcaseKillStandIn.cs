@@ -63,6 +63,13 @@ namespace Game.TestScenes.EnemyShowcase
                 return kill.AnimatorState == clip.State;
             }
 
+            // Убийство из позы "тянет руки" (m_ReachKill профиля, например Kill_Drown_Bath) - не в списке m_KillClips.
+            if (m_Profile.HasReachKill && m_Profile.ReachKill.AnimatorState == clip.State)
+            {
+                kill = m_Profile.ReachKill;
+                return true;
+            }
+
             if (!m_Profile.HasKillClips)
             {
                 return false;

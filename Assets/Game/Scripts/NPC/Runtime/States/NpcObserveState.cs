@@ -28,14 +28,15 @@ namespace Game.Scripts.NPC.Runtime.States
                 NpcNavigation.FaceTowards(blackboard.Self, blackboard.PlayerTransform.position, RotationSpeedDegPerSec, deltaTime);
             }
 
+            // Агрессия не вставая (монстр в ванне) - вместо шипения и погони тянет руки.
             if (blackboard.IsThreatening)
             {
-                return NpcStateId.Threaten;
+                return blackboard.Definition.SeatedAggression ? NpcStateId.Reach : NpcStateId.Threaten;
             }
 
             if (blackboard.IsAggressive && blackboard.CanSeePlayer)
             {
-                return NpcStateId.Chase;
+                return blackboard.Definition.SeatedAggression ? NpcStateId.Reach : NpcStateId.Chase;
             }
 
             return null;
