@@ -176,7 +176,7 @@ namespace Game.Scripts.ItemInspection.Controllers
 
             if (m_View != null)
             {
-                m_View.Init(Accept);
+                m_View.Init(Accept, Refuse);
             }
         }
 
@@ -276,6 +276,21 @@ namespace Game.Scripts.ItemInspection.Controllers
         /// Esc или кнопка "Принять": предмет улетает (к Fly Target).
         /// </summary>
         private void Accept()
+        {
+            if (m_Phase != Phase.FlyIn && m_Phase != Phase.Inspect)
+            {
+                return;
+            }
+
+            m_IsDragging = false;
+            m_View.SetInteractable(false);
+            PlayFlyOut();
+        }
+        
+        /// <summary>
+        /// Кнопка "Отказатья": предмет возвращается на место где был.
+        /// </summary>
+        private void Refuse()
         {
             if (m_Phase != Phase.FlyIn && m_Phase != Phase.Inspect)
             {

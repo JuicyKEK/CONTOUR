@@ -28,6 +28,8 @@ namespace Game.Scripts.ItemInspection.Controllers
         [SerializeField] private string m_DisplayName;
         [Tooltip("Включено - осматривается только первый предмет типа. Выключено - этот предмет осматривается при каждом подборе.")]
         [SerializeField] private bool m_OnlyFirstOfType = true;
+        [Tooltip("Включено - можно отказаться от подбора. Выключено - при интеракции предмет подбирается")]
+        [SerializeField] private bool m_CanRefusPickup = false;
 
         [Inject] private IItemInspection m_Inspection;
         [Inject] private IItemInspectionRegistry m_Registry;

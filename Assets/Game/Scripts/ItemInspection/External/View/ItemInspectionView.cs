@@ -20,21 +20,42 @@ namespace Game.Scripts.ItemInspection.View
         [SerializeField] private TMP_Text m_NameText;
         [Tooltip("Кнопка \"Принять\" - то же, что Esc: предмет улетает в инвентарь.")]
         [SerializeField] private Button m_AcceptButton;
+        [SerializeField] private GameObject m_AcceptButtons;
+        [SerializeField] private Button m_GetButton;
+        [SerializeField] private Button m_RefuseButton;
 
         private Action m_OnAccept;
+        private Action m_OnRefuse;
 
         public float Alpha => m_CanvasGroup != null ? m_CanvasGroup.alpha : 0f;
 
-        public void Init(Action onAccept)
+        public void Init(Action onAccept, Action onRefuse)
         {
             m_OnAccept = onAccept;
+            m_OnRefuse = onRefuse;
 
             if (m_AcceptButton != null)
             {
                 m_AcceptButton.onClick.AddListener(OnAcceptClicked);
             }
+            
+            if (m_GetButton != null)
+            {
+                m_GetButton.onClick.AddListener(OnAcceptClicked);
+            }
+            
+            if (m_RefuseButton != null)
+            {
+                m_RefuseButton.onClick.AddListener(OnRefuseClicked);
+            }
 
             Hide();
+        }
+
+        public void MandatorySelection(bool isMandatory)
+        {
+            m_AcceptButton.gameObject.SetActive(isMandatory);
+            m_AcceptButtons.gameObject.SetActive(!isMandatory);
         }
 
         public void Show(string itemName)
@@ -83,6 +104,11 @@ namespace Game.Scripts.ItemInspection.View
             m_OnAccept?.Invoke();
         }
 
+        private void OnRefuseClicked()
+        {
+            m_OnRefuse?.Invoke();
+        }
+        
         private void OnDestroy()
         {
             if (m_AcceptButton != null)

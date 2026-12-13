@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Game.Scripts.Inventory.Controllers
 {
     /// <summary>
-    /// Предмет инвентаря на сцене (спрей, молоток). При подборе в инвентарь кладутся его данные - ключ предмета и ключ
+    /// Предмет инвентаря на сцене. При подборе в инвентарь кладутся его данные - ключ предмета и ключ
     /// иконки в Addressables (InventoryItemData), а не сам объект. Убирает объект со сцены и звучит вид на нём
     /// (PickupHideView, PickupSoundView).
     /// </summary>
