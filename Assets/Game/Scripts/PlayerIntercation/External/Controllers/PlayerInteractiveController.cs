@@ -17,7 +17,8 @@ namespace Game.Scripts.InputController
     /// объекте (например StorySignalInteract - сигнал сюжету). Если на объекте есть <see cref="IHoldInteraction"/>,
     /// после нажатия, пока E держат и игрок рядом (объект может уйти из прицела), каждый кадр вызывает HoldTick, а потом
     /// HoldEnd; поворот головы на это время ограничен углами объекта (<see cref="IPlayerYawLimit"/>). Что сейчас держат
-    /// и сколько сделано - <see cref="IPlayerHoldState"/> (на это подписаны виды игрока).
+    /// и сколько сделано - <see cref="IPlayerHoldState"/>, наведён ли прицел на объект - <see cref="IPlayerAimState"/> (на
+    /// это подписаны виды игрока).
     ///
     /// Луч на 2 м стоит единицы микросекунд, поэтому его пускают постоянно, без предварительного
     /// триггера вокруг игрока: триггер не дешевле (физика обрабатывает все коллайдеры, пересекающие
@@ -26,7 +27,7 @@ namespace Game.Scripts.InputController
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(110)]
-    public class PlayerInteractiveController : MonoBehaviour, ISequence, IUpdateSequence, IPlayerControlHandle, IPlayerHoldState
+    public class PlayerInteractiveController : MonoBehaviour, ISequence, IUpdateSequence, IPlayerControlHandle, IPlayerHoldState, IPlayerAimState
     {
         [Inject] private IInputActions m_InputActions;
         [Inject] private PlayerInteractiveView m_PlayerInteractiveView;
@@ -45,10 +46,12 @@ namespace Game.Scripts.InputController
         private IDisposable m_HoldProgressSubscription;
         private bool m_IsControlEnabled = true;
         private readonly List<IInteractionInterceptor> m_Interceptors = new();
+        private readonly ReactiveProperty<bool> m_IsAimingAtInteractable = new(false);
         private readonly ReactiveProperty<bool> m_IsAimingAtHold = new(false);
         private readonly ReactiveProperty<bool> m_IsHolding = new(false);
         private readonly ReactiveProperty<float> m_HoldProgress = new(0f);
 
+        public ReadOnlyReactiveProperty<bool> IsAimingAtInteractable => m_IsAimingAtInteractable;
         public ReadOnlyReactiveProperty<bool> IsAimingAtHold => m_IsAimingAtHold;
         public ReadOnlyReactiveProperty<bool> IsHolding => m_IsHolding;
         public ReadOnlyReactiveProperty<float> HoldProgress => m_HoldProgress;
@@ -72,6 +75,7 @@ namespace Game.Scripts.InputController
             {
                 EndHold();
                 m_CurrentInteractable = null;
+                m_IsAimingAtInteractable.Value = false;
                 m_IsAimingAtHold.Value = false;
                 m_PlayerInteractiveView.ShowInteractiveImage(false);
             }
@@ -107,6 +111,7 @@ namespace Game.Scripts.InputController
             }
 
             m_CurrentInteractable = interactable;
+            m_IsAimingAtInteractable.Value = m_CurrentInteractable != null;
             m_PlayerInteractiveView.ShowInteractiveImage(m_CurrentInteractable != null);
         }
 
@@ -257,6 +262,7 @@ namespace Game.Scripts.InputController
         private void OnDestroy()
         {
             m_HoldProgressSubscription?.Dispose();
+            m_IsAimingAtInteractable.Dispose();
             m_IsAimingAtHold.Dispose();
             m_IsHolding.Dispose();
             m_HoldProgress.Dispose();

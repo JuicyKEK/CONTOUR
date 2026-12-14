@@ -350,6 +350,8 @@ namespace Game.Scripts.NPC.Runtime.States
                 if (!string.IsNullOrEmpty(actionKey))
                 {
                     blackboard.Controller.PlayAnimationSound(actionKey);
+                    // Сначала промежуточная анимация (садится за стол) - время действия считается после неё.
+                    m_DwellTimer += blackboard.Controller.SecondsToNextAnimation;
                 }
 
                 return;

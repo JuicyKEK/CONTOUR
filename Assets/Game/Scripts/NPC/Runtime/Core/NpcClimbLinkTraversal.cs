@@ -12,7 +12,8 @@ namespace Game.Scripts.NPC.Runtime.Core
     /// стоит на месте начала, капсула бота идёт под костью тела. В конце анимации бот сразу стоит там, где она его оставила,
     /// аниматор - в состоянии после неё без перехода, агент снова на NavMesh и идёт дальше (есть куда - сразу со своей
     /// скоростью: после перелезания в погоне - бегом, аниматор первые доли секунды получает скорость агента - бег сразу,
-    /// без шага). Пока бот перелезает, состояние поведения не тикает.
+    /// без шага). Пока бот перелезает, состояние поведения не тикает. Игрок оказался рядом с телом посреди перелезания -
+    /// оно кончается там, где тело (FinishAtBody), и бот нападает (NpcController).
     /// Связь "обратно только спокойным" (NpcClimbLink): не спокойный бот (не в своём спокойном состоянии) обратно по ней не
     /// перелезает - её область убирается из его Area Mask (перелез по ней туда не спокойным или встал на неё обратно), он
     /// ищет дальше на этой стороне; вернулся к спокойному поведению - область снова в маске (OpenWayBack).
@@ -59,6 +60,9 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// агент в это время стоит. Пока идёт анимация перелезания - 0.
         /// </summary>
         public float MoveSpeed { get; private set; }
+
+        /// <summary>Анимация ведёт на другой этаж (EndHeight не 0): под телом наклонный пол.</summary>
+        public bool IsToOtherFloor => IsActive && m_Clip.EndHeight != 0f;
 
         /// <summary>
         /// Агент бота под его профиль: без анимаций перелезания области связей перелезания убираются из его Area Mask - он их
@@ -213,6 +217,55 @@ namespace Game.Scripts.NPC.Runtime.Core
             agent.updateRotation = true;
             agent.isStopped = false;
             blackboard.Controller.LogDebug("перелезание прервано");
+        }
+
+        /// <summary>
+        /// Где сейчас тело бота (м, в мире): там стоял бы корень, если бы шёл за телом, - по капсуле (FollowBody). Бот ещё
+        /// доворачивается или в скелете нет кости тела - место корня.
+        /// </summary>
+        public Vector3 BodyPosition(Transform self)
+        {
+            return IsActive && m_Capsule != null ? self.TransformPoint(m_Capsule.center - m_CapsuleCenter) : self.position;
+        }
+
+        /// <summary>
+        /// Перелезание прервано, чтобы схватить игрока: бот сразу стоит там, где его тело, аниматор - в состоянии после
+        /// анимации. NavMesh под телом нет - агент встаёт у ближнего к телу конца связи и бота не двигает.
+        /// </summary>
+        public void FinishAtBody(NpcBlackboard blackboard, NpcAnimatorDriver animator)
+        {
+            if (!IsActive)
+            {
+                return;
+            }
+
+            var self = blackboard.Self;
+            var agent = blackboard.Agent;
+            var body = BodyPosition(self);
+            var nearest = (body - m_End).sqrMagnitude < (body - m_Start).sqrMagnitude ? m_End : m_Start;
+            IsActive = false;
+            MoveSpeed = 0f;
+            RestoreCapsule();
+
+            if (NavMesh.SamplePosition(nearest, out var hit, SampleDistance, agent.areaMask))
+            {
+                agent.Warp(hit.position);
+            }
+
+            if (agent.isOnOffMeshLink)
+            {
+                agent.CompleteOffMeshLink();
+            }
+
+            self.position = body;
+
+            // Корень уже у тела: поза из середины анимации увела бы тело ещё раз на столько же.
+            if (!m_IsTurning)
+            {
+                animator.PlayStateNow(m_Clip.ExitState);
+            }
+
+            blackboard.Controller.LogDebug($"игрок рядом с телом - перелезание прервано ({m_Clip.AnimatorState}, {m_Time:0.00} с), хватает");
         }
 
         private void Begin(NpcBlackboard blackboard, NpcAnimatorDriver animator, NpcClimbClip clip, Vector3 start, Vector3 end)

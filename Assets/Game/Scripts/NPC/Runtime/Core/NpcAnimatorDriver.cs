@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Game.Scripts.NPC.Runtime.Data;
 using UnityEngine;
 
 namespace Game.Scripts.NPC.Runtime.Core
@@ -13,6 +14,10 @@ namespace Game.Scripts.NPC.Runtime.Core
     /// мытьё посуды, еда - к ним в контроллере нет переходов), аниматор плавно переходит в это состояние. Как только
     /// бот пойдёт (Speed больше 0.1), аниматор плавно возвращается в состояние, из которого действие началось
     /// (обычно Idle с переходами по Speed).
+    ///
+    /// Между состояниями может быть промежуточная анимация (профиль бота, TransitionClips: встаёт из-за стола, садится):
+    /// сначала играет она, потом само состояние. Новая команда или движение бота её прерывает. Аниматор только что
+    /// включился (начало сцены, загрузка) - первое действие без неё: бот сразу сидит за столом, а не садится.
     ///
     /// Задана скорость клипа бега (профиль бота, RunClipSpeed) - каждый кадр выставляется и RunSpeedMultiplier =
     /// скорость / (скорость клипа × масштаб модели): в контроллере он - множитель скорости состояния бега, ноги не скользят.
@@ -44,7 +49,18 @@ namespace Game.Scripts.NPC.Runtime.Core
         // агент ещё отдаёт прежнюю скорость (удар сразу после погони), и действие сорвалось бы возвратом.
         private bool m_HasStoppedSinceAction;
 
+        // Промежуточные анимации профиля. Пока играет такая, аниматор ждёт, чтобы перейти в m_NextStateHash (0 - не ждёт).
+        private IReadOnlyList<NpcTransitionClip> m_TransitionClips;
+        private int m_NextStateHash;
+        private float m_NextStateTime;
+        private float m_NextStateOffset;
+        private float m_NextStateFade;
+        private bool m_IsJustStarted = true; // аниматор включился, бот ещё не ходил и ничего не играл
+
         public Animator Animator => m_Animator;
+
+        /// <summary>Сколько секунд ещё идёт промежуточная анимация до состояния, в которое бот переходит (0 - он уже в нём).</summary>
+        public float SecondsToNextState => m_NextStateHash != 0 ? m_NextStateTime : 0f;
 
         public void Bind(Animator animator)
         {
@@ -53,6 +69,24 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_Parameters.Clear();
             m_ReturnStateHash = 0;
             m_HasStoppedSinceAction = false;
+            Restart();
+        }
+
+        /// <summary>
+        /// Аниматор включился заново (бота выключали): ожидающего состояния нет, первое действие - без промежуточной анимации.
+        /// </summary>
+        public void Restart()
+        {
+            m_NextStateHash = 0;
+            m_IsJustStarted = true;
+        }
+
+        /// <summary>
+        /// Промежуточные анимации из профиля бота. Нет - бот переходит из состояния в состояние сразу.
+        /// </summary>
+        public void SetTransitionClips(IReadOnlyList<NpcTransitionClip> clips)
+        {
+            m_TransitionClips = clips;
         }
 
         /// <summary>
@@ -70,7 +104,7 @@ namespace Game.Scripts.NPC.Runtime.Core
                 return;
             }
 
-            if (m_ReturnStateHash != 0)
+            if (m_ReturnStateHash != 0 || m_NextStateHash != 0)
             {
                 if (speed <= MovingSpeed)
                 {
@@ -78,16 +112,42 @@ namespace Game.Scripts.NPC.Runtime.Core
                 }
                 else if (m_HasStoppedSinceAction)
                 {
-                    m_Animator.CrossFadeInFixedTime(m_ReturnStateHash, StateFadeSeconds, 0);
+                    m_Animator.CrossFadeInFixedTime(m_ReturnStateHash != 0 ? m_ReturnStateHash : m_NextStateHash, StateFadeSeconds, 0);
                     m_ReturnStateHash = 0;
+                    m_NextStateHash = 0;
                 }
             }
 
+            if (speed > MovingSpeed)
+            {
+                m_IsJustStarted = false;
+            }
+
+            UpdateNextState();
             SetFloat(s_SpeedHash, speed);
             SetInt(s_StateHash, (int)state);
             SetBool(s_AggressiveHash, isAggressive);
             SetFloat(s_AngerHash, anger);
             UpdateRunSpeedMultiplier(speed);
+        }
+
+        // Промежуточная анимация доиграла - то состояние, ради которого она шла.
+        private void UpdateNextState()
+        {
+            if (m_NextStateHash == 0)
+            {
+                return;
+            }
+
+            m_NextStateTime -= Time.deltaTime;
+
+            if (m_NextStateTime > 0f)
+            {
+                return;
+            }
+
+            m_Animator.CrossFadeInFixedTime(m_NextStateHash, m_NextStateFade, 0, m_NextStateOffset);
+            m_NextStateHash = 0;
         }
 
         /// <summary>
@@ -124,6 +184,8 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             m_ReturnStateHash = 0;
+            m_NextStateHash = 0;
+            m_IsJustStarted = false;
             m_Animator.SetTrigger(hash);
             return true;
         }
@@ -148,6 +210,8 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             m_ReturnStateHash = 0;
+            m_NextStateHash = 0;
+            m_IsJustStarted = false;
             m_Animator.Play(hash, 0, 0f);
             m_Animator.Update(0f);
             return true;
@@ -155,6 +219,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         /// <summary>
         /// Плавно перейти в состояние аниматора (слой 0) с этим именем, если оно есть. Возвращает false, если такого нет.
+        /// Есть промежуточная анимация между ним и тем, что играет сейчас, - сначала она.
         /// </summary>
         private bool TryPlayState(int stateHash, float fixedTimeOffset, float fadeSeconds)
         {
@@ -163,14 +228,23 @@ namespace Game.Scripts.NPC.Runtime.Core
                 return false;
             }
 
+            // Та же команда, пока идёт промежуточная анимация перед этим состоянием, - она доигрывает.
+            if (m_NextStateHash == stateHash)
+            {
+                return true;
+            }
+
+            // В переходе - то состояние, куда аниматор идёт: иначе при возврате из того же действия вернулись бы в него.
+            var info = m_Animator.IsInTransition(0)
+                ? m_Animator.GetNextAnimatorStateInfo(0)
+                : m_Animator.GetCurrentAnimatorStateInfo(0);
+            int current = info.shortNameHash;
+
             if (m_ReturnStateHash == 0)
             {
-                // В переходе - то состояние, куда аниматор идёт: иначе при возврате из того же действия вернулись бы в него.
-                var info = m_Animator.IsInTransition(0)
-                    ? m_Animator.GetNextAnimatorStateInfo(0)
-                    : m_Animator.GetCurrentAnimatorStateInfo(0);
-                int current = info.shortNameHash;
-                m_ReturnStateHash = current != stateHash ? current : 0;
+                // В промежуточную анимацию не возвращаются - в то состояние, перед которым она шла.
+                int returnHash = m_NextStateHash != 0 ? m_NextStateHash : current;
+                m_ReturnStateHash = returnHash != stateHash ? returnHash : 0;
                 m_HasStoppedSinceAction = false;
             }
             else if (m_ReturnStateHash == stateHash)
@@ -178,8 +252,62 @@ namespace Game.Scripts.NPC.Runtime.Core
                 m_ReturnStateHash = 0;
             }
 
+            m_NextStateHash = 0;
+
+            if (!m_IsJustStarted && TryGetTransitionClip(current, stateHash, out var clip))
+            {
+                m_NextStateHash = stateHash;
+                m_NextStateTime = clip.Duration;
+                m_NextStateOffset = fixedTimeOffset;
+                m_NextStateFade = fadeSeconds;
+                stateHash = Animator.StringToHash(clip.AnimatorState);
+                fixedTimeOffset = 0f;
+                fadeSeconds = StateFadeSeconds;
+            }
+
+            m_IsJustStarted = false;
             m_Animator.CrossFadeInFixedTime(stateHash, fadeSeconds, 0, fixedTimeOffset);
             return true;
+        }
+
+        private bool TryGetTransitionClip(int fromHash, int toHash, out NpcTransitionClip clip)
+        {
+            clip = default;
+
+            if (m_TransitionClips == null)
+            {
+                return false;
+            }
+
+            foreach (var c in m_TransitionClips)
+            {
+                if (ContainsState(c.From, fromHash) && ContainsState(c.To, toHash) && !string.IsNullOrEmpty(c.AnimatorState) &&
+                    m_Animator.HasState(0, Animator.StringToHash(c.AnimatorState)))
+                {
+                    clip = c;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private static bool ContainsState(string[] states, int hash)
+        {
+            if (states == null)
+            {
+                return false;
+            }
+
+            foreach (string state in states)
+            {
+                if (Animator.StringToHash(state) == hash)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private bool EnsureParameters()

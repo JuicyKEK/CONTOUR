@@ -10,6 +10,7 @@
 | Lift | | Mihacappy_828121_elevmove | 0:17, советский лифт едет и останавливается (удар) | https://freesound.org/people/Mihacappy/sounds/828121/ |
 | Lift | | acvarium_533716_OldElevatorSovietHotel | 1:18, старый лифт в советской гостинице, двери | https://freesound.org/people/acvarium/sounds/533716/ |
 | Lift | | ccovi_679014_ElevatorDoorsOpening | 0:08, двери старого лифта в советском доме | https://freesound.org/people/ccovi/sounds/679014/ |
+| Lift | приехавший лифт на 2 этаже: только двери (2026-12-14, его просьба) | ccovi_679014_ElevatorDoorsOpening_DoorsOnly | 0:03, кусок 3,37-6,50 с записи выше: двери открываются | https://freesound.org/people/ccovi/sounds/679014/ |
 | DoorBreak | вылет красной двери | kyles_452609_DoorWoodOldHeavyKickOpen | 0:04, тяжёлая старая деревянная дверь от удара (2 дубля) | https://freesound.org/people/kyles/sounds/452609/ |
 | DoorBreak | | qubodup_160213_KickingBreakingWoodenDoor | 0:01, выбивание деревянной двери | https://freesound.org/people/qubodup/sounds/160213/ |
 | DoorBreak | | Saladsounds_723974_WoodenDoorBreaks | 0:01, деревянная дверь ломается | https://freesound.org/people/Saladsounds/sounds/723974/ |

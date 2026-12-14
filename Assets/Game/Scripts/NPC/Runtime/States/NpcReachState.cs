@@ -4,8 +4,8 @@ namespace Game.Scripts.NPC.Runtime.States
 {
     /// <summary>
     /// Агрессия не вставая (NpcTypeDefinitionSO.SeatedAggression, монстр в ванне): шкала злости заполнилась - бот не встаёт
-    /// и не гонится, а сидя в позе на точке тянет руки (ключ анимации/звука ReachKey; клип держит последний кадр), голова -
-    /// к игроку (MonsterHeadLook).
+    /// и не гонится, а сидя в позе на точке тянет руки (ключ анимации/звука ReachKey; клип держит последний кадр) в сторону
+    /// игрока: верх тела (MonsterReachAim) и голова (MonsterHeadLook) следят за ним.
     ///  - Пока видит игрока - тянет. Руки уже вытянуты (ReachGrabFrom) и игрок подошёл к ним
     ///    (<see cref="Controllers.NpcController.IsPlayerInReach"/>) - убийство на месте
     ///    (<see cref="Controllers.NpcController.KillInReach"/>): бот не двигается, игрока подтягивает к нему.
@@ -31,6 +31,7 @@ namespace Game.Scripts.NPC.Runtime.States
             m_IsReturning = false;
             NpcNavigation.Halt(blackboard.Agent);
             blackboard.Controller.PlayAnimationSound(blackboard.Definition.ReachKey);
+            blackboard.Controller.TrackReachAim();
             blackboard.Controller.LogDebug("шкала злости полна - тянет руки, не вставая");
         }
 
@@ -66,6 +67,7 @@ namespace Game.Scripts.NPC.Runtime.States
             {
                 m_IsReturning = true;
                 controller.PlayAnimationSound(definition.ReachReturnKey);
+                controller.ReleaseReachAim(definition.ReachReturnDuration);
                 controller.LogDebug(isAngry
                     ? "потерял игрока из виду - опускает руки"
                     : $"успокоился (злость {controller.Anger:P0}) - опускает руки");
@@ -76,6 +78,7 @@ namespace Game.Scripts.NPC.Runtime.States
 
         public override void Exit(NpcBlackboard blackboard)
         {
+            blackboard.Controller.ReleaseReachAim();
             NpcNavigation.SetStopped(blackboard.Agent, false);
         }
     }

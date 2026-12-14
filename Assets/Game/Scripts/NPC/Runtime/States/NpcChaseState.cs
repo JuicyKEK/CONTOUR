@@ -161,15 +161,16 @@ namespace Game.Scripts.NPC.Runtime.States
                 return false;
             }
 
-            float verticalGap = Mathf.Abs(blackboard.PlayerTransform.position.y - blackboard.Self.position.y);
+            float verticalGap = Mathf.Abs(blackboard.PlayerTransform.position.y - blackboard.Controller.BodyPosition.y);
 
             if (verticalGap > AttackVerticalTolerance)
             {
                 return false;
             }
 
-            // Галочка "Хватать сразу": нападает, только когда луч от груди бота до игрока ничего не задевает.
-            return !blackboard.Controller.GrabAtOnce || blackboard.Controller.HasClearLineToPlayer();
+            // Галочка "Хватать сразу" и любой бот посреди перелезания: нападает, только когда луч от груди бота до игрока
+            // ничего не задевает.
+            return !blackboard.Controller.GrabAtOnce && !blackboard.Controller.IsClimbing || blackboard.Controller.HasClearLineToPlayer();
         }
 
         private void MoveTowards(NpcBlackboard blackboard, Vector3 target, float deltaTime)

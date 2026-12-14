@@ -170,6 +170,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         private float m_CurrentSpeed;
         private MonsterHeadLook m_HeadLook;                       // поворот головы к игроку (если есть на модели)
         private bool m_WasHeadLookEnabled;                        // был ли он включён до анимации убийства
+        private MonsterReachAim m_ReachAim;                       // верх тела к игроку, когда тянет руки не вставая (если есть на модели)
 
         // Поза на точке (SnapToPoint): модель стоит точно в точке вне NavMesh, агент - на ближайшем месте NavMesh.
         private const float PoseBlendSeconds = 0.35f;
@@ -199,6 +200,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         private Quaternion m_PoseToRotation;
         private bool m_IsKilling;                                 // играет анимацию убийства от первого лица
         private bool m_IsAwaitingReload;                          // убил игрока, дальше загрузка сохранения: команд не выполняет
+        private bool m_IsGrabbingOnSlope;                         // хватает посреди перелезания на другой этаж: пол наклонный
         private IPlayerThrow m_PlayerThrow;
         // Осмотреться (LookAround): пока идёт это действие, корпус поворачивается влево-вправо от исходного поворота.
         private int m_LookAroundSerial;
@@ -258,6 +260,12 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         /// <summary>Бот перелезает по связи NavMesh своей анимацией (NpcClimbLink).</summary>
         public bool IsClimbing => m_Climb.IsActive;
+
+        /// <summary>Где тело бота: посреди перелезания корень стоит в начале связи, а тело уже не там. Иначе - место корня.</summary>
+        public Vector3 BodyPosition => m_Climb.BodyPosition(transform);
+
+        /// <summary>Сколько секунд ещё идёт промежуточная анимация (садится, встаёт) до той, которую бот сейчас начинает.</summary>
+        public float SecondsToNextAnimation => m_AnimatorDriver.SecondsToNextState;
 
         // Счётчики событий - по ним условия графа бота ждут "ударил", "дошёл" и т.п. после входа в ноду.
         public int HitCount { get; private set; }
@@ -361,6 +369,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
 
             m_AngerMeter?.SetStoryState(StorySignals.Current);
+            m_AnimatorDriver.Restart();
             m_StateMachine.Reenter();
         }
 
@@ -468,7 +477,12 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             // В проёме бота ведёт анимация прохода, на связи перелезания - анимация перелезания, на обычной связи
             // (m_WalkNavMeshLinks) - он идёт сам; состояние поведения ждёт. С галочкой "Хватать сразу" игрок рядом и
             // между ними пусто - проход не начинается (начатый кончается там, где бот стоит), погоня сразу нападает.
-            if (m_GrabAtOnce && CanGrabRightAway())
+            // Посреди перелезания так нападает любой бот: расстояние и луч - от тела, а не от начала связи.
+            if (m_Climb.IsActive && m_StateMachine.CurrentStateId == NpcStateId.Chase && NpcChaseState.CanAttack(m_Blackboard))
+            {
+                GrabFromClimb(deltaTime);
+            }
+            else if (m_GrabAtOnce && CanGrabRightAway())
             {
                 FinishPassesToGrab();
                 m_StateMachine.Tick(deltaTime);
@@ -701,7 +715,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             Vector3 target = m_LinePlayerBody != null && m_LinePlayerBody.enabled
                 ? m_LinePlayerBody.bounds.center
                 : player.position + Vector3.up;
-            Vector3 chest = transform.position + Vector3.up * ((m_Agent != null ? m_Agent.height : 1.8f) * ChestHeightFraction);
+            Vector3 chest = BodyPosition + Vector3.up * ((m_Agent != null ? m_Agent.height : 1.8f) * ChestHeightFraction);
             Vector3 toTarget = target - chest;
             float length = toTarget.magnitude;
 
@@ -749,6 +763,20 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_LinkWalk.Finish(m_Blackboard);
         }
 
+        // Игрок рядом с телом посреди перелезания: оно кончается там, где тело, и бот сразу нападает. NavMesh там нет - на время
+        // атаки бот стоит в позе; атака кончилась (удар, промах) - поза снимается, и он возвращается к агенту, на ближний
+        // конец связи.
+        private void GrabFromClimb(float deltaTime)
+        {
+            m_IsGrabbingOnSlope = m_Climb.IsToOtherFloor;
+            m_Climb.FinishAtBody(m_Blackboard, m_AnimatorDriver);
+            ChangeState(NpcStateId.Attack);
+            SetPose(transform.position, transform.rotation, 0f);
+            // Убийство - в этом же кадре: иначе кадр бот стоял бы у игрока в позе после перелезания.
+            m_StateMachine.Tick(deltaTime);
+            m_IsGrabbingOnSlope = false;
+        }
+
         private void UpdatePerception(float deltaTime)
         {
             var player = m_Blackboard.PlayerTransform;
@@ -761,7 +789,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
 
             bool canSee = m_Perception.CanSee(player, out float distance);
-            m_Blackboard.DistanceToPlayer = distance;
+            m_Blackboard.DistanceToPlayer = m_Climb.IsActive ? Vector3.Distance(BodyPosition, player.position) : distance;
 
             if (canSee && !m_Blackboard.CanSeePlayer)
             {
@@ -834,8 +862,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             var animator = formAnimator != null ? formAnimator : m_Animator;
             m_AnimatorDriver.Bind(animator);
             m_AnimatorDriver.SetRunClipSpeed(CurrentProfile != null ? CurrentProfile.RunClipSpeed : 0f);
+            m_AnimatorDriver.SetTransitionClips(CurrentProfile != null ? CurrentProfile.TransitionClips : null);
             m_Climb.Bind(m_Agent, CurrentProfile);
             m_HeadLook = animator != null ? animator.GetComponentInChildren<MonsterHeadLook>(true) : null;
+            m_ReachAim = animator != null ? animator.GetComponentInChildren<MonsterReachAim>(true) : null;
             m_Audio?.SetProfile(CurrentProfile);
 
             if (m_StateMachine != null)
@@ -1776,8 +1806,41 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         }
 
         /// <summary>
+        /// Тянет руки, не вставая: верх тела (MonsterReachAim на модели, если есть) поворачивается к игроку и следит за ним;
+        /// схватил или перестал - ReleaseReachAim.
+        /// </summary>
+        public void TrackReachAim()
+        {
+            if (m_ReachAim != null)
+            {
+                m_ReachAim.Track(transform, m_Blackboard.PlayerTransform);
+            }
+        }
+
+        /// <summary>
+        /// Верх тела плавно возвращается в позу анимации: за duration секунд, а если она не задана - как при захвате игрока
+        /// (MonsterReachAim).
+        /// </summary>
+        public void ReleaseReachAim(float duration = 0f)
+        {
+            if (m_ReachAim == null)
+            {
+                return;
+            }
+
+            if (duration > 0f)
+            {
+                m_ReachAim.Release(duration);
+            }
+            else
+            {
+                m_ReachAim.Release();
+            }
+        }
+
+        /// <summary>
         /// Игрок там, где бот достаёт его руками, не вставая (NpcTypeDefinitionSO.ReachZone, ReachHeightTolerance): перед
-        /// ботом, не дальше вытянутых рук.
+        /// вытянутыми руками (куда они сейчас повёрнуты), не дальше них.
         /// </summary>
         public bool IsPlayerInReach()
         {
@@ -1789,6 +1852,12 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
 
             var offset = Quaternion.Inverse(transform.rotation) * (player.position - transform.position);
+
+            if (m_ReachAim != null)
+            {
+                offset = m_ReachAim.ToReachSpace(offset);
+            }
+
             var zone = m_Definition.ReachZone;
             return offset.z > 0f && offset.z <= zone.y && Mathf.Abs(offset.x) <= zone.x
                    && Mathf.Abs(offset.y) <= m_Definition.ReachHeightTolerance;
@@ -2170,7 +2239,37 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             away.y = 0f;
             away = away.sqrMagnitude > 0.0001f ? away.normalized : -player.forward;
             var position = player.position + away * distance;
+
+            // На подъёме пол под ботом выше, чем под игроком, - бот стоит на нём, а не в нём по колено.
+            if (m_IsGrabbingOnSlope)
+            {
+                position.y = FloorHeight(position, distance);
+            }
+
             SetPose(position, Quaternion.LookRotation(-away), 0f);
+        }
+
+        /// <summary>
+        /// Высота пола под точкой, если он не ниже неё и не выше чем на maxRise (м): сам бот и игрок не в счёт. Пола там
+        /// нет - высота самой точки.
+        /// </summary>
+        private float FloorHeight(Vector3 position, float maxRise)
+        {
+            float height = position.y;
+            int count = Physics.RaycastNonAlloc(position + Vector3.up * maxRise, Vector3.down, s_LineHits, maxRise,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+
+            for (int i = 0; i < count; i++)
+            {
+                var hitTransform = s_LineHits[i].transform;
+
+                if (!hitTransform.IsChildOf(transform) && !hitTransform.IsChildOf(m_Blackboard.PlayerTransform))
+                {
+                    height = Mathf.Max(height, s_LineHits[i].point.y);
+                }
+            }
+
+            return height;
         }
 
         /// <summary>

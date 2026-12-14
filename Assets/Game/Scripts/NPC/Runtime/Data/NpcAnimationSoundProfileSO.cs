@@ -299,6 +299,26 @@ namespace Game.Scripts.NPC.Runtime.Data
     }
 
     /// <summary>
+    /// Промежуточная анимация между состояниями аниматора (встаёт из-за стола, садится за стол): бот переходит из одного
+    /// состояния в другое не сразу, а через неё (NpcAnimatorDriver).
+    /// </summary>
+    [Serializable]
+    public struct NpcTransitionClip
+    {
+        [Tooltip("Из каких состояний аниматора (например 'Eat_Soup', 'Drink_Tea').")]
+        public string[] From;
+
+        [Tooltip("В какие состояния аниматора (например 'Idle').")]
+        public string[] To;
+
+        [Tooltip("Состояние аниматора с промежуточной анимацией (например 'Table_Stand_Up').")]
+        public string AnimatorState;
+
+        [Tooltip("Длительность анимации (с): потом - то состояние, куда бот шёл.")]
+        [Min(0f)] public float Duration;
+    }
+
+    /// <summary>
     /// Анимации и звуки одного типа бота (или одного его облика - см. NpcAppearance):
     ///  - действия по логическому ключу ("Chase", "Attack", "Transform"...) - триггер аниматора и звук;
     ///  - шаги: свои для спокойного шага и для бега;
@@ -360,6 +380,11 @@ namespace Game.Scripts.NPC.Runtime.Data
         [Tooltip("Анимации перелезания (через стол, завал). Пусто - бот связи перелезания не проходит: они вне его пути.")]
         [SerializeField] private NpcClimbClip[] m_ClimbClips = Array.Empty<NpcClimbClip>();
 
+        [Header("Промежуточные анимации")]
+        [Tooltip("Встаёт из-за стола, садится за стол: из каких состояний аниматора в какие - через какую анимацию. Новая " +
+                 "команда или движение бота её прерывает. Пусто - бот переходит сразу.")]
+        [SerializeField] private NpcTransitionClip[] m_TransitionClips = Array.Empty<NpcTransitionClip>();
+
         [Header("Захлопнуть дверь рукой")]
         [SerializeField] private NpcDoorSlamClip m_DoorSlam;
 
@@ -397,6 +422,7 @@ namespace Game.Scripts.NPC.Runtime.Data
         public bool HasThrow => !string.IsNullOrEmpty(m_Throw.AnimatorState);
         public NpcThrowClip Throw => m_Throw;
         public bool HasClimbClips => m_ClimbClips != null && m_ClimbClips.Length > 0;
+        public IReadOnlyList<NpcTransitionClip> TransitionClips => m_TransitionClips ?? Array.Empty<NpcTransitionClip>();
         public bool HasDoorSlam => !string.IsNullOrEmpty(m_DoorSlam.AnimatorState);
         public NpcDoorSlamClip DoorSlam => m_DoorSlam;
         public bool HasReachKill => !string.IsNullOrEmpty(m_ReachKill.AnimatorState);

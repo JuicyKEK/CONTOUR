@@ -3,18 +3,22 @@ using Game.Scripts.Inventory.External.Controllers.Interfaces;
 using Game.Scripts.Inventory.Runtime.Data.Interfaces;
 using Game.Scripts.Inventory.Runtime.View;
 using JuicyDI.Attributes;
+using R3;
 using UnityEngine;
 
 namespace Game.Scripts.Inventory.Controllers
 {
     [JDIMonoController]
-    public class InventoryViewController : MonoBehaviour
+    public class InventoryViewController : MonoBehaviour, IInventoryUseEvents
     {
+        public Observable<Unit> InventoryUsed => m_InventoryUsed;
+
         [SerializeField] private InventoryItemView m_InventoryItemViewPrefab;
         [SerializeField] private Transform m_InventoryItemTransform;
 
         [Inject] private IInventoryIconLoader m_IconLoader;
 
+        private readonly Subject<Unit> m_InventoryUsed = new();
         private List<InventoryItemView> m_InventoryItemViews = new List<InventoryItemView>();
         
         public void UpdateInventoryView(IInventoryData inventoryData)
@@ -27,6 +31,8 @@ namespace Game.Scripts.Inventory.Controllers
                 view.Init(inventoryData.InventoryObjects[i].Peek().IconAddress,
                     inventoryData.InventoryObjects[i].Count, m_IconLoader);
             }
+
+            m_InventoryUsed.OnNext(Unit.Default);
         }
         
         public void UpdateInventorySelectedView(int selectedIndex)
@@ -34,6 +40,7 @@ namespace Game.Scripts.Inventory.Controllers
             DisableSelectedAllInventoryView();
             
             GetItemView(selectedIndex).SetSelected(true);
+            m_InventoryUsed.OnNext(Unit.Default);
         }
 
         private void DisableAllInventoryView()
@@ -60,6 +67,11 @@ namespace Game.Scripts.Inventory.Controllers
             }
             
             return m_InventoryItemViews[index];
+        }
+
+        private void OnDestroy()
+        {
+            m_InventoryUsed.Dispose();
         }
     }
 }

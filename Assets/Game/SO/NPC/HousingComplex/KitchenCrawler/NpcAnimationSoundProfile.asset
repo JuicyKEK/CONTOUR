@@ -353,6 +353,27 @@ MonoBehaviour:
     EndTurn: 180
     ExitState: Eat_Soup
     BodyBone: Hips
+  m_TransitionClips:
+  - From:
+    - Eat_Soup
+    To:
+    - Idle
+    AnimatorState: Table_Stand_Up
+    Duration: 1.4
+  - From:
+    - Drink_Tea
+    To:
+    - Idle
+    AnimatorState: Table_Stand_Up_Cup
+    Duration: 1.4
+  - From:
+    - Idle
+    - Walk
+    To:
+    - Eat_Soup
+    - Drink_Tea
+    AnimatorState: Table_Sit_Down
+    Duration: 1.6
   m_DoorSlam:
     AnimatorState: Door_Slam_Reach
     Duration: 3.8
