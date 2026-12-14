@@ -34,13 +34,22 @@ namespace Game.Scripts.ItemInspection.Controllers
     ///    долетел - объект на сцене снова виден, вызывается onFinished, всё возвращается как было.
     ///    Осмотр через <see cref="TryInspectAndReturn"/> (документы в руке бота) - предмет не улетает, а возвращается
     ///    туда, откуда его взяли: копия летит обратно к объекту и встаёт точно на него.
+    ///    Осмотр через <see cref="TryInspectWithChoice"/> - вместо "Принять" кнопки "Взять" (то же, что Esc: предмет
+    ///    улетает) и "Отказаться" (возвращается на место, как документы).
+    ///
+    /// Если на объекте есть <see cref="IItemInspectionAnimationSource"/>, копия его модели не застывшая, а проигрывает
+    /// клип осмотра (<see cref="ItemInspectionAnimatedCopy"/>); улетая или возвращаясь, она плавно приходит в позу
+    /// самого предмета. Размер предмета на экране общий, но предмет может попросить свой
+    /// (<see cref="IItemInspectionSizeSource"/>). О начале осмотра и закрытии окна узнают <see cref="IItemInspectionListener"/>
+    /// на предмете и его дочерних объектах. Предмет может и сам вести окно (<see cref="IItemInspectionTakeover"/>): тогда
+    /// кнопки, Esc, вращение и приближение не работают, а копию двигает и окно закрывает он.
     ///
     /// На время осмотра: курсор виден, движение и поворот камеры выключены, клавиши E/F/R/TAB/цифры не действуют,
     /// игра по желанию на паузе (Time.timeScale = 0, сам осмотр анимируется по реальному времени).
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(115)]
-    public class ItemInspectionController : MonoBehaviour, ISequence, IUpdateSequence, IItemInspection
+    public class ItemInspectionController : MonoBehaviour, ISequence, IUpdateSequence, IItemInspection, IItemInspectionStage
     {
         private enum Phase
         {
@@ -83,7 +92,8 @@ namespace Game.Scripts.ItemInspection.Controllers
         [Tooltip("Расстояние от камеры до предмета при осмотре, м. На вид не влияет (размер подгоняется), " +
                  "важно только для освещения предмета.")]
         [SerializeField, Min(0.1f)] private float m_Distance = 0.6f;
-        [Tooltip("Какую часть высоты экрана занимает предмет (по описанной вокруг него сфере).")]
+        [Tooltip("Какую часть высоты экрана занимает предмет (по описанной вокруг него сфере). У отдельного предмета " +
+                 "может быть свой размер - компонент ItemInspectionSize на нём.")]
         [SerializeField, Range(0.1f, 0.9f)] private float m_ScreenSize = 0.44f;
         [Tooltip("Сдвиг предмета вверх от центра экрана, доля высоты экрана (чтобы не закрывал подпись).")]
         [SerializeField, Range(-0.4f, 0.4f)] private float m_ScreenOffsetY = 0.06f;
@@ -93,8 +103,8 @@ namespace Game.Scripts.ItemInspection.Controllers
         [Header("Приближение колёсиком")]
         [Tooltip("Во сколько раз предмет можно уменьшить колёсиком мыши (1 - размер при осмотре).")]
         [SerializeField, Range(0.1f, 1f)] private float m_MinZoom = 0.5f;
-        [Tooltip("Во сколько раз предмет можно увеличить колёсиком мыши (1 - размер при осмотре). Слишком большое " +
-                 "значение - предмет упрётся в камеру и обрежется.")]
+        [Tooltip("Во сколько раз предмет можно увеличить колёсиком мыши (1 - размер при осмотре). Крупный предмет " +
+                 "увеличивается меньше: ближе камеры он не подходит, чтобы не обрезаться.")]
         [SerializeField, Range(1f, 4f)] private float m_MaxZoom = 2.5f;
         [Tooltip("На сколько меняется размер предмета за один щелчок колёсика: 0.15 - на 15 %.")]
         [SerializeField, Range(0.01f, 1f)] private float m_ZoomStep = 0.15f;
@@ -125,6 +135,8 @@ namespace Game.Scripts.ItemInspection.Controllers
         private readonly List<Renderer> m_HiddenSourceRenderers = new();
         private readonly List<Collider> m_DisabledSourceColliders = new();
         private readonly List<BatchedPart> m_BatchedParts = new();
+        // Кто на предмете узнаёт о начале осмотра и закрытии окна.
+        private readonly List<IItemInspectionListener> m_Listeners = new();
         private readonly List<RectTransform> m_SlotsBuffer = new();
         // Какие из m_HideWhileInspecting были включены до осмотра - только их и включаем обратно.
         private readonly List<GameObject> m_HiddenObjects = new();
@@ -134,10 +146,20 @@ namespace Game.Scripts.ItemInspection.Controllers
         private Transform m_Item;
         private int m_ItemLayer;
         private float m_ItemRadius;
+        // Часть копии, которая двигается (null - у предмета нет анимации осмотра), и сколько в её позе от клипа:
+        // 0 - копия стоит как сам предмет, 1 - как в клипе.
+        private ItemInspectionAnimatedCopy m_AnimatedCopy;
+        private float m_AnimationWeight;
         private Action m_OnFinished;
+        private Action m_OnRefused;
+        // От предмета можно отказаться (TryInspectWithChoice) и отказались ли.
+        private bool m_CanRefuse;
+        private bool m_IsRefused;
         // Куда улетает этот предмет (null - m_FlyTarget).
         private Transform m_ItemFlyTarget;
-        // Предмет возвращается на место (TryInspectAndReturn): сам объект и центр копии в его координатах. null - улетает.
+        private Transform m_Source;
+        // Предмет возвращается на место (TryInspectAndReturn или отказ): сам объект и центр копии в его координатах.
+        // null - улетает.
         private Transform m_ReturnTarget;
         private Vector3 m_ReturnLocalCenter;
 
@@ -157,6 +179,10 @@ namespace Game.Scripts.ItemInspection.Controllers
         private float m_Zoom = 1f;
         private float m_TargetZoom = 1f;
         private float m_ZoomVelocity;
+        // Во сколько раз можно увеличить этот предмет: m_MaxZoom или меньше, если он упёрся бы в камеру.
+        private float m_ItemMaxZoom;
+        // Предмет, который сам ведёт это окно. null - обычный осмотр.
+        private IItemInspectionTakeover m_Takeover;
 
         public bool IsInspecting => m_Phase != Phase.None;
 
@@ -172,7 +198,7 @@ namespace Game.Scripts.ItemInspection.Controllers
 
         public void MethodStart()
         {
-            m_InputActions?.AddPressingMouseESCAction(Accept);
+            m_InputActions?.AddPressingMouseESCAction(OnEscPressed);
 
             if (m_View != null)
             {
@@ -182,16 +208,22 @@ namespace Game.Scripts.ItemInspection.Controllers
 
         public bool TryInspect(GameObject source, string displayName, Transform flyTarget, Action onFinished)
         {
-            return StartInspection(source, displayName, flyTarget, false, onFinished);
+            return StartInspection(source, displayName, flyTarget, false, false, onFinished, null);
+        }
+
+        public bool TryInspectWithChoice(GameObject source, string displayName, Transform flyTarget, Action onAccepted,
+            Action onRefused = null)
+        {
+            return StartInspection(source, displayName, flyTarget, false, true, onAccepted, onRefused);
         }
 
         public bool TryInspectAndReturn(GameObject source, string displayName, Action onFinished)
         {
-            return StartInspection(source, displayName, null, true, onFinished);
+            return StartInspection(source, displayName, null, true, false, onFinished, null);
         }
 
         private bool StartInspection(GameObject source, string displayName, Transform flyTarget, bool returnToSource,
-            Action onFinished)
+            bool canRefuse, Action onFinished, Action onRefused)
         {
             if (m_Phase != Phase.None || source == null)
             {
@@ -233,21 +265,35 @@ namespace Game.Scripts.ItemInspection.Controllers
             m_ItemLayer = layer;
             m_ItemRadius = radius;
             m_OnFinished = onFinished;
+            m_OnRefused = onRefused;
+            m_CanRefuse = canRefuse && m_View.HasChoiceButtons;
+            m_IsRefused = false;
             m_ItemFlyTarget = flyTarget;
-            m_ReturnTarget = returnToSource ? source.transform : null;
+            m_Source = source.transform;
+            m_ReturnTarget = returnToSource ? m_Source : null;
             m_ReturnLocalCenter = source.transform.InverseTransformPoint(copy.position);
 
             HideSource(source);
             SetupCameras(baseCamera, layer);
-            SetupPoses(radius);
+            SetupPoses(source, radius);
+            m_Takeover = source.TryGetComponent(out IItemInspectionTakeover takeover) && takeover.TryTakeOver(this) ? takeover : null;
             LockControls();
 
+            if (canRefuse && !m_CanRefuse)
+            {
+                Debug.LogWarning("[ItemInspection] В ItemInspectionView не назначены кнопки выбора (Accept Buttons, Get Button, " +
+                                 "Refuse Button) - от предмета нельзя отказаться, показана одна кнопка \"Принять\".", m_View);
+            }
+
+            m_View.MandatorySelection(!m_CanRefuse);
             m_View.Show(string.IsNullOrEmpty(displayName) ? source.name : displayName);
             m_IsDragging = false;
             m_Zoom = 1f;
             m_TargetZoom = 1f;
             m_ZoomVelocity = 0f;
+            m_AnimationWeight = 0f;
             PlayFlyIn();
+            NotifyStarted(source);
             return true;
         }
 
@@ -265,19 +311,45 @@ namespace Game.Scripts.ItemInspection.Controllers
                 return;
             }
 
-            if (m_Phase == Phase.Inspect)
+            if (m_Phase == Phase.Inspect && m_Takeover == null)
             {
                 UpdateRotation();
                 UpdateZoom();
             }
+
+            // Пока предмет летит к камере, клип стоит на первом кадре: начало игрок видит уже вблизи.
+            m_AnimatedCopy?.UpdatePose(m_Phase == Phase.FlyIn ? 0f : Time.unscaledDeltaTime, m_AnimationWeight);
+
+            if (m_Phase != Phase.Inspect || m_Takeover == null)
+            {
+                return;
+            }
+
+            // Предмет удалили или выключили посреди осмотра: вести окно некому, и само оно не закрылось бы.
+            if (!IsAlive(m_Takeover) || m_Takeover is Behaviour { isActiveAndEnabled: false })
+            {
+                EndTakeover(false);
+            }
+            else if (!m_Takeover.UpdateTakeover())
+            {
+                EndTakeover(true);
+            }
         }
 
         /// <summary>
-        /// Esc или кнопка "Принять": предмет улетает (к Fly Target).
+        /// Esc - то же, что кнопка "Принять" или "Взять". Отказ - только кнопкой.
+        /// </summary>
+        private void OnEscPressed()
+        {
+            Accept();
+        }
+
+        /// <summary>
+        /// Кнопка "Принять" или "Взять": предмет улетает (к Fly Target).
         /// </summary>
         private void Accept()
         {
-            if (m_Phase != Phase.FlyIn && m_Phase != Phase.Inspect)
+            if (m_Takeover != null || (m_Phase != Phase.FlyIn && m_Phase != Phase.Inspect))
             {
                 return;
             }
@@ -288,15 +360,17 @@ namespace Game.Scripts.ItemInspection.Controllers
         }
         
         /// <summary>
-        /// Кнопка "Отказатья": предмет возвращается на место где был.
+        /// Кнопка "Отказаться": предмет возвращается на место где был.
         /// </summary>
         private void Refuse()
         {
-            if (m_Phase != Phase.FlyIn && m_Phase != Phase.Inspect)
+            if (!m_CanRefuse || m_Takeover != null || (m_Phase != Phase.FlyIn && m_Phase != Phase.Inspect))
             {
                 return;
             }
 
+            m_IsRefused = true;
+            m_ReturnTarget = m_Source;
             m_IsDragging = false;
             m_View.SetInteractable(false);
             PlayFlyOut();
@@ -314,6 +388,7 @@ namespace Game.Scripts.ItemInspection.Controllers
                 .Join(m_Item.DORotateQuaternion(m_ToRotation, m_FlyInDuration).SetEase(Ease.InOutSine))
                 .Join(m_Item.DOScale(m_ToScale, m_FlyInDuration).SetEase(Ease.InOutSine))
                 .Join(DOTween.To(() => m_BlurWeight, SetBlur, 1f, m_FlyInDuration).SetEase(Ease.InOutSine))
+                .Join(FadeAnimation(1f, m_FlyInDuration))
                 .Insert(m_FlyInDuration * 0.3f, m_View.Fade(1f, m_FlyInDuration * 0.7f))
                 .SetUpdate(true)
                 .OnComplete(() => m_Phase = Phase.Inspect);
@@ -326,6 +401,7 @@ namespace Game.Scripts.ItemInspection.Controllers
         {
             m_Phase = Phase.FlyOut;
             m_Sequence?.Kill();
+            NotifyClosing();
 
             // Объект, к которому предмет возвращается, могли удалить за время осмотра - тогда предмет просто улетает.
             if (m_ReturnTarget != null)
@@ -339,13 +415,14 @@ namespace Game.Scripts.ItemInspection.Controllers
                 .Join(m_Item.DOMove(GetFlyTargetWorldPoint(), m_FlyOutDuration).SetEase(Ease.InQuad))
                 .Join(m_Item.DOScale(m_Item.localScale.x / m_Zoom * m_EndScale, m_FlyOutDuration).SetEase(Ease.InQuad))
                 .Join(DOTween.To(() => m_BlurWeight, SetBlur, 0f, m_FlyOutDuration).SetEase(Ease.Linear))
+                .Join(FadeAnimation(0f, m_FlyOutDuration))
                 .Join(m_View.Fade(0f, m_FlyOutDuration * 0.3f))
                 .SetUpdate(true)
                 .OnComplete(Finish);
         }
 
         /// <summary>
-        /// Предмет возвращается на место (<see cref="TryInspectAndReturn"/>): летит обратно к объекту - туда, где объект
+        /// Предмет возвращается на место (<see cref="TryInspectAndReturn"/> или отказ): летит обратно к объекту - туда, где объект
         /// сейчас, его поворотом и в его настоящем размере, - и там подменяется им самим. Размытие и подпись гаснут.
         /// </summary>
         private void PlayReturn()
@@ -355,9 +432,16 @@ namespace Game.Scripts.ItemInspection.Controllers
                 .Join(m_Item.DORotateQuaternion(m_ReturnTarget.rotation, m_FlyOutDuration).SetEase(Ease.InOutSine))
                 .Join(m_Item.DOScale(1f, m_FlyOutDuration).SetEase(Ease.InOutSine))
                 .Join(DOTween.To(() => m_BlurWeight, SetBlur, 0f, m_FlyOutDuration).SetEase(Ease.Linear))
+                .Join(FadeAnimation(0f, m_FlyOutDuration))
                 .Join(m_View.Fade(0f, m_FlyOutDuration * 0.3f))
                 .SetUpdate(true)
                 .OnComplete(Finish);
+        }
+
+        private Tween FadeAnimation(float weight, float duration)
+        {
+            return DOTween.To(() => m_AnimationWeight, value => m_AnimationWeight = value, weight, duration)
+                .SetEase(Ease.InOutSine);
         }
 
         private void UpdateRotation()
@@ -410,7 +494,7 @@ namespace Game.Scripts.ItemInspection.Controllers
             // Колёсико от себя - предмет крупнее (ближе), на себя - мельче.
             if (notches != 0f)
             {
-                m_TargetZoom = Mathf.Clamp(m_TargetZoom * Mathf.Pow(1f + m_ZoomStep, notches), m_MinZoom, m_MaxZoom);
+                m_TargetZoom = Mathf.Clamp(m_TargetZoom * Mathf.Pow(1f + m_ZoomStep, notches), m_MinZoom, m_ItemMaxZoom);
             }
 
             m_Zoom = Mathf.SmoothDamp(m_Zoom, m_TargetZoom, ref m_ZoomVelocity, m_ZoomSmoothTime, Mathf.Infinity,
@@ -420,18 +504,42 @@ namespace Game.Scripts.ItemInspection.Controllers
 
         private void Finish()
         {
-            var onFinished = m_OnFinished;
+            if (m_Takeover != null)
+            {
+                EndTakeover(false);
+                return;
+            }
+
+            var callback = m_IsRefused ? m_OnRefused : m_OnFinished;
             m_OnFinished = null;
+            m_OnRefused = null;
 
             Cleanup(true);
 
             try
             {
-                onFinished?.Invoke();
+                callback?.Invoke();
             }
             catch (Exception exception)
             {
                 Debug.LogException(exception, this);
+            }
+        }
+
+        /// <summary>
+        /// Закрывает окно, которое вёл сам предмет: ни подбора, ни отказа.
+        /// </summary>
+        private void EndTakeover(bool isCompleted)
+        {
+            var takeover = m_Takeover;
+            m_OnFinished = null;
+            m_OnRefused = null;
+
+            Cleanup(true);
+
+            if (IsAlive(takeover))
+            {
+                takeover.OnTakeoverEnded(isCompleted);
             }
         }
 
@@ -445,9 +553,15 @@ namespace Game.Scripts.ItemInspection.Controllers
             m_Phase = Phase.None;
             m_IsDragging = false;
             m_ItemFlyTarget = null;
+            m_Source = null;
             m_ReturnTarget = null;
+            m_Takeover = null;
             m_Sequence?.Kill();
             m_Sequence = null;
+            m_AnimatedCopy?.Dispose();
+            m_AnimatedCopy = null;
+            // Если осмотр прервали до закрытия окна; иначе они уже знают.
+            NotifyClosing();
 
             if (m_Item != null)
             {
@@ -492,10 +606,52 @@ namespace Game.Scripts.ItemInspection.Controllers
         {
             if (m_Phase != Phase.None)
             {
+                var takeover = m_Takeover;
                 m_OnFinished = null;
+                m_OnRefused = null;
                 Cleanup(false);
+
+                if (IsAlive(takeover))
+                {
+                    takeover.OnTakeoverEnded(false);
+                }
             }
         }
+
+        /// <summary>
+        /// Компонент предмета ещё есть: предмет могли удалить за время осмотра.
+        /// </summary>
+        private static bool IsAlive(object itemComponent)
+        {
+            return itemComponent is Component component && component != null;
+        }
+
+        #region Окно, которое ведёт сам предмет (IItemInspectionStage)
+
+        Transform IItemInspectionStage.Item => m_Item;
+        Camera IItemInspectionStage.Camera => m_InspectionCamera;
+        float IItemInspectionStage.ClipTime => m_AnimatedCopy != null ? m_AnimatedCopy.ClipTime : 0f;
+
+        Transform IItemInspectionStage.FindCopy(Transform modelNode)
+        {
+            return m_AnimatedCopy?.FindCopy(modelNode);
+        }
+
+        void IItemInspectionStage.SetViewRotation(Quaternion rotation)
+        {
+            m_ToRotation = m_InspectionCamera.transform.rotation * rotation;
+        }
+
+        void IItemInspectionStage.FadeOut(float captionDuration, float duration)
+        {
+            m_Sequence?.Kill();
+            m_Sequence = DOTween.Sequence()
+                .Join(m_View.Fade(0f, captionDuration))
+                .Join(DOTween.To(() => m_BlurWeight, SetBlur, 0f, duration).SetEase(Ease.Linear))
+                .SetUpdate(true);
+        }
+
+        #endregion
 
         #region Камеры и размытие
 
@@ -580,6 +736,36 @@ namespace Game.Scripts.ItemInspection.Controllers
 
         #endregion
 
+        #region Слушатели на предмете
+
+        private void NotifyStarted(GameObject source)
+        {
+            source.GetComponentsInChildren(m_Listeners);
+
+            foreach (var listener in m_Listeners)
+            {
+                listener.OnInspectionStarted();
+            }
+        }
+
+        /// <summary>
+        /// Один раз за осмотр: после него список пуст.
+        /// </summary>
+        private void NotifyClosing()
+        {
+            foreach (var listener in m_Listeners)
+            {
+                if (IsAlive(listener))
+                {
+                    listener.OnInspectionClosing();
+                }
+            }
+
+            m_Listeners.Clear();
+        }
+
+        #endregion
+
         #region Сам объект на сцене
 
         /// <summary>
@@ -643,7 +829,8 @@ namespace Game.Scripts.ItemInspection.Controllers
         /// Копия внешнего вида предмета: все включённые MeshRenderer (и SkinnedMeshRenderer - запечённым мешем)
         /// с теми же материалами, на слое осмотра, без теней. Корень копии - в центре габаритов предмета,
         /// вокруг него предмет и вращается. Части из статического батча (предмет помечен Static) объектами
-        /// не копируются - их рисует <see cref="DrawBatchedParts"/>.
+        /// не копируются - их рисует <see cref="DrawBatchedParts"/>. Модель с анимацией осмотра копируется вместе со своим
+        /// деревом (<see cref="ItemInspectionAnimatedCopy"/>).
         /// </summary>
         private Transform BuildCopy(GameObject source, int layer, out float radius)
         {
@@ -652,10 +839,16 @@ namespace Game.Scripts.ItemInspection.Controllers
             var batchedRenderers = new List<MeshRenderer>();
             var bounds = new Bounds();
             bool hasBounds = false;
+            m_AnimatedCopy = ItemInspectionAnimatedCopy.TryCreate(source, layer);
+
+            if (m_AnimatedCopy != null)
+            {
+                EncapsulateBounds(ref bounds, ref hasBounds, m_AnimatedCopy.RestBounds);
+            }
 
             foreach (var sourceRenderer in source.GetComponentsInChildren<Renderer>(false))
             {
-                if (!sourceRenderer.enabled)
+                if (!sourceRenderer.enabled || (m_AnimatedCopy != null && m_AnimatedCopy.Contains(sourceRenderer)))
                 {
                     continue;
                 }
@@ -681,7 +874,7 @@ namespace Game.Scripts.ItemInspection.Controllers
                 else if (sourceRenderer is SkinnedMeshRenderer skinned)
                 {
                     mesh = new Mesh();
-                    skinned.BakeMesh(mesh, true);
+                    skinned.BakeMesh(mesh);
                     m_BakedMeshes.Add(mesh);
                 }
 
@@ -694,7 +887,7 @@ namespace Game.Scripts.ItemInspection.Controllers
                 EncapsulateBounds(ref bounds, ref hasBounds, sourceRenderer.bounds);
             }
 
-            if (parts.Count == 0 && batchedRenderers.Count == 0)
+            if (!hasBounds)
             {
                 Debug.LogWarning($"[ItemInspection] У предмета '{source.name}' нет видимых мешей - осмотра не будет.", source);
                 return null;
@@ -702,6 +895,7 @@ namespace Game.Scripts.ItemInspection.Controllers
 
             var root = new GameObject("InspectedItem_" + source.name) { layer = layer }.transform;
             root.SetPositionAndRotation(bounds.center, source.transform.rotation);
+            m_AnimatedCopy?.AttachTo(root);
 
             m_BatchedParts.Clear();
 
@@ -743,12 +937,7 @@ namespace Game.Scripts.ItemInspection.Controllers
                 partTransform.localScale = sourceRenderer is SkinnedMeshRenderer ? Vector3.one : sourceRenderer.transform.lossyScale;
 
                 partObject.AddComponent<MeshFilter>().sharedMesh = part.Value;
-                var meshRenderer = partObject.AddComponent<MeshRenderer>();
-                meshRenderer.sharedMaterials = sourceRenderer.sharedMaterials;
-                meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
-                meshRenderer.receiveShadows = false;
-                meshRenderer.lightProbeUsage = LightProbeUsage.BlendProbes;
-                meshRenderer.reflectionProbeUsage = ReflectionProbeUsage.BlendProbes;
+                ItemInspectionAnimatedCopy.SetupRenderer(partObject.AddComponent<MeshRenderer>(), sourceRenderer);
             }
 
             radius = Mathf.Max(bounds.extents.magnitude, 0.01f);
@@ -800,16 +989,28 @@ namespace Game.Scripts.ItemInspection.Controllers
             }
         }
 
-        private void SetupPoses(float radius)
+        private void SetupPoses(GameObject source, float radius)
         {
             var cameraTransform = m_InspectionCamera.transform;
             float halfHeight = m_Distance * Mathf.Tan(m_InspectionCamera.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float screenSize = m_ScreenSize;
+            float screenOffsetY = m_ScreenOffsetY;
+
+            if (source.TryGetComponent(out IItemInspectionSizeSource sizeSource) && sizeSource.ScreenSize > 0f)
+            {
+                screenSize = sizeSource.ScreenSize;
+                screenOffsetY += sizeSource.ScreenOffsetY;
+            }
 
             Quaternion fromRotation = m_Item.rotation;
 
             m_ToPosition = cameraTransform.position + cameraTransform.forward * m_Distance +
-                           cameraTransform.up * (2f * halfHeight * m_ScreenOffsetY);
-            m_ToScale = halfHeight * m_ScreenSize / radius;
+                           cameraTransform.up * (2f * halfHeight * screenOffsetY);
+            m_ToScale = halfHeight * screenSize / radius;
+
+            // Как ни поверни предмет, ближняя плоскость камеры его не режет: вся сфера вокруг него остаётся перед ней.
+            float freeDistance = m_Distance - m_InspectionCamera.nearClipPlane;
+            m_ItemMaxZoom = Mathf.Max(1f, Mathf.Min(m_MaxZoom, freeDistance / (halfHeight * screenSize)));
 
             // Предмет показывается так, как стоял относительно игрока, но без наклона камеры: если игрок смотрел
             // на лежащий внизу предмет, перед камерой он не будет "смотреть" на игрока сверху.
