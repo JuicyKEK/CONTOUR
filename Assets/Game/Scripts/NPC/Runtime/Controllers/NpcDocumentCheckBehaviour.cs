@@ -46,13 +46,13 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         [Tooltip("Подпись под документами при осмотре.")]
         [SerializeField] private string m_DocumentsName = "Документы";
 
-        [Tooltip("Ключ анимации (NpcAnimationSoundProfile) или имя состояния аниматора: бот достаёт документы и протягивает их.")]
+        [Tooltip("Ключ анимации (профиль анимаций бота) или имя состояния аниматора: бот достаёт документы и протягивает их.")]
         [SerializeField] private string m_ShowAnimationKey = "Docs_Show";
 
         [Tooltip("Через сколько секунд после начала показа документы уже в протянутой руке - тогда начинается осмотр.")]
         [SerializeField, Min(0f)] private float m_ShowDuration = 2f;
 
-        [Tooltip("Ключ анимации (NpcAnimationSoundProfile) или имя состояния аниматора: бот убирает документы туда, " +
+        [Tooltip("Ключ анимации (профиль анимаций бота) или имя состояния аниматора: бот убирает документы туда, " +
                  "откуда доставал.")]
         [SerializeField] private string m_PutAwayAnimationKey = "Docs_PutAway";
 

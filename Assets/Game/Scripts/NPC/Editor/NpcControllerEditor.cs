@@ -20,7 +20,8 @@ namespace Game.Scripts.NPC.Editor
     public class NpcControllerEditor : UnityEditor.Editor
     {
         private UnityEditor.Editor m_DefinitionEditor;
-        private UnityEditor.Editor m_ProfileEditor;
+        private UnityEditor.Editor m_AnimationProfileEditor;
+        private UnityEditor.Editor m_SoundProfileEditor;
 
         public override bool RequiresConstantRepaint()
         {
@@ -103,16 +104,22 @@ namespace Game.Scripts.NPC.Editor
                 m_DefinitionEditor.OnInspectorGUI();
             }
 
-            var profile = definition.AnimationSoundProfile;
+            DrawProfile("Анимации типа", "animations", definition.AnimationProfile, ref m_AnimationProfileEditor);
+            DrawProfile("Звуки типа", "sounds", definition.SoundProfile, ref m_SoundProfileEditor);
+        }
 
-            if (profile != null && Foldout($"Анимации и звуки типа: {profile.name}", "profile", false))
+        private static void DrawProfile(string title, string key, ScriptableObject profile, ref UnityEditor.Editor editor)
+        {
+            if (profile == null || !Foldout($"{title}: {profile.name}", key, false))
             {
-                CreateCachedEditor(profile, null, ref m_ProfileEditor);
+                return;
+            }
 
-                using (new EditorGUI.IndentLevelScope())
-                {
-                    m_ProfileEditor.OnInspectorGUI();
-                }
+            CreateCachedEditor(profile, null, ref editor);
+
+            using (new EditorGUI.IndentLevelScope())
+            {
+                editor.OnInspectorGUI();
             }
         }
 
@@ -217,17 +224,18 @@ namespace Game.Scripts.NPC.Editor
                 {
                     EditorGUILayout.LabelField(new GUIContent($"{profile.Profile.name}: {string.Join(", ", profile.Users)}",
                         AssetDatabase.GetAssetPath(profile.Profile)), EditorStyles.miniBoldLabel);
-                    var names = GetKillAnimations(profile.Profile);
+                    var kills = GetKillAnimations(profile.Profile);
 
-                    if (names.Count == 0)
+                    if (kills.Count == 0)
                     {
                         Hint("В профиле нет анимаций убийства - при поимке бот играет действие 'Kill'.");
                         continue;
                     }
 
-                    foreach (string state in names)
+                    foreach (var kill in kills)
                     {
-                        KillToggle(selected, state, state);
+                        string state = kill.AnimatorState;
+                        KillToggle(selected, state, kill.Use ? state : $"{state} (выключена в профиле)");
                         known.Add(state);
                     }
                 }
@@ -267,19 +275,19 @@ namespace Game.Scripts.NPC.Editor
         /// </summary>
         private sealed class KillProfile
         {
-            public NpcAnimationSoundProfileSO Profile;
+            public NpcAnimationProfileSO Profile;
             public readonly List<string> Users = new();
         }
 
         /// <summary>
-        /// Профили, из которых бот берёт анимацию убийства (как NpcController.CurrentProfile): профиль облика NpcAppearance,
+        /// Профили, из которых бот берёт анимацию убийства (как NpcController.CurrentAnimations): профиль облика NpcAppearance,
         /// а у облика без своего профиля или у бота без обликов - профиль типа бота.
         /// </summary>
         private static List<KillProfile> CollectKillProfiles(NpcController npc, SerializedObject serializedNpc)
         {
             var result = new List<KillProfile>();
             var definition = serializedNpc.FindProperty("m_Definition").objectReferenceValue as NpcTypeDefinitionSO;
-            var typeProfile = definition != null ? definition.AnimationSoundProfile : null;
+            var typeProfile = definition != null ? definition.AnimationProfile : null;
             var appearance = serializedNpc.FindProperty("m_Appearance").objectReferenceValue as NpcAppearance;
 
             if (appearance == null)
@@ -308,7 +316,7 @@ namespace Game.Scripts.NPC.Editor
                     var form = forms.GetArrayElementAtIndex(i);
                     string key = form.FindPropertyRelative("Key").stringValue;
                     string user = string.IsNullOrEmpty(key) ? $"облик {i + 1}" : $"облик '{key}'";
-                    var formProfile = form.FindPropertyRelative("SoundProfile").objectReferenceValue as NpcAnimationSoundProfileSO;
+                    var formProfile = form.FindPropertyRelative("AnimationProfile").objectReferenceValue as NpcAnimationProfileSO;
 
                     if (formProfile != null)
                     {
@@ -324,7 +332,7 @@ namespace Game.Scripts.NPC.Editor
             return result;
         }
 
-        private static void AddKillProfileUser(List<KillProfile> profiles, NpcAnimationSoundProfileSO profile, string user)
+        private static void AddKillProfileUser(List<KillProfile> profiles, NpcAnimationProfileSO profile, string user)
         {
             if (profile == null)
             {
@@ -343,28 +351,21 @@ namespace Game.Scripts.NPC.Editor
         }
 
         /// <summary>
-        /// Имена анимаций убийства профиля (состояния аниматора, без пустых и повторов).
+        /// Анимации убийства профиля (без пустых и повторов).
         /// </summary>
-        private static List<string> GetKillAnimations(NpcAnimationSoundProfileSO profile)
+        private static List<NpcKillClip> GetKillAnimations(NpcAnimationProfileSO profile)
         {
-            var names = new List<string>();
+            var kills = new List<NpcKillClip>();
 
-            using (var serializedProfile = new SerializedObject(profile))
+            foreach (var kill in profile.KillClips)
             {
-                var clips = serializedProfile.FindProperty("m_KillClips");
-
-                for (int i = 0; clips != null && i < clips.arraySize; i++)
+                if (kill.Clip != null && !kills.Exists(k => k.AnimatorState == kill.AnimatorState))
                 {
-                    string state = clips.GetArrayElementAtIndex(i).FindPropertyRelative("AnimatorState").stringValue;
-
-                    if (!string.IsNullOrEmpty(state) && !names.Contains(state))
-                    {
-                        names.Add(state);
-                    }
+                    kills.Add(kill);
                 }
             }
 
-            return names;
+            return kills;
         }
 
         /// <summary>
@@ -447,7 +448,8 @@ namespace Game.Scripts.NPC.Editor
         private void OnDisable()
         {
             DestroyImmediate(m_DefinitionEditor);
-            DestroyImmediate(m_ProfileEditor);
+            DestroyImmediate(m_AnimationProfileEditor);
+            DestroyImmediate(m_SoundProfileEditor);
         }
     }
 

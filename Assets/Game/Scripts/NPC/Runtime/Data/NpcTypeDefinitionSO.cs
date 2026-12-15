@@ -79,8 +79,11 @@ namespace Game.Scripts.NPC.Runtime.Data
     {
         [Header("Общее")]
         [SerializeField] private string m_TypeName;
-        [Tooltip("Анимации, звуки действий, шаги и голос бота. У облика бота (NpcAppearance) может быть свой профиль.")]
-        [SerializeField] private NpcAnimationSoundProfileSO m_AnimationSoundProfile;
+        [Tooltip("Звуки действий, шаги и голос бота. У облика бота (NpcAppearance) может быть свой профиль.")]
+        [SerializeField] private NpcSoundProfileSO m_SoundProfile;
+        [Tooltip("Анимации бота: по ключу действия, проходы в проём, убийства и особые анимации монстра. У облика бота " +
+                 "(NpcAppearance) может быть свой профиль.")]
+        [SerializeField] private NpcAnimationProfileSO m_AnimationProfile;
 
         [Header("Восприятие игрока")]
         [Tooltip("Дистанция, на которой бот вообще способен заметить игрока.")]
@@ -245,7 +248,8 @@ namespace Game.Scripts.NPC.Runtime.Data
         [SerializeField] private float m_WanderChaseSuppressDuration = 6f;
 
         public string TypeName => m_TypeName;
-        public NpcAnimationSoundProfileSO AnimationSoundProfile => m_AnimationSoundProfile;
+        public NpcSoundProfileSO SoundProfile => m_SoundProfile;
+        public NpcAnimationProfileSO AnimationProfile => m_AnimationProfile;
 
         public float ViewDistance => m_ViewDistance;
         public float ViewHalfAngle => m_ViewHalfAngle;

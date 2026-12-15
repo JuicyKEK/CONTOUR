@@ -1,4 +1,6 @@
-﻿using Game.Scripts.NPC.Runtime.Data;
+﻿using System;
+using Game.Scripts.NPC.Runtime.Data;
+using Game.Scripts.NPC.Runtime.Interfaces;
 using UnityEngine;
 
 namespace Game.TestScenes.EnemyShowcase
@@ -12,14 +14,27 @@ namespace Game.TestScenes.EnemyShowcase
     /// </summary>
     public class EnemyShowcaseKillStandIn : MonoBehaviour
     {
+        /// <summary>Анимация убийства ряда без профиля: состояние аниматора, длина, когда темнеет экран.</summary>
+        [Serializable]
+        private struct KillWithoutProfile
+        {
+            public string AnimatorState;
+            [Min(0f)] public float Duration;
+            [Min(0f)] public float FadeAt;
+            [Min(0f)] public float Distance;
+            public Vector2 EndOffset;
+            public AnimationCurve Darkness;
+            public AnimationCurve Vignette;
+        }
+
         [Tooltip("Animator монстра, который убивает (в его скелете кости PlayerEye и PlayerHips).")]
         [SerializeField] private Animator m_Animator;
 
-        [Tooltip("Профиль анимаций и звуков монстра: из него время затемнения этой анимации, как в игре.")]
-        [SerializeField] private NpcAnimationSoundProfileSO m_Profile;
+        [Tooltip("Профиль анимаций монстра: из него время затемнения этой анимации, как в игре.")]
+        [SerializeField] private NpcAnimationProfileSO m_Profile;
 
         [Tooltip("Если у монстра ещё нет профиля (в игре он пока не бот): длина и момент затемнения этой анимации здесь.")]
-        [SerializeField] private NpcKillClip m_KillWithoutProfile;
+        [SerializeField] private KillWithoutProfile m_KillWithoutProfile;
 
         [Tooltip("Голова манекена (сфера).")]
         [SerializeField] private Transform m_Head;
@@ -59,23 +74,35 @@ namespace Game.TestScenes.EnemyShowcase
 
             if (m_Profile == null)
             {
-                kill = m_KillWithoutProfile;
-                return kill.AnimatorState == clip.State;
+                kill = new NpcKillClip
+                {
+                    FadeAt = m_KillWithoutProfile.FadeAt,
+                    Distance = m_KillWithoutProfile.Distance,
+                    EndOffset = m_KillWithoutProfile.EndOffset,
+                    Darkness = m_KillWithoutProfile.Darkness,
+                    Vignette = m_KillWithoutProfile.Vignette
+                };
+                return m_KillWithoutProfile.AnimatorState == clip.State;
             }
 
-            // Убийство из позы "тянет руки" (m_ReachKill профиля, например Kill_Drown_Bath) - не в списке m_KillClips.
-            if (m_Profile.HasReachKill && m_Profile.ReachKill.AnimatorState == clip.State)
+            // Убийство из позы "тянет руки" (например Kill_Drown_Bath) - не в общем списке убийств.
+            if (m_Profile is INpcReachKillAnimation animations && animations.ReachKill.AnimatorState == clip.State)
             {
-                kill = m_Profile.ReachKill;
+                kill = animations.ReachKill;
                 return true;
             }
 
-            if (!m_Profile.HasKillClips)
+            // На витрине видно и то, что в игре выключено (Use).
+            foreach (var candidate in m_Profile.KillClips)
             {
-                return false;
+                if (candidate.AnimatorState == clip.State)
+                {
+                    kill = candidate;
+                    return true;
+                }
             }
 
-            return m_Profile.TryGetRandomKillClip(k => k.AnimatorState == clip.State, out kill);
+            return false;
         }
 
         /// <summary>Показать или спрятать манекен (в виде глазами игрока его нет - в игре у игрока нет тела).</summary>

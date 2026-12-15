@@ -6,7 +6,7 @@ using UnityEngine.AI;
 namespace Game.Scripts.NPC.Runtime.Core
 {
     /// <summary>
-    /// Проход бота через дверной проём своей анимацией (NpcDoorway + NpcAnimationSoundProfileSO.DoorwayClips).
+    /// Проход бота через дверной проём своей анимацией (NpcDoorway + NpcAnimationProfileSO, "Проход в дверной проём").
     /// Когда путь агента пересекает открытый проём и до проёма осталось StartDistance клипа, бот перестаёт идти по
     /// NavMesh: его ведут прямо через проём по кривой клипа (Progress: доля пути от доли времени), выравнивая по
     /// центру проёма, а аниматор играет клип прохода (шагом или бегом - по заданной скорости агента). После клипа агент снова ставится
@@ -41,7 +41,7 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// <summary>
         /// Начать проход, если бот идёт через проём и его профиль умеет проходить проёмы. true - проход начался.
         /// </summary>
-        public bool TryStart(NpcBlackboard blackboard, NpcAnimationSoundProfileSO profile, NpcAnimatorDriver animator)
+        public bool TryStart(NpcBlackboard blackboard, NpcAnimationProfileSO profile, NpcAnimatorDriver animator)
         {
             var agent = blackboard.Agent;
 
@@ -236,6 +236,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             agent.updateRotation = false;
             IsActive = true;
             animator.TrySetTrigger(clip.AnimatorState, m_StartTime, AnimatorFadeSeconds); // pose at the body's clip time, short blend
+            blackboard.Controller.PlayActionSound(clip.AnimatorState, m_StartTime); // звук прохода по имени клипа, с того же места
             blackboard.Controller.LogDebug($"проходит проём ({clip.AnimatorState}), до проёма {distance:0.00} м");
 
             if (m_MaxAlong < full - 0.001f)

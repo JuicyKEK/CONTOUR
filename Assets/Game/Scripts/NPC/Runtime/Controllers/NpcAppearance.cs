@@ -25,8 +25,11 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             [Tooltip("Animator модели облика (может быть пустым - тогда анимаций у облика нет, например у примитива).")]
             public Animator Animator;
 
-            [Tooltip("Анимации и звуки облика (шаги, голос, действия). Пусто - профиль из NpcTypeDefinitionSO.")]
-            public NpcAnimationSoundProfileSO SoundProfile;
+            [Tooltip("Звуки облика (шаги, голос, действия). Пусто - профиль звуков из NpcTypeDefinitionSO.")]
+            public NpcSoundProfileSO SoundProfile;
+
+            [Tooltip("Анимации облика. Пусто - профиль анимаций из NpcTypeDefinitionSO.")]
+            public NpcAnimationProfileSO AnimationProfile;
 
             [Tooltip("Как этот облик открывает двери (человек - обычно, монстр - резко).")]
             public DoorOpenerKind DoorOpener = DoorOpenerKind.Human;

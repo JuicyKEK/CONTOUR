@@ -1,0 +1,89 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00a7832133a54f9eb49ccecc3924fd80, type: 3}
+  m_Name: NpcAnimationProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.NpcAnimationProfileSO
+  m_Controller: {fileID: 9100000, guid: 31f33c7c4039c7d40b528ec3b9e7e8fd, type: 2}
+  m_Actions:
+  - Key: Idle
+    AnimatorState: Idle
+  - Key: Chase
+    AnimatorState: Chase
+  - Key: Patrol
+    AnimatorState: Patrol
+  - Key: Knock
+    AnimatorState: Door_Knock
+  - Key: DoorLockedTry
+    AnimatorState: Door_Knock_Aggressive
+  - Key: Attack
+    AnimatorState: Kill_Punch
+  m_DoorwayClips: []
+  m_KillClips:
+  - Clip: {fileID: 4434410258321443718, guid: 1a4867d6b639dc04b96bdcba03999232, type: 3}
+    Use: 1
+    FadeAt: 1.36
+    Distance: 0.8
+    EndOffset: {x: -0, y: -1.29}
+    Darkness:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 0.99
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 1.06
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 2.3
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 0
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Sounds:
+    - Clip: {fileID: 8300000, guid: a470ccc8a88184b4a8157418235c071a, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  m_KillEyeBone: PlayerEye

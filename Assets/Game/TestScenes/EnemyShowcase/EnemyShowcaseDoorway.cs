@@ -6,7 +6,7 @@ namespace Game.TestScenes.EnemyShowcase
     /// <summary>
     /// Сцена просмотра противников: монстр проходит дверной проём анимацией прохода (Door_Pass, Door_Squeeze и их
     /// варианты бегом). Клипы сделаны на месте: в игре бота через проём ведёт NpcDoorwayTraversal по данным из профиля
-    /// анимаций и звуков монстра (NpcAnimationSoundProfileSO, "Проход в дверной проём"), здесь этот объект ведёт
+    /// анимаций монстра (NpcAnimationProfileSO, "Проход в дверной проём"), здесь этот объект ведёт
     /// монстра по тем же данным и той же формуле. Позиция этого объекта - центр проёма на полу, его ось Z -
     /// направление прохода. В начале клипа монстр стоит за StartDistance метров до проёма и за клип проходит
     /// Travel метров по кривой Progress. Время берётся из состояния Animator монстра, поэтому монстр всегда в такт
@@ -18,8 +18,8 @@ namespace Game.TestScenes.EnemyShowcase
         [Tooltip("Animator монстра, который проходит этот проём.")]
         [SerializeField] private Animator m_Animator;
 
-        [Tooltip("Профиль анимаций и звуков монстра: из него берутся состояние, расстояния и кривая прохода.")]
-        [SerializeField] private NpcAnimationSoundProfileSO m_Profile;
+        [Tooltip("Профиль анимаций монстра: из него берутся состояние, расстояния и кривая прохода.")]
+        [SerializeField] private NpcAnimationProfileSO m_Profile;
 
         [Tooltip("Проход бегом (иначе шагом).")]
         [SerializeField] private bool m_Run;

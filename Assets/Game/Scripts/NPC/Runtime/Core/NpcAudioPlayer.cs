@@ -29,7 +29,7 @@ namespace Game.Scripts.NPC.Runtime.Core
         private readonly List<AudioSource> m_LoopSources = new();
         private readonly List<PendingSound> m_PendingSounds = new();
 
-        private NpcAnimationSoundProfileSO m_Profile;
+        private NpcSoundProfileSO m_Profile;
         private float m_DistanceSinceStep;
         private Vector3 m_LastPosition;
         private bool m_HasLastPosition;
@@ -45,52 +45,75 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_VoiceSource = voiceSource;
         }
 
-        public NpcAnimationSoundProfileSO Profile => m_Profile;
+        public NpcSoundProfileSO Profile => m_Profile;
 
         /// <summary>Сколько шагов прозвучало (для отладки и проверок).</summary>
         public int FootstepCount { get; private set; }
 
-        public void SetProfile(NpcAnimationSoundProfileSO profile)
+        public void SetProfile(NpcSoundProfileSO profile)
         {
             m_Profile = profile;
         }
 
         /// <summary>
-        /// Звуки действия по ключу: все дорожки начинаются сейчас, каждая через свою задержку. Не начавшиеся дорожки
+        /// Звуки действия (или анимации убийства): все дорожки начинаются сейчас, каждая через свою задержку. Не начавшиеся дорожки
         /// прошлого действия отменяются; его зацикленные дорожки (дыхание, бег) замолкают, только если у нового действия
         /// есть своя зацикленная, - разовые звуки их не обрывают, а играют поверх.
         /// </summary>
-        public void PlayAction(NpcAnimationSoundEntry entry)
+        /// <param name="startTime">С какой секунды анимация началась (проход проёма не с начала клипа): дорожки сдвигаются на столько же.</param>
+        public void PlayAction(NpcActionSound[] sounds, float startTime = 0f)
         {
             // Выключенный бот звук не играет - при включении состояние перезапустится и включит его заново.
-            if (m_ActionSource == null || !entry.HasSounds || !m_ActionSource.isActiveAndEnabled)
+            if (m_ActionSource == null || !NpcActionSound.HasAny(sounds) || !m_ActionSource.isActiveAndEnabled)
             {
                 return;
             }
 
             m_PendingSounds.Clear();
 
-            if (entry.HasLoop)
+            if (NpcActionSound.HasLoop(sounds))
             {
                 StopLoops();
             }
 
-            foreach (var sound in entry.Sounds)
+            foreach (var sound in sounds)
             {
                 if (sound.Clip == null)
                 {
                     continue;
                 }
 
-                if (sound.Delay > 0f)
+                float delay = sound.Delay - startTime;
+
+                if (delay > 0f)
                 {
-                    m_PendingSounds.Add(new PendingSound { Sound = sound, TimeLeft = sound.Delay });
+                    m_PendingSounds.Add(new PendingSound { Sound = sound, TimeLeft = delay });
+                }
+                else if (startTime > 0f && delay < -0.05f && !sound.Loop)
+                {
+                    PlayActionSoundFrom(sound, -delay);
                 }
                 else
                 {
                     PlayActionSound(sound);
                 }
             }
+        }
+
+        /// <summary>Дорожка не с начала (анимация уже идёт): PlayOneShot так не умеет - отдельный источник с нужного места.</summary>
+        private void PlayActionSoundFrom(NpcActionSound sound, float offset)
+        {
+            if (offset >= sound.Clip.length)
+            {
+                return;
+            }
+
+            var source = GetFreeLoopSource();
+            source.loop = false;
+            source.clip = sound.Clip;
+            source.volume = m_ActionSource.volume * sound.EffectiveVolume;
+            source.Play();
+            source.time = offset;
         }
 
         private void PlayActionSound(NpcActionSound sound)

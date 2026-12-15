@@ -115,6 +115,16 @@ namespace Game.Scripts.NPC.Runtime.Core
         public float PerformDuration { get; set; }
         public NpcStateId PerformNextState { get; set; } = NpcStateId.Idle;
 
+        // --- Команда "охрана" (Guard) ---
+        /// <summary>Действие, которое бот делает в охране время от времени; пусто - просто стоит.</summary>
+        public string GuardActionKey { get; set; }
+        public float GuardActionDuration { get; set; }
+        /// <summary>Пауза от конца действия до начала следующего - случайная от min до max (сек).</summary>
+        public float GuardPauseMin { get; set; }
+        public float GuardPauseMax { get; set; }
+        /// <summary>Сколько секунд осталось до начала следующего действия (пока бот в охране).</summary>
+        public float GuardNextActionIn { get; set; }
+
         // --- Служебное состояние для ожидания у запертой двери ---
         public float DoorKnockTimer { get; set; }
 

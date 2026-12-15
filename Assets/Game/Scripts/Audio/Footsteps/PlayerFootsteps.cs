@@ -190,7 +190,7 @@ namespace Game.Scripts.Audio.Footsteps
 
             if (Physics.Raycast(origin, Vector3.down, out var hit, 0.3f + m_GroundProbeDistance, m_GroundMask, QueryTriggerInteraction.Ignore))
             {
-                return m_Resolver.Resolve(hit.collider);
+                return m_Resolver.Resolve(hit.collider, hit.point);
             }
 
             return m_Resolver.Default;

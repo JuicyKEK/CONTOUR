@@ -13,7 +13,8 @@ namespace Game.Scripts.Enemies
     ///
     /// Цель - Target, а если она не задана, главная камера (глаза игрока). Насколько сильно голова следит, задаёт
     /// Weight (0 - чистая анимация, 1 - смотрит на цель); его меняет ИИ, когда монстр замечает или теряет игрока.
-    /// Если цель дальше предельного угла (например, за спиной), голова плавно возвращается к анимации.
+    /// Если цель дальше предельного угла (например, за спиной), голова плавно возвращается к анимации или держит
+    /// цель на пределе (m_ReleaseOutsideAngle), а с m_OverShoulder - держит её через плечо.
     /// </summary>
     [DisallowMultipleComponent]
     public class MonsterHeadLook : MonoBehaviour
@@ -49,10 +50,18 @@ namespace Game.Scripts.Enemies
         [Tooltip("Если цель дальше предельного угла: включено - голова отпускает её и возвращается к анимации; выключено - держит на пределе.")]
         [SerializeField] private bool m_ReleaseOutsideAngle = true;
 
+        [Tooltip("Держать цель через плечо (когда не отпускает её за пределом): поворот в сторону не больше предельного угла, " +
+                 "а наклон по высоте - отдельно, к цели. Для тех, у кого лицо в анимации смотрит вниз (моет посуду).")]
+        [SerializeField] private bool m_OverShoulder;
+
         [Tooltip("Цепочки шея-голова (у двухголового монстра их две).")]
         [SerializeField] private Chain[] m_Chains = Array.Empty<Chain>();
 
+        // Цель почти точно за спиной: голова не перекидывается на другое плечо, пока цель не ушла туда дальше, чем на столько.
+        private const float KeepSideAngle = 30f;
+
         private Quaternion[] m_Current = Array.Empty<Quaternion>();
+        private Vector2[] m_Turns = Array.Empty<Vector2>();   // поворот в сторону и наклон для m_OverShoulder
 
         /// <summary>За кем следить; null - за главной камерой.</summary>
         public Transform Target
@@ -71,6 +80,7 @@ namespace Game.Scripts.Enemies
         private void OnEnable()
         {
             m_Current = new Quaternion[m_Chains.Length];
+            m_Turns = new Vector2[m_Chains.Length];
             for (int i = 0; i < m_Current.Length; i++)
             {
                 m_Current[i] = Quaternion.identity;
@@ -95,6 +105,13 @@ namespace Game.Scripts.Enemies
                 }
 
                 Transform head = chain.Bones[chain.Bones.Length - 1];
+                if (m_OverShoulder && !m_ReleaseOutsideAngle)
+                {
+                    m_Current[i] = TurnOverShoulder(i, head, chain.LocalForward, hasTarget, target, follow);
+                    Apply(chain, m_Current[i]);
+                    continue;
+                }
+
                 Quaternion want = Quaternion.identity;
                 if (hasTarget && m_Weight > 0f)
                 {
@@ -117,6 +134,46 @@ namespace Game.Scripts.Enemies
                 m_Current[i] = Quaternion.Slerp(m_Current[i], want, follow);
                 Apply(chain, m_Current[i]);
             }
+        }
+
+        /// <summary>
+        /// Поворот головы, которая цель не отпускает: отдельно в сторону (не больше m_MaxAngle от того, куда голова повёрнута
+        /// в анимации) и отдельно наклон по высоте к цели. Так голова идёт через плечо, даже если в анимации лицо смотрит
+        /// вниз: по кратчайшей дуге она ушла бы под мышку теменем вниз. Догоняет тоже отдельно по стороне и наклону - с
+        /// плеча на плечо голова переходит через лицо, а не через затылок.
+        /// </summary>
+        private Quaternion TurnOverShoulder(int index, Transform head, Vector3 localForward, bool hasTarget, Vector3 target, float follow)
+        {
+            Vector3 up = transform.up;
+            Vector3 face = head.TransformDirection(localForward).normalized;
+            // Темя: ось кости головы (Y, от шеи к темени) без наклона лица.
+            Vector3 crown = head.TransformDirection(Vector3.ProjectOnPlane(Vector3.up, localForward)).normalized;
+            float faceRise = Vector3.Dot(face, up);
+            // Куда повёрнута голова в анимации. Если лицо смотрит вниз, сторону показывает темя.
+            Vector3 heading = Mathf.Sqrt(Mathf.Max(0f, 1f - faceRise * faceRise)) * face - faceRise * crown;
+            heading = Vector3.ProjectOnPlane(heading, up);
+            heading = heading.sqrMagnitude > 0.0001f ? heading.normalized : transform.forward;
+
+            Vector2 want = Vector2.zero;
+            if (hasTarget && m_Weight > 0f)
+            {
+                Vector3 toTarget = (target - head.position).normalized;
+                float side = Vector3.SignedAngle(heading, Vector3.ProjectOnPlane(toTarget, up), up);
+                float current = m_Turns[index].x;
+                if (Mathf.Abs(side) > 180f - KeepSideAngle && side * current < 0f)
+                {
+                    side = -side;
+                }
+
+                want.x = Mathf.Clamp(side, -m_MaxAngle, m_MaxAngle);
+                want.y = (Mathf.Asin(Mathf.Clamp(Vector3.Dot(toTarget, up), -1f, 1f)) - Mathf.Asin(Mathf.Clamp(faceRise, -1f, 1f))) * Mathf.Rad2Deg;
+                want *= m_Weight;
+            }
+
+            m_Turns[index] = Vector2.Lerp(m_Turns[index], want, follow);
+            Quaternion toSide = Quaternion.AngleAxis(m_Turns[index].x, up);
+            Vector3 right = Vector3.Cross(up, toSide * heading);
+            return Quaternion.AngleAxis(-m_Turns[index].y, right) * toSide;
         }
 
         private static void Apply(Chain chain, Quaternion turn)

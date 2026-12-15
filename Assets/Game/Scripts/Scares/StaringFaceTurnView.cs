@@ -6,41 +6,41 @@ using UnityEngine;
 namespace Game.Scripts.Scares
 {
     /// <summary>
-    /// Большая голова (StaringFaceAnimator) понемногу поворачивается, пока игрок поднимается по лестнице: стоит он не
-    /// выше Start Point - голова как поставлена в сцене, дошёл до End Point - повёрнута на Turn Angle, между ними - на
-    /// часть угла по высоте игрока. Спускается - голова так же возвращается.
-    /// Поворачивается корень головы вокруг точки Pivot, поэтому глаза, челюсть, тряска, звуки и коллайдер (они считаются
+    /// Большая голова (StaringFaceAnimator) слегка наклоняется лицом в сторону игрока, где бы он ни стоял, и плавно
+    /// следует за ним - не дальше Max Tilt Angle от положения, в котором она поставлена в сцене. Игрок дальше Follow
+    /// Distance - голова плавно возвращается в это положение.
+    /// Наклоняется корень головы вокруг точки Pivot, поэтому глаза, челюсть, тряска, звуки и коллайдер (они считаются
     /// от корня) едут вместе с ней.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(400)]
     public class StaringFaceTurnView : MonoBehaviour, ISequence, IUpdateSequence
     {
-        private const float MinTurnStep = 0.0001f;
+        private const float PlayerEyeHeight = 1.6f;
+        private const float MinTiltStep = 0.01f;
 
         [Inject] private IPlayerLocator m_PlayerLocator;
 
-        [Tooltip("На сколько градусов голова повёрнута, когда игрок поднялся до End Point. Оси - самого лица: X - кивок " +
-                 "(плюс - подбородком к груди), Y - поворот вбок, Z - наклон к плечу.")]
-        [SerializeField] private Vector3 m_TurnAngle = new(0f, 0f, 10f);
+        [Header("Наклон к игроку")]
+        [Tooltip("Максимальный угол наклона в сторону игрока, градусы. 0 - голова не двигается. Можно менять в Play.")]
+        [SerializeField, Range(0f, 45f)] private float m_MaxTiltAngle = 10f;
 
-        [Tooltip("Как быстро голова догоняет подъём игрока: 1 - лениво (около трёх секунд), 5 - почти сразу.")]
-        [SerializeField, Min(0.01f)] private float m_FollowSpeed = 2f;
+        [Tooltip("Плавность: примерно за сколько секунд голова догоняет игрока. Больше - ленивее.")]
+        [SerializeField, Min(0f)] private float m_TiltTime = 0.7f;
 
-        [Header("Точки в сцене")]
-        [Tooltip("Точка, вокруг которой поворачивается голова.")]
+        [Tooltip("Если игрок дальше от головы, метры, она возвращается в исходное положение.")]
+        [SerializeField, Min(0f)] private float m_FollowDistance = 12f;
+
+        [Tooltip("Точка, вокруг которой наклоняется голова (её середина).")]
         [SerializeField] private Transform m_Pivot;
-
-        [Tooltip("Высота, с которой голова начинает поворачиваться (площадка 5 этажа). Важна только высота точки.")]
-        [SerializeField] private Transform m_StartPoint;
-
-        [Tooltip("Высота, на которой голова повёрнута полностью (площадка 6 этажа). Важна только высота точки.")]
-        [SerializeField] private Transform m_EndPoint;
 
         private Vector3 m_RestPosition;
         private Quaternion m_RestRotation;
-        private Vector3 m_AppliedAngle;
-        private float m_Turn;
+
+        // Наклон - ось, умноженная на угол в градусах (в мировых осях).
+        private Vector3 m_Tilt;
+        private Vector3 m_TiltVelocity;
+        private Vector3 m_AppliedTilt;
 
         public void MethodInit()
         {
@@ -50,42 +50,59 @@ namespace Game.Scripts.Scares
 
         public void MethodStart()
         {
-            // Загрузились уже наверху - голова сразу повёрнута, а не доворачивается на глазах.
-            m_Turn = GetClimb();
-            ApplyTurn();
+            // Загрузились рядом с головой - она сразу смотрит на игрока, а не доворачивается на глазах.
+            m_Tilt = GetTargetTilt();
+            ApplyTilt();
         }
 
         public void CustomUpdate()
         {
-            var climb = GetClimb();
-
-            // Доворачивать нечего - голову не двигаем: на ней тяжёлый коллайдер, зря пересчитывать его не нужно.
-            if (Mathf.Abs(climb - m_Turn) < MinTurnStep && m_AppliedAngle == m_TurnAngle)
+            // На паузе время стоит - стоит и голова.
+            if (Time.deltaTime <= 0f)
             {
                 return;
             }
 
-            m_Turn = Mathf.Lerp(m_Turn, climb, 1f - Mathf.Exp(-m_FollowSpeed * Time.deltaTime));
-            ApplyTurn();
+            m_Tilt = Vector3.SmoothDamp(m_Tilt, GetTargetTilt(), ref m_TiltVelocity, m_TiltTime);
+
+            // Доворачивать нечего - голову не двигаем: на ней тяжёлый коллайдер, зря пересчитывать его не нужно.
+            if ((m_Tilt - m_AppliedTilt).sqrMagnitude < MinTiltStep * MinTiltStep)
+            {
+                return;
+            }
+
+            ApplyTilt();
         }
 
-        /// <summary>Какую часть подъёма игрок прошёл, 0..1.</summary>
-        private float GetClimb()
+        private Vector3 GetTargetTilt()
         {
             var player = m_PlayerLocator.PlayerTransform;
 
-            return player != null
-                ? Mathf.InverseLerp(m_StartPoint.position.y, m_EndPoint.position.y, player.position.y)
-                : 0f;
+            if (player == null)
+            {
+                return Vector3.zero;
+            }
+
+            var toPlayer = player.position + Vector3.up * PlayerEyeHeight - m_Pivot.position;
+
+            if (toPlayer.sqrMagnitude > m_FollowDistance * m_FollowDistance)
+            {
+                return Vector3.zero;
+            }
+
+            var forward = m_RestRotation * Vector3.forward;
+            var axis = Vector3.Cross(forward, toPlayer).normalized;
+
+            return axis * Mathf.Min(Vector3.Angle(forward, toPlayer), m_MaxTiltAngle);
         }
 
-        private void ApplyTurn()
+        private void ApplyTilt()
         {
-            m_AppliedAngle = m_TurnAngle;
+            m_AppliedTilt = m_Tilt;
 
-            var rotation = m_RestRotation * Quaternion.Slerp(Quaternion.identity, Quaternion.Euler(m_TurnAngle), m_Turn);
-            var offset = Quaternion.Inverse(m_RestRotation) * (m_RestPosition - m_Pivot.position);
-            transform.SetPositionAndRotation(m_Pivot.position + rotation * offset, rotation);
+            var turn = Quaternion.AngleAxis(m_Tilt.magnitude, m_Tilt);
+            var offset = m_RestPosition - m_Pivot.position;
+            transform.SetPositionAndRotation(m_Pivot.position + turn * offset, turn * m_RestRotation);
         }
     }
 }

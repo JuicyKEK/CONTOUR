@@ -186,17 +186,22 @@ namespace Game.Scripts.NPC.Story
         [Tooltip("Ждать прибытия внутри шага. Пока шаг ждёт, переходы ноды не проверяются - обычно лучше не ждать, " +
                  "а сделать переход с условием 'NPC/Arrived'.")]
         [SerializeField] private bool m_WaitForArrival;
+        [Tooltip("Ждать внутри шага не только прибытия, но и пока бот повернётся так, как повёрнута точка: следующее действие " +
+                 "ноды не оборвёт поворот. Ждёт и без галочки 'Wait For Arrival'. Переходы ноды в это время не проверяются.")]
+        [SerializeField] private bool m_WaitForTurn;
 
         public NpcMoveToPoint()
         {
         }
 
-        public NpcMoveToPoint(string pointKey, NpcPace pace, bool facePointRotation = true, bool waitForArrival = false)
+        public NpcMoveToPoint(string pointKey, NpcPace pace, bool facePointRotation = true, bool waitForArrival = false,
+            bool waitForTurn = false)
         {
             m_PointKey = pointKey;
             m_Pace = pace;
             m_FacePointRotation = facePointRotation;
             m_WaitForArrival = waitForArrival;
+            m_WaitForTurn = waitForTurn;
         }
 
         public override UniTask ExecuteAsync(StoryContext context, CancellationToken token)
@@ -217,6 +222,12 @@ namespace Game.Scripts.NPC.Story
             var npc = owner.Npc;
             int arrivalsBefore = npc.ArrivedCount;
             npc.MoveTo(point.position, m_FacePointRotation ? point.rotation : (Quaternion?)null, m_Pace, m_PointKey, m_IsExact);
+
+            // Дошёл и повернулся - бот сам выходит из MoveTo. Другая команда или непринятая (идёт убийство) - он тоже не в MoveTo.
+            if (m_WaitForTurn)
+            {
+                return UniTask.WaitUntil(() => npc.CurrentState != NpcStateId.MoveTo, cancellationToken: token);
+            }
 
             if (!m_WaitForArrival)
             {
