@@ -139,6 +139,7 @@ MonoBehaviour:
         m_NodeName: "\u041A\u0440\u0438\u0447\u0438\u0442 \u0443 \u0445\u043E\u0437\u0431\u043B\u043E\u043A\u0430"
         m_Position: {x: 1500, y: 100}
         m_Actions:
+        - rid: 1143132717568491906
         - rid: 1143132680857583777
         m_Branches:
         - m_Id: 28f19fd0-9100-4985-9039-6413ec53cd4d
@@ -324,7 +325,7 @@ MonoBehaviour:
       type: {class: NpcNearPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data:
         m_PointKey: UtilityWatch
-        m_Distance: 2.5
+        m_Distance: 1.2
     - rid: 1143132717568491905
       type: {class: NpcMoveToPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data:
@@ -333,3 +334,13 @@ MonoBehaviour:
         m_FacePointRotation: 1
         m_IsExact: 0
         m_WaitForArrival: 1
+        m_WaitForTurn: 1
+    - rid: 1143132717568491906
+      type: {class: NpcMoveToPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_PointKey: UtilityWatch
+        m_Pace: 2
+        m_FacePointRotation: 1
+        m_IsExact: 0
+        m_WaitForArrival: 1
+        m_WaitForTurn: 1

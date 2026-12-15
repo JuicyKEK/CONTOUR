@@ -128,7 +128,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         [Tooltip("Анимации убийства игрока (состояния аниматора из профиля анимаций бота), из которых при поимке берётся " +
                  "случайная, если ей хватает места. Ничего не отмечено - случайная из всех анимаций убийства профиля, как " +
                  "раньше. Ни одной не хватает места - берётся та, где места больше всего. Отмеченных нет в профиле текущего " +
-                 "облика - бот играет действие 'Kill'.")]
+                 "облика - бот играет действие 'Kill'. Выключенная в профиле (Use) не берётся никогда.")]
         [SerializeField] private string[] m_KillAnimations = Array.Empty<string>();
         [Tooltip("После поедания - затемнение экрана и возврат к последнему сохранению (через IPlayerCheckpointService). " +
                  "С поимки и до загрузки бот не выполняет команд сюжета, графа и триггеров. " +
@@ -281,10 +281,17 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         public int FinishedActionSerial { get; private set; }
         public string LastArrivedPointKey { get; private set; }
 
-        private NpcAnimationSoundProfileSO CurrentProfile =>
+        /// <summary>Профиль анимаций: свой у текущего облика, нет - у типа бота.</summary>
+        private NpcAnimationProfileSO CurrentAnimations =>
+            m_Appearance != null && m_Appearance.Current?.AnimationProfile != null
+                ? m_Appearance.Current.AnimationProfile
+                : m_Definition != null ? m_Definition.AnimationProfile : null;
+
+        /// <summary>Профиль звуков: свой у текущего облика, нет - у типа бота.</summary>
+        private NpcSoundProfileSO CurrentSounds =>
             m_Appearance != null && m_Appearance.Current?.SoundProfile != null
                 ? m_Appearance.Current.SoundProfile
-                : m_Definition != null ? m_Definition.AnimationSoundProfile : null;
+                : m_Definition != null ? m_Definition.SoundProfile : null;
 
         /// <summary>
         /// Скорость для шагов. В проёме скорость 0 (бота ведёт клип, не агент), поэтому беговому клипу прохода - порог бега
@@ -350,6 +357,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_StateMachine.Register(new NpcThreatenState());
             m_StateMachine.Register(new NpcRoarState());
             m_StateMachine.Register(new NpcReachState());
+            m_StateMachine.Register(new NpcGuardState());
             m_StateMachine.StateChanged += OnStateChanged;
             m_StateMachine.Start(m_InitialState);
         }
@@ -437,7 +445,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return source;
             }
 
-            var profile = CurrentProfile;
+            var profile = CurrentSounds;
             var holder = new GameObject(objectName);
             holder.transform.SetParent(transform, false);
             holder.transform.localPosition = Vector3.up * 1f;
@@ -487,11 +495,11 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 FinishPassesToGrab();
                 m_StateMachine.Tick(deltaTime);
             }
-            else if (m_Doorway.IsActive || m_UseDoorwayAnimations && m_Doorway.TryStart(m_Blackboard, CurrentProfile, m_AnimatorDriver))
+            else if (m_Doorway.IsActive || m_UseDoorwayAnimations && m_Doorway.TryStart(m_Blackboard, CurrentAnimations, m_AnimatorDriver))
             {
                 m_Doorway.Tick(m_Blackboard, deltaTime);
             }
-            else if (m_Climb.IsActive || m_Climb.TryStart(m_Blackboard, CurrentProfile, m_AnimatorDriver))
+            else if (m_Climb.IsActive || m_Climb.TryStart(m_Blackboard, CurrentAnimations as INpcClimbAnimations, m_AnimatorDriver))
             {
                 m_Climb.Tick(m_Blackboard, m_AnimatorDriver, deltaTime);
             }
@@ -860,13 +868,14 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         {
             var formAnimator = m_Appearance != null ? m_Appearance.Current?.Animator : null;
             var animator = formAnimator != null ? formAnimator : m_Animator;
+            var animations = CurrentAnimations;
             m_AnimatorDriver.Bind(animator);
-            m_AnimatorDriver.SetRunClipSpeed(CurrentProfile != null ? CurrentProfile.RunClipSpeed : 0f);
-            m_AnimatorDriver.SetTransitionClips(CurrentProfile != null ? CurrentProfile.TransitionClips : null);
-            m_Climb.Bind(m_Agent, CurrentProfile);
+            m_AnimatorDriver.SetRunClipSpeed(animations is INpcRunAnimationSpeed run ? run.RunClipSpeed : 0f);
+            m_AnimatorDriver.SetTransitionClips(animations is INpcTransitionAnimations transitions ? transitions.TransitionClips : null);
+            m_Climb.Bind(m_Agent, animations as INpcClimbAnimations);
             m_HeadLook = animator != null ? animator.GetComponentInChildren<MonsterHeadLook>(true) : null;
             m_ReachAim = animator != null ? animator.GetComponentInChildren<MonsterReachAim>(true) : null;
-            m_Audio?.SetProfile(CurrentProfile);
+            m_Audio?.SetProfile(CurrentSounds);
 
             if (m_StateMachine != null)
             {
@@ -1169,6 +1178,33 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         }
 
         /// <summary>
+        /// Охрана: бот стоит на месте и раз в случайную паузу (от pauseMin до pauseMax секунд, от конца действия до начала
+        /// следующего) делает действие actionKey на actionDuration секунд - пока не придёт другая команда. Первое действие -
+        /// через firstPause секунд от команды (0 - сразу). Ключ пуст - просто стоит.
+        /// Бот уже в охране - она не начинается заново: начатое действие доигрывает, анимация не перезапускается, следующее
+        /// действие - уже по новой команде, не раньше firstPause от неё.
+        /// Действия охраны не считаются в ActionSerial - условие графа "NPC/Action Finished" их не ждёт.
+        /// </summary>
+        public void StandGuard(string actionKey, float actionDuration, float pauseMin, float pauseMax, float firstPause)
+        {
+            if (m_Blackboard == null || IsCommandLocked($"{nameof(StandGuard)} '{actionKey}'"))
+            {
+                return;
+            }
+
+            m_Blackboard.GuardActionKey = actionKey;
+            m_Blackboard.GuardActionDuration = actionDuration;
+            m_Blackboard.GuardPauseMin = pauseMin;
+            m_Blackboard.GuardPauseMax = pauseMax;
+            m_Blackboard.GuardNextActionIn = firstPause;
+
+            if (CurrentState != NpcStateId.Guard)
+            {
+                ChangeState(NpcStateId.Guard);
+            }
+        }
+
+        /// <summary>
         /// Осмотреться: seconds секунд стоит с действием actionKey (обычно 'Idle') и поворачивается корпусом влево-вправо
         /// на angle градусов (туда и обратно за period секунд), потом состояние nextState.
         /// </summary>
@@ -1221,15 +1257,14 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return false;
             }
 
-            var profile = CurrentProfile;
+            var clip = CurrentAnimations is INpcDoorBreakAnimation animations ? animations.DoorBreak : default;
 
-            if (profile == null || !profile.HasDoorBreak)
+            if (!clip.IsSet)
             {
                 Debug.LogWarning($"[NPC] {name}: в профиле нет анимации 'Выбить дверь с разбега' - дверь '{door.name}' не выбить.", this);
                 return false;
             }
 
-            var clip = profile.DoorBreak;
             var breakable = door.GetComponentInChildren<IBreakableDoor>(true) ?? door.GetComponentInParent<IBreakableDoor>(true);
 
             if (breakable == null)
@@ -1320,10 +1355,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return;
             }
 
-            var profile = CurrentProfile;
+            var clip = CurrentAnimations is INpcDoorSlamAnimation animations ? animations.DoorSlam : default;
             bool isSeated = m_Blackboard != null && CurrentState == NpcStateId.Patrol && m_IsPosed && !m_IsPoseReturning;
 
-            if (!isSeated || profile == null || !profile.HasDoorSlam || !door.IsOpen.CurrentValue ||
+            if (!isSeated || !clip.IsSet || !door.IsOpen.CurrentValue ||
                 IsCommandLocked(nameof(SlamDoorShut)))
             {
                 door.SlamShutAndLock();
@@ -1331,7 +1366,6 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return;
             }
 
-            var clip = profile.DoorSlam;
             var position = transform.position;
             var rotation = transform.rotation;
 
@@ -1396,19 +1430,18 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return false;
             }
 
-            var profile = CurrentProfile;
+            var profile = CurrentAnimations;
+            var clip = profile is INpcThrowAnimation animations ? animations.Throw : default;
             var eye = profile != null && m_Animator != null ? FindChild(m_Animator.transform, profile.KillEyeBone) : null;
-            bool hasThrow = profile != null && profile.HasThrow;
 
-            if (!hasThrow || eye == null || m_Blackboard.PlayerTransform == null || PlayerCapture == null || PlayerThrow == null ||
+            if (!clip.IsSet || eye == null || m_Blackboard.PlayerTransform == null || PlayerCapture == null || PlayerThrow == null ||
                 IsPlayerCaptured)
             {
-                Debug.LogWarning($"[NPC] {name}: схватить и бросить нельзя (анимация в профиле: {hasThrow}, кость глаз: {eye != null}, " +
+                Debug.LogWarning($"[NPC] {name}: схватить и бросить нельзя (анимация в профиле: {clip.IsSet}, кость глаз: {eye != null}, " +
                                  $"поимка: {PlayerCapture != null}, бросок игрока: {PlayerThrow != null}, игрок уже схвачен: {IsPlayerCaptured}).", this);
                 return false;
             }
 
-            var clip = profile.Throw;
             PlayerCapture.Capture(transform);
             PlayAction(clip.AnimatorState, 0f, NpcStateId.Perform);
             SetKilling(true);
@@ -1953,7 +1986,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 // Не вставая: бот не двигается, анимация - плавным переходом из "тянет руки", вид игрока за
                 // ReachPullDuration переезжает в его глаза в ней, тело - под них.
                 PlayAction(killClip.AnimatorState, 0f, NpcStateId.Perform);
-                PlayAnimationSound("Kill");
+                PlayKillSound(killClip);
                 SetKilling(true);
                 SetPose(seatedPosition, seatedRotation, 0f);
                 PlayerCapture.AttachView(killEye, m_Definition.ReachPullDuration);
@@ -1964,7 +1997,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 // Убийство от первого лица, как на витрине: в этот же кадр бот стоит перед игроком лицом к нему, анимация
                 // идёт с первого кадра без перехода, камера игрока - сразу в его глазах в ней.
                 PlayAction(killClip.AnimatorState, 0f, NpcStateId.Perform);
-                PlayAnimationSound("Kill");
+                PlayKillSound(killClip);
                 SetKilling(true);
                 SnapToPlayer(killClip.Distance);
                 PlayKillClipFromStart(killClip.AnimatorState);
@@ -2033,7 +2066,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         {
             clip = default;
             eye = null;
-            var profile = CurrentProfile;
+            var profile = CurrentAnimations;
 
             if (profile == null || m_Animator == null || !profile.HasKillClips)
             {
@@ -2056,21 +2089,22 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         }
 
         /// <summary>
-        /// Анимация убийства не вставая из профиля (NpcAnimationSoundProfileSO.ReachKill) и кость глаз игрока в скелете бота.
-        /// False - анимации нет или в скелете нет такой кости.
+        /// Анимация убийства не вставая из профиля (INpcReachKillAnimation) и кость глаз игрока в скелете бота.
+        /// False - анимации нет, она выключена в профиле или в скелете нет такой кости.
         /// </summary>
         private bool TryGetReachKillClip(out NpcKillClip clip, out Transform eye)
         {
             clip = default;
             eye = null;
-            var profile = CurrentProfile;
+            var profile = CurrentAnimations;
+            var reachKill = profile is INpcReachKillAnimation animations ? animations.ReachKill : default;
 
-            if (profile == null || m_Animator == null || !profile.HasReachKill)
+            if (m_Animator == null || !reachKill.IsUsed)
             {
                 return false;
             }
 
-            clip = profile.ReachKill;
+            clip = reachKill;
             eye = FindChild(m_Animator.transform, profile.KillEyeBone);
 
             if (eye == null)
@@ -2115,9 +2149,9 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         /// <summary>
         /// Ни одной отмеченной анимации убийства не хватает места - берётся та, где места больше всего: путь головы игрока
-        /// заходит за стену или мебель меньше всех. False - отмеченных анимаций в профиле нет.
+        /// заходит за стену или мебель меньше всех. False - отмеченных анимаций в профиле нет (или они там выключены).
         /// </summary>
-        private bool TryGetRoomiestKillClip(NpcAnimationSoundProfileSO profile, out NpcKillClip clip)
+        private bool TryGetRoomiestKillClip(NpcAnimationProfileSO profile, out NpcKillClip clip)
         {
             clip = default;
             bool isFound = false;
@@ -2126,7 +2160,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
             foreach (var candidate in profile.KillClips)
             {
-                if (string.IsNullOrEmpty(candidate.AnimatorState) || !IsKillAnimationChosen(candidate.AnimatorState))
+                if (!candidate.IsUsed || !IsKillAnimationChosen(candidate.AnimatorState))
                 {
                     continue;
                 }
@@ -2370,8 +2404,22 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         }
 
         /// <summary>
-        /// Анимация (триггер аниматора) и звук по ключу из профиля текущего облика/типа бота.
-        /// Если записи с таким ключом нет, но в контроллере аниматора есть триггер с именем ключа - сработает он.
+        /// Звук убийства: свои дорожки анимации; их нет - общее действие 'Kill' из профиля звуков.
+        /// </summary>
+        private void PlayKillSound(NpcKillClip clip)
+        {
+            if (NpcActionSound.HasAny(clip.Sounds))
+            {
+                m_Audio?.PlayAction(clip.Sounds);
+                return;
+            }
+
+            PlayAnimationSound("Kill");
+        }
+
+        /// <summary>
+        /// Анимация и звук по ключу из профилей текущего облика/типа бота.
+        /// Ключа нет в профиле анимаций, но в контроллере аниматора есть триггер или состояние с именем ключа - сыграет оно.
         /// </summary>
         public void PlayAnimationSound(string key)
         {
@@ -2380,10 +2428,9 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return;
             }
 
-            var profile = CurrentProfile;
-            NpcAnimationSoundEntry entry = default;
-            bool hasEntry = profile != null && profile.TryGet(key, out entry);
-            string trigger = hasEntry && !string.IsNullOrEmpty(entry.AnimatorTrigger) ? entry.AnimatorTrigger : key;
+            var animations = CurrentAnimations;
+            var sounds = CurrentSounds;
+            string state = animations != null ? animations.GetAnimatorState(key) : key;
 
             if (m_StateMachine == null)
             {
@@ -2391,11 +2438,25 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 m_AnimatorDriver.Bind(m_Animator);
             }
 
-            m_AnimatorDriver.TrySetTrigger(trigger);
+            m_AnimatorDriver.TrySetTrigger(state);
 
-            if (hasEntry)
+            if (sounds != null && sounds.TryGetAction(key, out var action))
             {
-                m_Audio?.PlayAction(entry);
+                m_Audio?.PlayAction(action);
+            }
+        }
+
+        /// <summary>
+        /// Только звук по ключу из профиля звуков, без аниматора: анимацию вызывающий уже запустил сам (проход проёма, перелаз).
+        /// startTime - с какой секунды клипа анимация началась, звук сдвигается на столько же. Ключа в профиле нет - тишина.
+        /// </summary>
+        public void PlayActionSound(string key, float startTime = 0f)
+        {
+            var sounds = CurrentSounds;
+
+            if (!string.IsNullOrEmpty(key) && sounds != null && sounds.TryGetAction(key, out var action))
+            {
+                m_Audio?.PlayAction(action, startTime);
             }
         }
 

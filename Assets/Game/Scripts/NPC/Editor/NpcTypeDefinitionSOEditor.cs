@@ -21,7 +21,8 @@ namespace Game.Scripts.NPC.Editor
             if (Section("Общее", "general"))
             {
                 Field("m_TypeName", "Название типа");
-                Field("m_AnimationSoundProfile", "Анимации и звуки (профиль)");
+                Field("m_AnimationProfile", "Анимации (профиль)");
+                Field("m_SoundProfile", "Звуки (профиль)");
             }
 
             if (Section("Обзор", "view"))

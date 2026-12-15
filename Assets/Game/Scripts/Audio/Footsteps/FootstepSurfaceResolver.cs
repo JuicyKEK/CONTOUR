@@ -7,13 +7,21 @@ namespace Game.Scripts.Audio.Footsteps
     /// Поверхность под коллайдером с запоминанием: поиск (GetComponentInParent, материалы) идёт один раз на коллайдер,
     /// дальше - одно обращение к словарю по id коллайдера. Кеш сбрасывается, если поверхность сменили на лету
     /// (<see cref="FootstepSurface.SetSurface"/>) или в нём накопилось слишком много записей (выгруженные локации).
+    /// Если у метки коллайдера есть объёмы (<see cref="FootstepSurface.HasAreas"/>), запоминается метка, а поверхность
+    /// берётся по точке шага.
     /// </summary>
     public sealed class FootstepSurfaceResolver
     {
+        private struct Entry
+        {
+            public FootstepSurface AreaMarker;
+            public FootstepSurfaceSO Surface;
+        }
+
         private const int MaxCacheSize = 4096;
 
         private readonly FootstepSurfaceLibrarySO m_Library;
-        private readonly Dictionary<int, FootstepSurfaceSO> m_Cache = new();
+        private readonly Dictionary<int, Entry> m_Cache = new();
         private int m_CacheVersion;
 
         public FootstepSurfaceResolver(FootstepSurfaceLibrarySO library)
@@ -24,7 +32,7 @@ namespace Game.Scripts.Audio.Footsteps
 
         public FootstepSurfaceSO Default => m_Library != null ? m_Library.DefaultSurface : null;
 
-        public FootstepSurfaceSO Resolve(Collider collider)
+        public FootstepSurfaceSO Resolve(Collider collider, Vector3 point)
         {
             if (collider == null)
             {
@@ -39,41 +47,46 @@ namespace Game.Scripts.Audio.Footsteps
 
             int id = collider.GetInstanceID();
 
-            if (m_Cache.TryGetValue(id, out var surface))
+            if (!m_Cache.TryGetValue(id, out var entry))
             {
-                return surface;
+                entry = Find(collider);
+                m_Cache[id] = entry;
             }
 
-            surface = Find(collider) ?? Default;
-            m_Cache[id] = surface;
-            return surface;
+            var surface = entry.AreaMarker != null ? entry.AreaMarker.GetSurface(point) : entry.Surface;
+            return surface != null ? surface : Default;
         }
 
-        private FootstepSurfaceSO Find(Collider collider)
+        private Entry Find(Collider collider)
         {
             var marker = collider.GetComponentInParent<FootstepSurface>();
 
+            if (marker != null && marker.HasAreas)
+            {
+                return new Entry { AreaMarker = marker };
+            }
+
             if (marker != null && marker.Surface != null)
             {
-                return marker.Surface;
+                return new Entry { Surface = marker.Surface };
             }
 
             if (m_Library == null)
             {
-                return null;
+                return default;
             }
 
             if (m_Library.TryGet(collider.sharedMaterial, out var byPhysics))
             {
-                return byPhysics;
+                return new Entry { Surface = byPhysics };
             }
 
             if (collider.TryGetComponent(out Renderer renderer) && m_Library.TryGet(renderer.sharedMaterial, out var byMaterial))
             {
-                return byMaterial;
+                return new Entry { Surface = byMaterial };
             }
 
-            return null;
+            return default;
         }
     }
 }

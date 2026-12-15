@@ -1,12 +1,13 @@
 using Game.Scripts.NPC.Runtime.Controllers;
 using Game.Scripts.NPC.Runtime.Data;
+using Game.Scripts.NPC.Runtime.Interfaces;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace Game.Scripts.NPC.Runtime.Core
 {
     /// <summary>
-    /// Перелезание бота по связи NavMesh (NpcClimbLink + NpcAnimationSoundProfileSO, "Перелезание по связи NavMesh").
+    /// Перелезание бота по связи NavMesh (NpcClimbLink + INpcClimbAnimations профиля анимаций).
     /// Агент дошёл до связи перелезания и встал (сам он по ней не идёт): бот доворачивается так, чтобы анимация привела
     /// его ровно в другой конец связи, аниматор играет её с первого кадра, тело идёт так, как в анимации - корень объекта
     /// стоит на месте начала, капсула бота идёт под костью тела. В конце анимации бот сразу стоит там, где она его оставила,
@@ -68,9 +69,9 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// Агент бота под его профиль: без анимаций перелезания области связей перелезания убираются из его Area Mask - он их
         /// обходит. С анимациями - ничего не меняется: по связи перелезания агент не идёт сам (это решается на ходу, в TryStart).
         /// </summary>
-        public void Bind(NavMeshAgent agent, NpcAnimationSoundProfileSO profile)
+        public void Bind(NavMeshAgent agent, INpcClimbAnimations animations)
         {
-            if (agent == null || profile != null && profile.HasClimbClips)
+            if (agent == null || animations != null && animations.HasClimbClips)
             {
                 return;
             }
@@ -86,11 +87,11 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// <summary>
         /// Начать перелезание, если агент встал на связь перелезания и в профиле бота есть её анимация. true - началось.
         /// </summary>
-        public bool TryStart(NpcBlackboard blackboard, NpcAnimationSoundProfileSO profile, NpcAnimatorDriver animator)
+        public bool TryStart(NpcBlackboard blackboard, INpcClimbAnimations animations, NpcAnimatorDriver animator)
         {
             var agent = blackboard.Agent;
 
-            if (profile == null || !profile.HasClimbClips || !NpcNavigation.IsReady(agent))
+            if (animations == null || !animations.HasClimbClips || !NpcNavigation.IsReady(agent))
             {
                 return false;
             }
@@ -123,7 +124,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             string state = isForward ? link.ForwardClip : link.BackClip;
 
-            if (!profile.TryGetClimbClip(state, out var clip))
+            if (!animations.TryGetClimbClip(state, out var clip))
             {
                 Debug.LogWarning($"[NPC] {blackboard.Self.name}: в профиле нет анимации перелезания '{state}' для связи " +
                                  $"'{link.name}' - бот переходит её сразу.", blackboard.Self);
@@ -169,6 +170,7 @@ namespace Game.Scripts.NPC.Runtime.Core
                 m_BeginFrame = Time.frameCount;
                 m_BodyStart = BodyLocal(self);
                 animator.TrySetTrigger(m_Clip.AnimatorState, 0f, AnimatorFadeSeconds);
+                blackboard.Controller.PlayActionSound(m_Clip.AnimatorState); // звук перелаза по имени клипа
                 blackboard.Controller.LogDebug($"перелезает ({m_Clip.AnimatorState})");
                 return;
             }

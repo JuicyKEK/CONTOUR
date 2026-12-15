@@ -17633,6 +17633,7 @@ GameObject:
   - component: {fileID: 963414163}
   - component: {fileID: 963414165}
   - component: {fileID: 963414164}
+  - component: {fileID: 963414166}
   m_Layer: 0
   m_Name: Factory_modularKit_35 (1)
   m_TagString: Untagged
@@ -17714,6 +17715,20 @@ MeshFilter:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 963414162}
   m_Mesh: {fileID: -8917175554039658473, guid: f1737002de5b9d44cb5f9a84bd1d24ec, type: 3}
+--- !u!114 &963414166
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 963414162}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0e7ae6caee5b034f8e01473f62f6300, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Audio.Footsteps.FootstepSurface
+  m_Surface: {fileID: 11400000, guid: 90b41262d30c9e8469aab53154f31bd3, type: 2}
+  m_Areas: []
 --- !u!1 &967495447
 GameObject:
   m_ObjectHideFlags: 0
@@ -18174,6 +18189,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 1001559783}
+  - component: {fileID: 1001559784}
   m_Layer: 0
   m_Name: Location
   m_TagString: Untagged
@@ -18198,6 +18214,32 @@ Transform:
   - {fileID: 310150041}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1001559784
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1001559782}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0e7ae6caee5b034f8e01473f62f6300, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Audio.Footsteps.FootstepSurface
+  m_Surface: {fileID: 11400000, guid: bdb9611054e26c64cbc8dc1a06b37f5d, type: 2}
+  m_Areas:
+  - Name: Metal_MainArea_FloorPlate_1
+    Center: {x: -2.277, y: 0.15, z: -2.503}
+    Size: {x: 3.1434255, y: 0.9, z: 0.9848233}
+    Surface: {fileID: 11400000, guid: 90b41262d30c9e8469aab53154f31bd3, type: 2}
+  - Name: Metal_MainArea_FloorPlate_2
+    Center: {x: -2.277, y: 0.15, z: -5.504}
+    Size: {x: 3.1434255, y: 0.9, z: 0.9848233}
+    Surface: {fileID: 11400000, guid: 90b41262d30c9e8469aab53154f31bd3, type: 2}
+  - Name: Metal_MainArea_FloorGrate_Trap
+    Center: {x: -1.8899999, y: 0.15, z: -4.002184}
+    Size: {x: 2.0302124, y: 0.9, z: 2.0308628}
+    Surface: {fileID: 11400000, guid: 90b41262d30c9e8469aab53154f31bd3, type: 2}
 --- !u!1 &1007850980
 GameObject:
   m_ObjectHideFlags: 0
@@ -28203,8 +28245,8 @@ AudioSource:
   serializedVersion: 4
   OutputAudioMixerGroup: {fileID: 0}
   m_audioClip: {fileID: 0}
-  m_Resource: {fileID: 8300000, guid: 386a5dba6be6de24cbbf85c18d227121, type: 3}
-  m_PlayOnAwake: 1
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
   m_Volume: 1
   m_Pitch: 1
   Loop: 1

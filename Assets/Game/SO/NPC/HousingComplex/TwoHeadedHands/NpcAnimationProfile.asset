@@ -1,0 +1,308 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c36a331bd3a34174b7368356d41a2849, type: 3}
+  m_Name: NpcAnimationProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.TwoHeadedAnimationProfileSO
+  m_Controller: {fileID: 9100000, guid: 473739946f2067c4f879d3b3498d3483, type: 2}
+  m_Actions:
+  - Key: Roar
+    AnimatorState: Scream
+  - Key: Knock
+    AnimatorState: Door_Bash
+  - Key: DoorLockedTry
+    AnimatorState: Door_Bash
+  m_DoorwayClips:
+  - Clip: {fileID: -7687749254438512817, guid: 28ff8b320e8af154aa24218bf8929447, type: 3}
+    Run: 0
+    StartDistance: 2.08
+    Travel: 3.678
+    Progress:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 1.1049453
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.4157933
+        value: 0.45942888
+        inSlope: 1.1049453
+        outSlope: 0.77345556
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 0.73563683
+        value: 0.70681363
+        inSlope: 0.77345556
+        outSlope: 1.1090288
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 1.1090288
+        outSlope: 0
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  - Clip: {fileID: 2361974857816804929, guid: 28ff8b320e8af154aa24218bf8929447, type: 3}
+    Run: 1
+    StartDistance: 1.637
+    Travel: 3.782
+    Progress:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 1
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      - serializedVersion: 3
+        time: 1
+        value: 1
+        inSlope: 1
+        outSlope: 0
+        tangentMode: 69
+        weightedMode: 0
+        inWeight: 0
+        outWeight: 0
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+  m_KillClips:
+  - Clip: {fileID: 6177976013230545052, guid: 28ff8b320e8af154aa24218bf8929447, type: 3}
+    Use: 1
+    FadeAt: 4.9
+    Distance: 0.81
+    EndOffset: {x: -1.27, y: -0.44}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Sounds:
+    - Clip: {fileID: 8300000, guid: fb86be39db43db84c9dc2bb75ea1be1f, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Clip: {fileID: -6948009422221677534, guid: 28ff8b320e8af154aa24218bf8929447, type: 3}
+    Use: 1
+    FadeAt: 4.6
+    Distance: 0.65
+    EndOffset: {x: 0, y: -0.04}
+    Darkness:
+      serializedVersion: 2
+      m_Curve:
+      - serializedVersion: 3
+        time: 0
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 2.8
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 2.9
+        value: 0.25
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.1
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.25
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.35
+        value: 0.35
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.57
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.7
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 3.8
+        value: 0.45
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 4.05
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 4.24
+        value: 0
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 4.31
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      - serializedVersion: 3
+        time: 5.6
+        value: 1
+        inSlope: 0
+        outSlope: 0
+        tangentMode: 137
+        weightedMode: 3
+        inWeight: 0.33333334
+        outWeight: 0.33333334
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Sounds:
+    - Clip: {fileID: 8300000, guid: ccfbd352f0da5f94cb7db06fdecd4b1b, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Clip: {fileID: -5137632454875851012, guid: 28ff8b320e8af154aa24218bf8929447, type: 3}
+    Use: 1
+    FadeAt: 4.6
+    Distance: 0.81
+    EndOffset: {x: 1.36, y: 0.06}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 35a78bc06bbca6349b0dfb19ef39720d, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  m_KillEyeBone: PlayerEye
+  m_ClimbClips:
+  - Clip: {fileID: 8335227913866919729, guid: 28ff8b320e8af154aa24218bf8929447, type: 3}
+    EndOffset: {x: 0.95, y: 1.72}
+    EndHeight: 0
+    EndTurn: 22.5
+    ExitState: Run
+    BodyBone: Hips
+  - Clip: {fileID: -2725519558358232812, guid: 28ff8b320e8af154aa24218bf8929447, type: 3}
+    EndOffset: {x: -0.544, y: 1.888}
+    EndHeight: 0
+    EndTurn: 45
+    ExitState: Run
+    BodyBone: Hips
+  - Clip: {fileID: 53231185057919919, guid: 28ff8b320e8af154aa24218bf8929447, type: 3}
+    EndOffset: {x: -6.905, y: 1.253}
+    EndHeight: 3.96
+    EndTurn: -112.5
+    ExitState: Run
+    BodyBone: Hips
+  - Clip: {fileID: 7595989020035810428, guid: 28ff8b320e8af154aa24218bf8929447, type: 3}
+    EndOffset: {x: 3.8, y: 5.9}
+    EndHeight: -3.96
+    EndTurn: 135
+    ExitState: Run
+    BodyBone: Hips
+  m_RunClipSpeed: 2.909

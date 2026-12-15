@@ -1,0 +1,93 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00a7832133a54f9eb49ccecc3924fd80, type: 3}
+  m_Name: NpcAnimationProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.NpcAnimationProfileSO
+  m_Controller: {fileID: 9100000, guid: 8c0c595336b2d9345b921c6259a916e6, type: 2}
+  m_Actions:
+  - Key: Threaten
+    AnimatorState: Idle
+  - Key: Roar
+    AnimatorState: Scream
+  - Key: Knock
+    AnimatorState: Door_Bash
+  - Key: DoorLockedTry
+    AnimatorState: Door_Bash
+  m_DoorwayClips: []
+  m_KillClips:
+  - Clip: {fileID: -4160622264616222487, guid: 1e4fa3d3a9349ee42b24f21416429c91, type: 3}
+    Use: 1
+    FadeAt: 4.7
+    Distance: 0.83
+    EndOffset: {x: 0, y: -0.93}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Sounds:
+    - Clip: {fileID: 8300000, guid: fd8babc6faaebfb49864ab0aa42748fc, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Clip: {fileID: -9019585996797507608, guid: 1e4fa3d3a9349ee42b24f21416429c91, type: 3}
+    Use: 1
+    FadeAt: 5.6
+    Distance: 0.7
+    EndOffset: {x: -0.21, y: 0.52}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 61f16c9afec6098429c753e51b0e4a46, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Clip: {fileID: 8045051969274093214, guid: 1e4fa3d3a9349ee42b24f21416429c91, type: 3}
+    Use: 1
+    FadeAt: 5.1
+    Distance: 0.88
+    EndOffset: {x: 0.07, y: -0.06}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 14f26f378c67eb2478f817821e7c59d0, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  m_KillEyeBone: PlayerEye
