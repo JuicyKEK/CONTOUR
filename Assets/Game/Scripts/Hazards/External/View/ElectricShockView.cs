@@ -432,7 +432,7 @@ namespace Game.Scripts.Hazards.External.View
 
             var canvas = root.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = short.MaxValue - 1;
+            canvas.sortingOrder = short.MaxValue - 2;
 
             m_Flash = root.GetComponent<CanvasGroup>();
             m_Flash.alpha = 0f;

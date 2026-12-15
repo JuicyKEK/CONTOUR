@@ -10,6 +10,9 @@ namespace Game.Scripts.ItemInspection.Controllers
     /// показывается осмотр (<see cref="IItemInspection"/>), а сам подбор (Interact предмета - в инвентарь, в кассеты...)
     /// выполняется, когда предмет долетел. Следующие предметы того же типа подбираются сразу.
     ///
+    /// Если включено Can Refus Pickup, в окне осмотра две кнопки - "Взять" и "Отказаться". Отказался - предмет остаётся
+    /// на месте, подбора нет, и тип не считается осмотренным: при следующей попытке окно откроется снова.
+    ///
     /// Вешается на подбираемый предмет рядом с его IInteraction. PlayerInteractiveController спрашивает его перед
     /// взаимодействием (<see cref="IInteractionInterceptor"/>). Какие типы уже осмотрены, хранит ItemInspectionRegistry
     /// и сохраняет ItemInspectionSaveController - отдельно от инвентаря.
@@ -28,6 +31,8 @@ namespace Game.Scripts.ItemInspection.Controllers
         [SerializeField] private string m_DisplayName;
         [Tooltip("Включено - осматривается только первый предмет типа. Выключено - этот предмет осматривается при каждом подборе.")]
         [SerializeField] private bool m_OnlyFirstOfType = true;
+        [Tooltip("Включено - можно отказаться от подбора. Выключено - при интеракции предмет подбирается")]
+        [SerializeField] private bool m_CanRefusPickup = false;
 
         [Inject] private IItemInspection m_Inspection;
         [Inject] private IItemInspectionRegistry m_Registry;
@@ -66,14 +71,20 @@ namespace Game.Scripts.ItemInspection.Controllers
             m_FlyTargetSource ??= GetComponent<IItemInspectionFlyTargetSource>();
             Transform flyTarget = m_FlyTargetSource?.GetFlyTarget();
 
-            if (!m_Inspection.TryInspect(gameObject, string.IsNullOrEmpty(displayName) ? typeKey : displayName,
-                    flyTarget, proceed))
+            if (string.IsNullOrEmpty(displayName))
             {
-                return false;
+                displayName = typeKey;
             }
 
-            m_Registry?.MarkInspected(typeKey);
-            return true;
+            Action onAccepted = () =>
+            {
+                m_Registry?.MarkInspected(typeKey);
+                proceed();
+            };
+
+            return m_CanRefusPickup
+                ? m_Inspection.TryInspectWithChoice(gameObject, displayName, flyTarget, onAccepted)
+                : m_Inspection.TryInspect(gameObject, displayName, flyTarget, onAccepted);
         }
 
         private void GetInfo(out string typeKey, out string displayName)

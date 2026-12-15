@@ -224,7 +224,8 @@ namespace Game.Scripts.NPC.Runtime.Core
             var root = new GameObject("NpcDeathFade");
             var canvas = root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = short.MaxValue;
+            // Выше - только снимок окна осмотра (HandsBouquetSeam).
+            canvas.sortingOrder = short.MaxValue - 1;
 
             s_Vignette = Stretch(new GameObject("Vignette", typeof(RectTransform), typeof(RawImage)), root).GetComponent<RawImage>();
             s_Vignette.color = Color.white;
