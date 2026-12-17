@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using DG.Tweening;
 using JuicyDI;
 using JuicyDI.Attributes;
@@ -8,9 +8,8 @@ using UnityEngine;
 namespace Game.Scripts.ShopMiniGame.View
 {
     /// <summary>
-    /// Свет магазина в мини-игре: на нагнетании (Suspense) лампы мигают через случайные промежутки, в темноте (Blackout)
-    /// гаснут, после победы или поражения мигают и загораются снова. Само мигание и выключение - LightBlinkController на
-    /// группах ламп (TurnOn - мигнуть и загореться, TurnOff - погаснуть); здесь только когда.
+    /// Во время затемнения поднимает потолок только при проигрыше.
+    /// После победы включает обычный свет, после поражения оставляет аварийный.
     /// </summary>
     [JDIMonoController]
     public class ShopLightingView : MonoBehaviour, ISequence
@@ -21,10 +20,26 @@ namespace Game.Scripts.ShopMiniGame.View
         [Tooltip("Через сколько секунд лампы мигают на нагнетании: случайно от X до Y.")]
         [SerializeField] private Vector2 m_SuspenseBlinkInterval = new(0.4f, 1.2f);
 
+        [Header("Зал магазина")]
+        [SerializeField] private Transform m_Ceiling;
+        [SerializeField] private Transform m_SuspendedFixtures;
+        [SerializeField] private GameObject m_LitTubes;
+        [Tooltip("Лампа из общей группы. По ней синхронизируется свечение трубок при мигании.")]
+        [SerializeField] private Light m_TubeLight;
+        [SerializeField] private GameObject m_Emergency;
+        [SerializeField] private GameObject m_UpperHall;
+        [SerializeField, Min(0)] private float m_LiftHeight = 6.4f;
+        [SerializeField, Min(0)] private float m_LiftSeconds = 1.35f;
+
         [Inject] private IShopMiniGame m_MiniGame;
 
         private readonly CompositeDisposable m_Disposables = new();
         private Tween m_BlinkTween;
+        private Tween m_LiftTween;
+        private Vector3 m_InitialCeiling;
+        private Vector3 m_InitialFixtures;
+        private float m_Lift;
+        private bool m_Raised;
 
         public void MethodInit()
         {
@@ -32,31 +47,97 @@ namespace Game.Scripts.ShopMiniGame.View
 
         public void MethodStart()
         {
-            // Текущую стадию пропускаем: выигранная из сохранения игра не мигает светом при загрузке.
+            if (m_Ceiling != null)
+            {
+                m_InitialCeiling = m_Ceiling.localPosition;
+            }
+
+            if (m_SuspendedFixtures != null)
+            {
+                m_InitialFixtures = m_SuspendedFixtures.localPosition;
+            }
+
+            // При восстановлении состояния не воспроизводим вспышку или подъём повторно.
+            ApplyPhase(m_MiniGame.Phase.CurrentValue, true);
             m_MiniGame.Phase
                 .Skip(1)
-                .Subscribe(OnPhaseChanged)
+                .Subscribe(phase => ApplyPhase(phase, false))
                 .AddTo(m_Disposables);
         }
 
-        private void OnPhaseChanged(ShopMiniGamePhase phase)
+        private void ApplyPhase(ShopMiniGamePhase phase, bool initial)
         {
             m_BlinkTween?.Kill();
+            m_BlinkTween = null;
 
-            switch (phase)
+            bool blackout = phase == ShopMiniGamePhase.Blackout;
+            bool lost = phase == ShopMiniGamePhase.Lost;
+            bool raise = lost || (blackout && m_MiniGame.Outcome.CurrentValue == ShopMiniGameOutcome.Lost);
+
+            if (blackout || lost)
             {
-                case ShopMiniGamePhase.Suspense:
-                    ScheduleBlink();
-                    break;
+                TurnOffAll();
+            }
 
-                case ShopMiniGamePhase.Blackout:
-                    TurnOffAll();
-                    break;
+            SetActive(m_LitTubes, !blackout && !lost);
+            SetActive(m_Emergency, lost);
+            SetActive(m_UpperHall, raise);
 
-                case ShopMiniGamePhase.Won:
-                case ShopMiniGamePhase.Lost:
-                    ForEachGroup(group => group.TurnOn());
-                    break;
+            if (initial || raise != m_Raised)
+            {
+                m_Raised = raise;
+                m_LiftTween?.Kill();
+                m_LiftTween = null;
+                if (raise && !initial && m_LiftSeconds > 0f)
+                {
+                    m_LiftTween = DOTween.To(() => m_Lift, SetLift, m_LiftHeight, m_LiftSeconds)
+                        .SetEase(Ease.InOutSine);
+                }
+                else
+                {
+                    SetLift(raise ? m_LiftHeight : 0f);
+                }
+            }
+
+            if (phase == ShopMiniGamePhase.Suspense)
+            {
+                ScheduleBlink();
+            }
+            else if (phase == ShopMiniGamePhase.Won && !initial)
+            {
+                ForEachGroup(group => group.TurnOn());
+            }
+        }
+
+        private void LateUpdate()
+        {
+            // LightBlinkController меняет Light.enabled в корутине.
+            if (m_TubeLight != null)
+            {
+                SetActive(m_LitTubes, m_TubeLight.isActiveAndEnabled);
+            }
+        }
+
+        private static void SetActive(GameObject target, bool active)
+        {
+            if (target != null && target.activeSelf != active)
+            {
+                target.SetActive(active);
+            }
+        }
+
+        private void SetLift(float height)
+        {
+            m_Lift = height;
+            Vector3 offset = Vector3.up * height;
+            if (m_Ceiling != null)
+            {
+                m_Ceiling.localPosition = m_InitialCeiling + offset;
+            }
+
+            if (m_SuspendedFixtures != null)
+            {
+                m_SuspendedFixtures.localPosition = m_InitialFixtures + offset;
             }
         }
 
@@ -98,6 +179,7 @@ namespace Game.Scripts.ShopMiniGame.View
         private void OnDestroy()
         {
             m_BlinkTween?.Kill();
+            m_LiftTween?.Kill();
             m_Disposables.Dispose();
         }
     }
