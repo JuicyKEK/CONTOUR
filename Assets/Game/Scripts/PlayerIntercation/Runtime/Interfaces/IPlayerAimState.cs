@@ -1,4 +1,5 @@
-﻿using R3;
+﻿using Game.Scripts.Inventory;
+using R3;
 
 namespace Game.Scripts.Player.Runtime.Interfaces
 {
@@ -9,5 +10,8 @@ namespace Game.Scripts.Player.Runtime.Interfaces
     public interface IPlayerAimState
     {
         ReadOnlyReactiveProperty<bool> IsAimingAtInteractable { get; }
+
+        // На что именно наведён прицел; null - ни на что.
+        ReadOnlyReactiveProperty<IInteraction> AimTarget { get; }
     }
 }

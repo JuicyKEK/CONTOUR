@@ -42,7 +42,7 @@ namespace Game.Scripts.NPC.Runtime.States
             return null;
         }
 
-        private void RecalculateFleeDestination(NpcBlackboard blackboard)
+        protected virtual void RecalculateFleeDestination(NpcBlackboard blackboard)
         {
             if (blackboard.PlayerTransform == null)
             {

@@ -30,7 +30,7 @@ namespace Game.Scripts.InfectionZone.External.Controllers
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(15)]
-    public class InfectionZoneSaveController : MonoBehaviour, IInfectionZoneSaveService, ISaveParticipant, ISequence
+    public class InfectionZoneSaveController : MonoBehaviour, IInfectionZoneSaveService, IInfectionLevelQuery, ISaveParticipant, ISequence
     {
         [Tooltip("Имя JSON-файла сохранения зон (лежит в Application.persistentDataPath/Saves).")]
         [SerializeField] private string m_FileName = "infection_zones.json";
@@ -141,6 +141,26 @@ namespace Game.Scripts.InfectionZone.External.Controllers
             }
 
             return true;
+        }
+
+        public bool TryGetLevel(string zoneId, out float level)
+        {
+            level = 0f;
+
+            if (string.IsNullOrEmpty(zoneId))
+            {
+                return false;
+            }
+
+            var zone = m_Registry != null ? m_Registry.GetZone(zoneId) : null;
+
+            if (zone != null)
+            {
+                level = zone.InfectionLevel.CurrentValue;
+                return true;
+            }
+
+            return m_SavedLevels.TryGetValue(zoneId, out level);
         }
 
         [ContextMenu("Delete Save")]

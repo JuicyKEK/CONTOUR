@@ -82,6 +82,9 @@ public class LightBlinkController : MonoBehaviour
     [ContextMenu("TurnOff")]
     public void TurnOff()
     {
+        // Мигание (TurnOn) могло ещё идти: в конце оно включает лампы - сначала остановить его.
+        StopAllCoroutines();
+
         foreach (var light in _lightObjects)
         {
             light.enabled = false;

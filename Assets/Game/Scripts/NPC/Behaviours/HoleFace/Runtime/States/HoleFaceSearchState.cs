@@ -1,0 +1,59 @@
+﻿using Game.Scripts.NPC.Runtime.Core;
+using Game.Scripts.NPC.Runtime.Interfaces;
+using Game.Scripts.NPC.Runtime.States;
+
+namespace Game.Scripts.NPC.Behaviours.HoleFace
+{
+    /// <summary>
+    /// Поиск HoleFace (подменяет стандартный Search) - тот же поиск вокруг места, где бот видел игрока (точки в радиусе
+    /// поиска, осмотр на каждой), в двух видах:
+    ///  - после погони (бот агрессивен): увидел игрока - снова погоня; не видел его LoseAfterSeconds секунд - потерял:
+    ///    агрессия снимается, бот бежит туда, где видел игрока последним (GoToLastSeen: осмотр, потом спокойный поиск);
+    ///  - спокойный (тщательный обход небольшой области): CalmSearchSeconds секунд, потом обычный обход; увидел игрока -
+    ///    как при встрече (INpcPlayerCheck).
+    /// </summary>
+    public class HoleFaceSearchState : NpcSearchState
+    {
+        private readonly INpcPlayerCheck m_Check;
+        private readonly float m_CalmSearchSeconds;
+        private readonly float m_LoseAfterSeconds;
+
+        public HoleFaceSearchState(INpcPlayerCheck check, float calmSearchSeconds, float loseAfterSeconds)
+        {
+            m_Check = check;
+            m_CalmSearchSeconds = calmSearchSeconds;
+            m_LoseAfterSeconds = loseAfterSeconds;
+        }
+
+        public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
+        {
+            if (blackboard.IsAggressive && blackboard.TimeSincePlayerLastSeen >= m_LoseAfterSeconds)
+            {
+                blackboard.Controller.SetAggressive(false);
+                blackboard.Controller.LogDebug($"не видел игрока {m_LoseAfterSeconds:0.#} с - потерял");
+                return NpcStateId.GoToLastSeen;
+            }
+
+            return base.Tick(blackboard, deltaTime);
+        }
+
+        protected override NpcStateId? ReactToPlayer(NpcBlackboard blackboard)
+        {
+            return blackboard.IsAggressive
+                ? base.ReactToPlayer(blackboard)
+                : NpcPlayerCheckReaction.OnPlayerSeen(blackboard, m_Check);
+        }
+
+        // Спокойный поиск - тоже поиск (стандартный ищет, только пока бот агрессивен).
+        protected override bool KeepsSearching(NpcBlackboard blackboard)
+        {
+            return true;
+        }
+
+        // После погони ищет, пока не потеряет игрока (LoseAfterSeconds), а не по времени.
+        protected override float LocalSearchDuration(NpcBlackboard blackboard)
+        {
+            return blackboard.IsAggressive ? float.MaxValue : m_CalmSearchSeconds;
+        }
+    }
+}

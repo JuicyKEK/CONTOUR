@@ -70,7 +70,7 @@ namespace Game.Scripts.NPC.Runtime.States
             blackboard.Controller.PlayAnimationSound("Patrol");
         }
 
-        public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
+        protected virtual NpcStateId? ReactToPlayer(NpcBlackboard blackboard)
         {
             // Агрессия не вставая (монстр в ванне) - вместо шипения и погони тянет руки.
             if (blackboard.IsThreatening)
@@ -81,6 +81,18 @@ namespace Game.Scripts.NPC.Runtime.States
             if (blackboard.IsAggressive && blackboard.CanSeePlayer)
             {
                 return blackboard.Definition.SeatedAggression ? NpcStateId.Reach : NpcStateId.Chase;
+            }
+
+            return null;
+        }
+
+        public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
+        {
+            var reaction = ReactToPlayer(blackboard);
+
+            if (reaction.HasValue)
+            {
+                return reaction;
             }
 
             // Незацикленный маршрут уже пройден до конца - просто стоим,

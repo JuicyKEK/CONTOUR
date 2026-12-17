@@ -358,6 +358,12 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_StateMachine.Register(new NpcRoarState());
             m_StateMachine.Register(new NpcReachState());
             m_StateMachine.Register(new NpcGuardState());
+
+            foreach (var provider in GetComponents<INpcStateProvider>())
+            {
+                provider.RegisterStates(m_StateMachine, m_Blackboard);
+            }
+
             m_StateMachine.StateChanged += OnStateChanged;
             m_StateMachine.Start(m_InitialState);
         }
@@ -1738,7 +1744,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             ChangeForm(formKey);
         }
 
-        private void ForceState(NpcStateId stateId)
+        public void ForceState(NpcStateId stateId)
         {
             if (IsCommandLocked(stateId.ToString()))
             {

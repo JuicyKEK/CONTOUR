@@ -56,19 +56,44 @@ namespace Game.Scripts.NPC.Runtime.States
             PickNextPoint(blackboard);
         }
 
+        protected virtual NpcStateId? ReactToPlayer(NpcBlackboard blackboard)
+        {
+            if ((blackboard.IsAggressive || blackboard.IsHunting) && blackboard.CanSeePlayer)
+            {
+                return NpcStateId.Chase;
+            }
+
+            return null;
+        }
+
+        protected virtual bool KeepsSearching(NpcBlackboard blackboard)
+        {
+            return blackboard.IsAggressive || blackboard.IsHunting;
+        }
+
+        protected virtual float LocalSearchDuration(NpcBlackboard blackboard)
+        {
+            return blackboard.Definition.LocalSearchDuration;
+        }
+
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
         {
             if (blackboard.ChaseReentrySuppressTimer > 0f)
             {
                 blackboard.ChaseReentrySuppressTimer -= deltaTime;
             }
-            else if ((blackboard.IsAggressive || blackboard.IsHunting) && blackboard.CanSeePlayer)
+            else
             {
-                return NpcStateId.Chase;
+                var reaction = ReactToPlayer(blackboard);
+
+                if (reaction.HasValue)
+                {
+                    return reaction;
+                }
             }
 
             // Агрессию сняли (сюжет) - искать незачем.
-            if (!blackboard.IsAggressive && !blackboard.IsHunting)
+            if (!KeepsSearching(blackboard))
             {
                 blackboard.Controller.PrepareReturnToCalm();
                 return blackboard.CalmState;
@@ -153,7 +178,7 @@ namespace Game.Scripts.NPC.Runtime.States
         {
             var definition = blackboard.Definition;
 
-            if (m_Phase == Phase.Local && m_PhaseTime >= definition.LocalSearchDuration)
+            if (m_Phase == Phase.Local && m_PhaseTime >= LocalSearchDuration(blackboard))
             {
                 if (blackboard.ZoneInfectionLevel >= definition.ZoneSearchInfectionLevel)
                 {

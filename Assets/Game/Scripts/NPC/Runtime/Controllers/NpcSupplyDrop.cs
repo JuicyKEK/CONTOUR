@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using JuicyDI;
+using Game.Scripts.Utilities.Injection;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -70,7 +70,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                     var rotation = Quaternion.Euler(0f, UnityEngine.Random.Range(0f, 360f), 0f);
                     var supply = Instantiate(item.Prefab, position, rotation);
                     SceneManager.MoveGameObjectToScene(supply, gameObject.scene);
-                    Inject(supply);
+                    RuntimeInjection.InjectHierarchy(supply);
                     m_Dropped.Add(supply);
                 }
             }
@@ -89,24 +89,6 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             float angle = index * 2.4f;
             float radius = m_Spread * Mathf.Sqrt(index);
             return new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-        }
-
-        private static void Inject(GameObject supply)
-        {
-            var container = BinController.GetContext();
-
-            if (container == null)
-            {
-                return;
-            }
-
-            foreach (var behaviour in supply.GetComponentsInChildren<MonoBehaviour>(true))
-            {
-                if (behaviour != null)
-                {
-                    container.LateInjection(behaviour);
-                }
-            }
         }
     }
 }

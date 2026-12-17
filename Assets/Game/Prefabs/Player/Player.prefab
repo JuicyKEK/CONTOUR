@@ -2646,6 +2646,7 @@ GameObject:
   - component: {fileID: 5511121581717107168}
   - component: {fileID: 1949587649135102268}
   - component: {fileID: 1967224231170379569}
+  - component: {fileID: 4871620190075812995}
   m_Layer: 0
   m_Name: Player
   m_TagString: Player
@@ -2687,7 +2688,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   m_Camera: {fileID: 0}
-  m_RaycastDistance: 1.3
+  m_RaycastDistance: 1.5
   m_HoldReachMargin: 0.4
 --- !u!114 &8937629193170136071
 MonoBehaviour:
@@ -2937,6 +2938,18 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Player.External.View.PlayerGrabPullView
   m_Controller: {fileID: 4473587456081716355}
+--- !u!114 &4871620190075812995
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5659440458517913730}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 698ef53f65c5ad44c8438a8d07b8a4d5, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InputController.PlayerItemGazeController
 --- !u!1 &5813335771040159623
 GameObject:
   m_ObjectHideFlags: 0

@@ -27,14 +27,15 @@ namespace Game.Scripts.InputController
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(110)]
-    public class PlayerInteractiveController : MonoBehaviour, ISequence, IUpdateSequence, IPlayerControlHandle, IPlayerHoldState, IPlayerAimState
+    public class PlayerInteractiveController : MonoBehaviour, ISequence, IUpdateSequence, IPlayerControlHandle, IPlayerHoldState, IPlayerAimState,
+        IPlayerInteractor
     {
         [Inject] private IInputActions m_InputActions;
         [Inject] private PlayerInteractiveView m_PlayerInteractiveView;
         [Inject] private IPlayerYawLimit m_YawLimit;
 
         [SerializeField] private Camera m_Camera;
-        [SerializeField] private float m_RaycastDistance = 1.3f;
+        [SerializeField] private float m_RaycastDistance = 1.5f;
 
         [Tooltip("Начатое удержание E не прерывается, даже если объект ушёл из прицела, пока он не дальше дальности " +
                  "луча плюс этот запас, м (отошёл дальше - удержание закончилось).")]
@@ -47,11 +48,13 @@ namespace Game.Scripts.InputController
         private bool m_IsControlEnabled = true;
         private readonly List<IInteractionInterceptor> m_Interceptors = new();
         private readonly ReactiveProperty<bool> m_IsAimingAtInteractable = new(false);
+        private readonly ReactiveProperty<IInteraction> m_AimTarget = new();
         private readonly ReactiveProperty<bool> m_IsAimingAtHold = new(false);
         private readonly ReactiveProperty<bool> m_IsHolding = new(false);
         private readonly ReactiveProperty<float> m_HoldProgress = new(0f);
 
         public ReadOnlyReactiveProperty<bool> IsAimingAtInteractable => m_IsAimingAtInteractable;
+        public ReadOnlyReactiveProperty<IInteraction> AimTarget => m_AimTarget;
         public ReadOnlyReactiveProperty<bool> IsAimingAtHold => m_IsAimingAtHold;
         public ReadOnlyReactiveProperty<bool> IsHolding => m_IsHolding;
         public ReadOnlyReactiveProperty<float> HoldProgress => m_HoldProgress;
@@ -76,6 +79,7 @@ namespace Game.Scripts.InputController
                 EndHold();
                 m_CurrentInteractable = null;
                 m_IsAimingAtInteractable.Value = false;
+                m_AimTarget.Value = null;
                 m_IsAimingAtHold.Value = false;
                 m_PlayerInteractiveView.ShowInteractiveImage(false);
             }
@@ -112,6 +116,7 @@ namespace Game.Scripts.InputController
 
             m_CurrentInteractable = interactable;
             m_IsAimingAtInteractable.Value = m_CurrentInteractable != null;
+            m_AimTarget.Value = m_CurrentInteractable;
             m_PlayerInteractiveView.ShowInteractiveImage(m_CurrentInteractable != null);
         }
 
@@ -124,9 +129,28 @@ namespace Game.Scripts.InputController
 
             var interactable = m_CurrentInteractable;
 
-            // Объект может перехватить взаимодействие и показать что-то сам (осмотр предмета при первом подборе -
-            // InspectOnFirstPickup), тогда взаимодействие выполнится, когда он закончит. Первый перехвативший забирает
-            // взаимодействие.
+            if (RunInteraction(interactable))
+            {
+                StartHold(interactable);
+            }
+        }
+
+        /// <summary>
+        /// Взаимодействие с объектом тем же путём, что по кнопке E, но без прицела (<see cref="IPlayerInteractor"/>):
+        /// предмет из рук монстра после анимации - сразу окно подбора.
+        /// </summary>
+        public void InteractWith(IInteraction interactable)
+        {
+            RunInteraction(interactable);
+        }
+
+        /// <summary>
+        /// Объект может перехватить взаимодействие и показать что-то сам (осмотр предмета при первом подборе -
+        /// InspectOnFirstPickup), тогда взаимодействие выполнится, когда он закончит. Первый перехвативший забирает
+        /// взаимодействие. true - выполнено сразу, false - перехвачено.
+        /// </summary>
+        private bool RunInteraction(IInteraction interactable)
+        {
             if (interactable is Component component && component != null)
             {
                 component.GetComponents(m_Interceptors);
@@ -135,13 +159,13 @@ namespace Game.Scripts.InputController
                 {
                     if (interceptor.TryIntercept(() => Interact(interactable)))
                     {
-                        return;
+                        return false;
                     }
                 }
             }
 
             Interact(interactable);
-            StartHold(interactable);
+            return true;
         }
 
         /// <summary>
@@ -263,6 +287,7 @@ namespace Game.Scripts.InputController
         {
             m_HoldProgressSubscription?.Dispose();
             m_IsAimingAtInteractable.Dispose();
+            m_AimTarget.Dispose();
             m_IsAimingAtHold.Dispose();
             m_IsHolding.Dispose();
             m_HoldProgress.Dispose();

@@ -38,7 +38,7 @@ namespace Game.Scripts.InteractionObjects.Controllers
             }
         }
         
-        private bool IsKeyInHands()
+        protected virtual bool IsKeyInHands()
         {
             if (string.IsNullOrEmpty(m_KeyItemKey))
             {
