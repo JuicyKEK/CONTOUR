@@ -31,6 +31,9 @@ MonoBehaviour:
   - rid: 272131353422856942
   - rid: 272131353422856943
   - rid: 272131353422856944
+  - rid: 1143132981953822866
+  - rid: 1143132981953822867
+  - rid: 1143132981953822868
   m_Edges:
   - m_FromNodeId: 5fdcfa11-7ddd-4e1c-bb45-9b14d21259bb
     m_FromPortId: out
@@ -92,17 +95,31 @@ MonoBehaviour:
     m_FromPortId: out
     m_ToNodeId: 5fdcfa11-7ddd-4e1c-bb45-9b14d21259bb
     m_ToPortId: gate
-  - m_FromNodeId: cefd315f-8649-4d88-b561-5733ff528a9d
-    m_FromPortId: cd72d3b9-52e8-4230-82aa-812949a3d279
-    m_ToNodeId: bc98409d-68ae-41a8-8ac3-a916e218ad8a
-    m_ToPortId: in
   - m_FromNodeId: 041e3a52-aca4-499c-8595-1f5aabab63cf
     m_FromPortId: 9e34dd87-3b6f-420b-be02-7c1e80ad70bf
+    m_ToNodeId: bc98409d-68ae-41a8-8ac3-a916e218ad8a
+    m_ToPortId: in
+  - m_FromNodeId: cefd315f-8649-4d88-b561-5733ff528a9d
+    m_FromPortId: cd72d3b9-52e8-4230-82aa-812949a3d279
+    m_ToNodeId: 456dac31-a48a-410e-b485-b54082ceb9a9
+    m_ToPortId: in
+  - m_FromNodeId: 456dac31-a48a-410e-b485-b54082ceb9a9
+    m_FromPortId: 52d2e509-6ac0-4c53-9aab-a5a28d71ea07
+    m_ToNodeId: 9699f375-5f9d-49d3-a4e9-f56a8b2668bb
+    m_ToPortId: in
+  - m_FromNodeId: 9699f375-5f9d-49d3-a4e9-f56a8b2668bb
+    m_FromPortId: 06f39a47-d19f-49a7-9dbc-7b3270f97ad6
+    m_ToNodeId: d5e07eff-4626-44e5-9e30-dc703f79c96e
+    m_ToPortId: in
+  - m_FromNodeId: d5e07eff-4626-44e5-9e30-dc703f79c96e
+    m_FromPortId: 55e1e83b-6e4f-456c-a8c3-d7ab04ed2128
     m_ToNodeId: bc98409d-68ae-41a8-8ac3-a916e218ad8a
     m_ToPortId: in
   references:
     version: 2
     RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
     - rid: 272131353422856929
       type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
       data:
@@ -280,9 +297,9 @@ MonoBehaviour:
         - rid: 272131353422856971
         m_Branches:
         - m_Id: cd72d3b9-52e8-4230-82aa-812949a3d279
-          m_BranchName: "\u0427\u0435\u0440\u0435\u0437 6 \u0441"
+          m_BranchName: "\u0414\u043E\u0448\u0451\u043B \u0434\u043E \u0441\u0442\u043E\u043B\u0430"
           m_InlineCondition:
-            rid: 272131353422856972
+            rid: 1143132981953822869
     - rid: 272131353422856942
       type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
       data:
@@ -461,10 +478,6 @@ MonoBehaviour:
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
         m_Key: LocationMain/GasWorker/Handover
-    - rid: 272131353422856972
-      type: {class: AfterDelay, ns: GBS.Steps, asm: GBS}
-      data:
-        m_Seconds: 6
     - rid: 272131353422856973
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
@@ -503,3 +516,65 @@ MonoBehaviour:
       data:
         m_Key: LocationMain/GasWorker/CaughtPlayer
         m_OnlyAfterNodeEnter: 1
+    - rid: 1143132981953822866
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 456dac31-a48a-410e-b485-b54082ceb9a9
+        m_NodeName: "1.11.2 \u0412\u044B\u043A\u043B\u0430\u0434\u044B\u0432\u0430\u0435\u0442"
+        m_Position: {x: 5380, y: 418}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 52d2e509-6ac0-4c53-9aab-a5a28d71ea07
+          m_BranchName: "\u0427\u0435\u0440\u0435\u0437 2,55 \u0441 (\u043E\u0442\u043F\u0443\u0441\u0442\u0438\u043B
+            \u043F\u0440\u0435\u0434\u043C\u0435\u0442)"
+          m_InlineCondition:
+            rid: 1143132981953822870
+    - rid: 1143132981953822867
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 9699f375-5f9d-49d3-a4e9-f56a8b2668bb
+        m_NodeName: "1.12.2 \u041D\u0430 \u0441\u0442\u043E\u043B\u0435"
+        m_Position: {x: 5800, y: 418}
+        m_Actions:
+        - rid: 1143132981953822871
+        m_Branches:
+        - m_Id: 06f39a47-d19f-49a7-9dbc-7b3270f97ad6
+          m_BranchName: "\u0413\u0430\u0437\u043E\u0432\u0449\u0438\u043A \u0437\u0430
+            \u0440\u0435\u0448\u0451\u0442\u043A\u043E\u0439"
+          m_InlineCondition:
+            rid: 1143132981953822872
+    - rid: 1143132981953822868
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: d5e07eff-4626-44e5-9e30-dc703f79c96e
+        m_NodeName: "1.13.2 \u0417\u0430 \u0440\u0435\u0448\u0451\u0442\u043A\u043E\u0439"
+        m_Position: {x: 6220, y: 418}
+        m_Actions:
+        - rid: 1143132981953822873
+        m_Branches:
+        - m_Id: 55e1e83b-6e4f-456c-a8c3-d7ab04ed2128
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143132981953822869
+      type: {class: SignalRaised, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: LocationMain/GasWorker/AtTable
+        m_OnlyAfterNodeEnter: 1
+    - rid: 1143132981953822870
+      type: {class: AfterDelay, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Seconds: 2.55
+    - rid: 1143132981953822871
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: LocationMain/GasWorker/SuppliesOnTable
+    - rid: 1143132981953822872
+      type: {class: SignalRaised, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: LocationMain/GasWorker/BehindBars
+        m_OnlyAfterNodeEnter: 1
+    - rid: 1143132981953822873
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: LocationMain/GasWorker/CloseBars

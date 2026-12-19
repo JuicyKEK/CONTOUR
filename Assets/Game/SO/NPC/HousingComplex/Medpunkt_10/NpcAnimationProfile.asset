@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46584da3f2fa9b44f8b1e3b30b8e1a02, type: 3}
+  m_Name: NpcAnimationProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.RunSpeedAnimationProfileSO
+  m_Controller: {fileID: 9100000, guid: 7253997b9b7e7f4409ecb795cbe6a26b, type: 2}
+  m_Actions:
+  - Key: Idle
+    AnimatorState: Peek_Corner
+  - Key: Peek
+    AnimatorState: Peek_Corner
+  - Key: Sneak
+    AnimatorState: Sneak_Walk
+  - Key: Panic
+    AnimatorState: Flee_Run
+  - Key: Cower
+    AnimatorState: Cower_Shake
+  - Key: Tear_Death
+    AnimatorState: Tear_Death
+  m_DoorwayClips: []
+  m_KillClips: []
+  m_KillEyeBone: PlayerEye
+  m_RunClipSpeed: 5.714

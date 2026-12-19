@@ -41,8 +41,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
         [SerializeField, Min(0f)] private float m_NoticeDistance = 15f;
         [Tooltip("Сколько секунд подряд игрок должен видеть его головы, чтобы заметить.")]
         [SerializeField, Min(0f)] private float m_NoticeSeconds = 0.3f;
-        [Tooltip("Игрок ближе этого (м, по полу, на том же этаже) - преследует, даже если не видит; из-за угла и " +
-                 "крадучись он тогда убегает.")]
+        [Tooltip("Игрок ближе этого (м, по полу, на том же этаже) - преследует, даже если не видит: пока преследует, " +
+                 "к дальнему углу он не переходит. Убегает он, только когда игрок его заметил.")]
         [SerializeField, Min(0f)] private float m_ChaseDistance = 8f;
         [Tooltip("Сколько секунд игрок не должен его преследовать, чтобы он перешёл к самому дальнему от игрока углу, " +
                  "откуда игрока видно.")]

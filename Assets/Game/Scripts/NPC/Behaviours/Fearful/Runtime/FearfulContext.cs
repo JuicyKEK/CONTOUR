@@ -53,8 +53,12 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         /// <summary>Игрок его разрывает или уже разорвал: состояния больше ничего не делают.</summary>
         public bool IsTorn { get; set; }
 
-        /// <summary>Игрок спугнул: заметил его или подошёл ближе Chase Distance.</summary>
-        public bool IsScared => Senses.IsNoticed || Senses.PlayerDistance <= Settings.ChaseDistance;
+        /// <summary>
+        /// Игрок спугнул - заметил его (головы видны Notice Seconds не дальше Notice Distance): «а если его игрок замечает, то он
+        /// убегает». Chase Distance - только «преследует» (таймер переселения), не спугивает: иначе с угла у спуска он убегал бы
+        /// раньше, чем игрок его увидит.
+        /// </summary>
+        public bool IsScared => Senses.IsNoticed;
 
         /// <summary>Вопрос к выбору угла от лица бота (один объект на все вопросы).</summary>
         public CornerQuery CreateQuery(NpcBlackboard blackboard, INpcCorner keep = null)
