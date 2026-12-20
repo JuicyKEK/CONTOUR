@@ -49,6 +49,17 @@ namespace Game.TestScenes.EnemyShowcase
         [SerializeField] private float m_LegsRadius = 0.12f;
         [SerializeField] private float m_LegsLength = 0.9f;
 
+        [Tooltip("У игрока с собственной анимацией из вида от первого лица убирается только голова.")]
+        [SerializeField] private Renderer m_PlayerHead;
+        [SerializeField] private Renderer m_HideBodyInFirstPerson;
+
+        [Tooltip("Для клипов без отдельной анимации игрока. Видно только со стороны.")]
+        [SerializeField] private Transform m_PlayerProxy;
+        [SerializeField] private Transform m_ProxyHips;
+        [SerializeField] private Transform m_ProxyEye;
+        private Vector3 m_RestAxis;
+        private Vector3 m_RestForward;
+
         private Transform m_Eye;
         private Transform m_Hips;
 
@@ -108,6 +119,21 @@ namespace Game.TestScenes.EnemyShowcase
         /// <summary>Показать или спрятать манекен (в виде глазами игрока его нет - в игре у игрока нет тела).</summary>
         public void SetVisible(bool isVisible)
         {
+            if (m_PlayerProxy != null)
+            {
+                m_PlayerProxy.gameObject.SetActive(isVisible);
+            }
+
+            if (m_PlayerHead != null)
+            {
+                m_PlayerHead.enabled = isVisible;
+            }
+
+            if (m_HideBodyInFirstPerson != null)
+            {
+                m_HideBodyInFirstPerson.enabled = isVisible;
+            }
+
             foreach (var part in new[] { m_Head, m_Torso, m_Legs })
             {
                 if (part != null && part.TryGetComponent<Renderer>(out var renderer))
@@ -122,6 +148,13 @@ namespace Game.TestScenes.EnemyShowcase
             if (m_Animator == null)
             {
                 return;
+            }
+
+            if (m_PlayerProxy != null)
+            {
+                m_RestAxis = m_PlayerProxy.InverseTransformPoint(m_ProxyEye.position) -
+                    m_PlayerProxy.InverseTransformPoint(m_ProxyHips.position);
+                m_RestForward = m_PlayerProxy.InverseTransformDirection(m_ProxyEye.forward);
             }
 
             foreach (var t in m_Animator.GetComponentsInChildren<Transform>(true))
@@ -140,6 +173,26 @@ namespace Game.TestScenes.EnemyShowcase
         private void LateUpdate()
         {
             if (m_Eye == null || m_Hips == null)
+            {
+                return;
+            }
+
+            if (m_PlayerProxy != null)
+            {
+                // Как у манекена, есть только две опоры. Не привязываем наклон тела к повороту камеры.
+                var axis = m_Eye.position - m_Hips.position;
+                var facing = Vector3.ProjectOnPlane(m_Hips.forward, axis);
+                if (axis.sqrMagnitude > 0.001f && facing.sqrMagnitude > 0.001f)
+                {
+                    m_PlayerProxy.rotation = Quaternion.LookRotation(facing, axis) *
+                        Quaternion.Inverse(Quaternion.LookRotation(Vector3.ProjectOnPlane(m_RestForward, m_RestAxis), m_RestAxis));
+                    m_PlayerProxy.localScale = Vector3.one * Mathf.Clamp(axis.magnitude / m_RestAxis.magnitude, 1.25f, 1.95f);
+                    m_PlayerProxy.position += m_Hips.position - m_ProxyHips.position;
+                }
+                return;
+            }
+
+            if (m_Head == null || m_Torso == null || m_Legs == null)
             {
                 return;
             }
