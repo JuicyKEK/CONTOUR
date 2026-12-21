@@ -1999,6 +1999,18 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionHints.Controllers.InteractionHint
   m_Text: "\u041D\u0443\u0436\u0435\u043D \u043A\u043B\u044E\u0447 \u043E\u0442 \u0445\u043E\u0437\u0431\u043B\u043E\u043A\u0430"
   m_Duration: 4
+--- !u!114 &26875235
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 26875230}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20c80b55374023a4398cced167463271, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionHints.Controllers.LockedDoorHintCondition
 --- !u!1 &27268155
 GameObject:
   m_ObjectHideFlags: 0
@@ -24784,7 +24796,7 @@ Transform:
   m_GameObject: {fileID: 334603840}
   serializedVersion: 2
   m_LocalRotation: {x: 1, y: 0, z: 0, w: 0}
-  m_LocalPosition: {x: 0.000024619108, y: 0.00005, z: -0.00051}
+  m_LocalPosition: {x: 0.000024619108, y: 0.00005, z: -0.00085}
   m_LocalScale: {x: 0.01, y: 0.009999997, z: 0.009999997}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -24831,9 +24843,9 @@ Light:
   m_Type: 0
   m_Color: {r: 1, g: 0.84, b: 0.62, a: 1}
   m_Intensity: 1
-  m_Range: 7.2318954
-  m_SpotAngle: 179
-  m_InnerSpotAngle: 59.789722
+  m_Range: 6.0918155
+  m_SpotAngle: 169.95955
+  m_InnerSpotAngle: 50.749317
   m_CookieSize2D: {x: 10, y: 10}
   m_Shadows:
     m_Type: 2
@@ -24869,7 +24881,7 @@ Light:
     serializedVersion: 2
     m_Bits: 4294967295
   m_RenderingLayerMask: 1
-  m_Lightmapping: 1
+  m_Lightmapping: 4
   m_LightShadowCasterMode: 0
   m_AreaSize: {x: 1, y: 1}
   m_BounceIntensity: 1
@@ -173796,6 +173808,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 1361782752713427608, guid: f09fe7f6d76d54e4a9bcd6a90731ac98, type: 3}
       insertIndex: -1
       addedObject: {fileID: 26875234}
+    - targetCorrespondingSourceObject: {fileID: 1361782752713427608, guid: f09fe7f6d76d54e4a9bcd6a90731ac98, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 26875235}
     - targetCorrespondingSourceObject: {fileID: 6631699094609702969, guid: f09fe7f6d76d54e4a9bcd6a90731ac98, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1840743279}
