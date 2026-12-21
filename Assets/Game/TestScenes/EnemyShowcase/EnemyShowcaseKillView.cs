@@ -8,20 +8,13 @@ using UnityEngine.InputSystem;
 namespace Game.TestScenes.EnemyShowcase
 {
     /// <summary>
-    /// Сцена просмотра противников: вид глазами игрока в анимациях убийства - так, как его увидит игрок в игре.
-    /// Строка сверху: «&lt; монстр &gt;» и «&lt; убийство &gt;» - выбор среди рядов с убийством (EnemyShowcaseKillStandIn),
-    /// кнопки и строка состояния. Выбрал - камера сцены встаёт в глаза игрока этого ряда (кость PlayerEye монстра, где
-    /// голова манекена) и идёт за ними, манекен ряда прячется (в игре у игрока нет тела), анимация начинается сначала,
-    /// с момента затемнения из профиля монстра экран темнеет, как в игре. Поле зрения и ближняя плоскость - как у камеры
-    /// убийства игрока (PlayerKillCameraView). Ряды выключенных групп монстров тоже в списке: пока такой ряд на экране,
-    /// его группа включена (только в Play), потом снова выключается.
-    /// Клавиши: Tab / Shift+Tab - следующее / предыдущее убийство, PageDown / PageUp - следующий / предыдущий монстр,
-    /// R - смотреть (заново), F - затемнение вкл/выкл, Esc - общий вид, H - спрятать/показать строку.
-    /// Только для показа.
+    /// Единый список анимаций сцены, включая выключенные группы.
+    /// Ряды с EnemyShowcaseKillStandIn открываются глазами игрока, остальные — со стороны.
+    /// Кнопки панели и клавиши меняют один и тот же выбранный ряд.
     /// </summary>
     public class EnemyShowcaseKillView : MonoBehaviour
     {
-        private const string Hint = "     Tab - убийство, PgUp/PgDn - монстр, R - заново, F - затемнение, Esc - общий вид, H - спрятать";
+        private const string Hint = "     Tab / Shift+Tab - клип, PgUp/PgDn - монстр, R - заново, F - затемнение, Esc - общий вид, H - спрятать";
 
         [Tooltip("Камера сцены, которую ставим в глаза игрока.")]
         [SerializeField] private Camera m_Camera;
@@ -50,11 +43,18 @@ namespace Game.TestScenes.EnemyShowcase
         [Tooltip("Чёрный экран во весь кадр - затемнение, как в игре.")]
         [SerializeField] private UnityEngine.UI.Image m_Fade;
 
-        private readonly List<EnemyShowcaseKillStandIn> m_Rows = new();
+        private readonly List<EnemyShowcaseClip> m_Rows = new();
+        private readonly Dictionary<EnemyShowcaseClip, EnemyShowcaseKillStandIn> m_Kills = new();
+        private EnemyShowcaseKillStandIn m_Partner;
+        private bool m_FirstPerson;
+        private float m_Yaw;
+        private float m_Pitch;
+        private float m_Zoom;
+        private Bounds m_ModelBounds;
         private readonly List<string> m_Monsters = new();
         private readonly List<GameObject> m_Activated = new();
         private int m_Cursor;              // выбранный ряд (показан в строке)
-        private bool m_IsViewing;          // камера в глазах игрока выбранного ряда
+        private bool m_IsViewing;          // камера показывает выбранный ряд
         private bool m_IsFadeOn = true;
         private bool m_HasKill;
         private NpcKillClip m_Kill;
@@ -63,6 +63,7 @@ namespace Game.TestScenes.EnemyShowcase
         private Quaternion m_HomeRotation;
         private float m_HomeFieldOfView;
         private float m_HomeNearClipPlane;
+        private float m_HomeFarClipPlane;
 
         private void Start()
         {
@@ -71,15 +72,34 @@ namespace Game.TestScenes.EnemyShowcase
                 m_Camera = Camera.main;
             }
 
-            foreach (var row in FindObjectsByType<EnemyShowcaseKillStandIn>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            foreach (var standIn in FindObjectsByType<EnemyShowcaseKillStandIn>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
-                if (row.gameObject.scene == gameObject.scene)
+                if (standIn.gameObject.scene == gameObject.scene && standIn.Clip != null)
                 {
-                    m_Rows.Add(row);
+                    m_Kills[standIn.Clip] = standIn;
                 }
             }
 
-            m_Rows.Sort((a, b) => string.CompareOrdinal(Monster(a) + "/" + State(a), Monster(b) + "/" + State(b)));
+            foreach (var clip in FindObjectsByType<EnemyShowcaseClip>(FindObjectsInactive.Include, FindObjectsSortMode.None))
+            {
+                if (clip.gameObject.scene == gameObject.scene)
+                {
+                    m_Rows.Add(clip);
+                }
+            }
+
+            // Убийства остаются в начале списка каждого монстра в прежнем порядке.
+            m_Rows.Sort((a, b) =>
+            {
+                int group = string.CompareOrdinal(Monster(a), Monster(b));
+                if (group != 0)
+                {
+                    return group;
+                }
+
+                int priority = m_Kills.ContainsKey(b).CompareTo(m_Kills.ContainsKey(a));
+                return priority != 0 ? priority : string.CompareOrdinal(a.State, b.State);
+            });
 
             foreach (var row in m_Rows)
             {
@@ -91,8 +111,8 @@ namespace Game.TestScenes.EnemyShowcase
 
             m_MonsterPrevButton.onClick.AddListener(() => StepMonster(-1));
             m_MonsterNextButton.onClick.AddListener(() => StepMonster(1));
-            m_KillPrevButton.onClick.AddListener(() => StepKill(-1));
-            m_KillNextButton.onClick.AddListener(() => StepKill(1));
+            m_KillPrevButton.onClick.AddListener(() => StepClip(-1));
+            m_KillNextButton.onClick.AddListener(() => StepClip(1));
             m_PlayButton.onClick.AddListener(Play);
             m_FadeButton.onClick.AddListener(ToggleFade);
             m_BackButton.onClick.AddListener(Back);
@@ -112,7 +132,7 @@ namespace Game.TestScenes.EnemyShowcase
 
             if (keyboard.tabKey.wasPressedThisFrame)
             {
-                StepKill(keyboard.shiftKey.isPressed ? -1 : 1);
+                StepClip(keyboard.shiftKey.isPressed ? -1 : 1);
             }
             else if (keyboard.pageDownKey.wasPressedThisFrame)
             {
@@ -129,6 +149,10 @@ namespace Game.TestScenes.EnemyShowcase
             else if (keyboard.fKey.wasPressedThisFrame)
             {
                 ToggleFade();
+            }
+            else if (keyboard.vKey.wasPressedThisFrame && m_IsViewing && m_Partner != null)
+            {
+                SetView(!m_FirstPerson);
             }
             else if (keyboard.escapeKey.wasPressedThisFrame)
             {
@@ -149,24 +173,17 @@ namespace Game.TestScenes.EnemyShowcase
 
             var row = m_Rows[m_Cursor];
 
-            if (row.Eye != null)
+            var info = row.Animator.GetCurrentAnimatorStateInfo(0);
+            float progress = info.loop ? Mathf.Repeat(info.normalizedTime, 1f) : Mathf.Clamp01(info.normalizedTime);
+            float length = info.IsName(row.State) ? info.length : 0f;
+            float time = progress * length;
+            if (!m_FirstPerson)
             {
-                m_Camera.transform.SetPositionAndRotation(row.Eye.position, row.Eye.rotation);
+                ShowSide(row, progress);
             }
-
-            float time = 0f;
-            float length = 0f;
-            var clip = row.Clip;
-
-            if (row.Animator != null && clip != null)
+            else if (m_Partner.Eye != null)
             {
-                var info = row.Animator.GetCurrentAnimatorStateInfo(0);
-
-                if (info.IsName(clip.State))
-                {
-                    length = info.length;
-                    time = Mathf.Min(info.normalizedTime, 1f) * length;
-                }
+                m_Camera.transform.SetPositionAndRotation(m_Partner.Eye.position, m_Partner.Eye.rotation);
             }
 
             // Как в игре: затемнение по кривой убийства (игрок задыхается) до FadeAt, с FadeAt - экран темнеет до конца.
@@ -174,15 +191,16 @@ namespace Game.TestScenes.EnemyShowcase
                 ? Mathf.Clamp01(m_Kill.Darkness.Evaluate(Mathf.Min(time, m_Kill.FadeAt)))
                 : 0f;
             float fade = Mathf.Clamp01((time - m_Kill.FadeAt) / m_FadeDuration);
-            SetFadeAlpha(m_IsFadeOn && m_HasKill ? Mathf.Lerp(darkness, 1f, fade) : 0f);
+            SetFadeAlpha(m_FirstPerson && m_IsFadeOn && m_HasKill ? Mathf.Lerp(darkness, 1f, fade) : 0f);
             float vignette = m_Kill.Vignette != null && m_Kill.Vignette.length > 0
                 ? m_Kill.Vignette.Evaluate(Mathf.Min(time, m_Kill.FadeAt))
                 : 0f;
-            NpcScreenFade.SetVignette(m_Vignette, m_IsFadeOn && m_HasKill ? vignette : 0f);
-            m_Status.text = $"{time:F1} / {length:F1} c" + (m_HasKill ? $",  затемнение с {m_Kill.FadeAt:F1} c" : "") + Hint;
+            NpcScreenFade.SetVignette(m_Vignette, m_FirstPerson && m_IsFadeOn && m_HasKill ? vignette : 0f);
+            string cameraHint = m_Partner != null ? "   V - ракурс" : "";
+            m_Status.text = $"{time:F1} / {length:F1} c" + (m_HasKill ? $",  затемнение с {m_Kill.FadeAt:F1} c" : "") + cameraHint + Hint;
         }
 
-        /// <summary>Встать в глаза игрока ряда index и начать его анимацию сначала.</summary>
+        /// <summary>Показать ряд и начать его анимацию сначала.</summary>
         public void Select(int index)
         {
             if (index < 0 || index >= m_Rows.Count)
@@ -196,10 +214,11 @@ namespace Game.TestScenes.EnemyShowcase
                 m_HomeRotation = m_Camera.transform.rotation;
                 m_HomeFieldOfView = m_Camera.fieldOfView;
                 m_HomeNearClipPlane = m_Camera.nearClipPlane;
+                m_HomeFarClipPlane = m_Camera.farClipPlane;
             }
             else
             {
-                m_Rows[m_Cursor].SetVisible(true);
+                m_Partner?.SetVisible(true);
             }
 
             RestoreActivated();
@@ -207,16 +226,23 @@ namespace Game.TestScenes.EnemyShowcase
             m_IsViewing = true;
             var row = m_Rows[index];
             Activate(row.transform);
-            row.SetVisible(false);
-            m_HasKill = row.TryGetKill(out m_Kill);
-            m_Camera.fieldOfView = m_FieldOfView;
-            m_Camera.nearClipPlane = m_NearClipPlane;
-            row.Clip?.Replay();
+            if (m_Kills.TryGetValue(row, out m_Partner))
+            {
+                Activate(m_Partner.transform);
+            }
+            m_Kill = default;
+            m_HasKill = m_Partner != null && m_Partner.TryGetKill(out m_Kill);
+            m_Yaw = m_Partner == null ? 18f : 70f;
+            m_Pitch = 9f;
+            m_Zoom = 1f;
+            m_ModelBounds = default;
+            SetView(m_Partner != null);
+            row.Replay();
             Refresh();
         }
 
-        /// <summary>Следующее (direction 1) или предыдущее (-1) убийство того же монстра.</summary>
-        private void StepKill(int direction)
+        /// <summary>Следующая или предыдущая анимация того же монстра.</summary>
+        private void StepClip(int direction)
         {
             if (m_Rows.Count == 0)
             {
@@ -241,7 +267,7 @@ namespace Game.TestScenes.EnemyShowcase
             Select(i);
         }
 
-        /// <summary>Первое убийство следующего (direction 1) или предыдущего (-1) монстра.</summary>
+        /// <summary>Первая анимация следующего или предыдущего монстра.</summary>
         private void StepMonster(int direction)
         {
             if (m_Monsters.Count == 0)
@@ -258,7 +284,7 @@ namespace Game.TestScenes.EnemyShowcase
         {
             if (m_IsViewing)
             {
-                m_Rows[m_Cursor].Clip?.Replay();
+                m_Rows[m_Cursor].Replay();
             }
             else if (m_Rows.Count > 0)
             {
@@ -279,12 +305,13 @@ namespace Game.TestScenes.EnemyShowcase
                 return;
             }
 
-            m_Rows[m_Cursor].SetVisible(true);
+            m_Partner?.SetVisible(true);
             RestoreActivated();
             m_IsViewing = false;
             m_Camera.transform.SetPositionAndRotation(m_HomePosition, m_HomeRotation);
             m_Camera.fieldOfView = m_HomeFieldOfView;
             m_Camera.nearClipPlane = m_HomeNearClipPlane;
+            m_Camera.farClipPlane = m_HomeFarClipPlane;
             SetFadeAlpha(0f);
             Refresh();
         }
@@ -295,7 +322,7 @@ namespace Game.TestScenes.EnemyShowcase
             {
                 m_MonsterLabel.text = "-";
                 m_KillLabel.text = "-";
-                m_Status.text = "В сцене нет рядов с убийствами.";
+                m_Status.text = "В сцене нет анимаций.";
                 return;
             }
 
@@ -318,13 +345,13 @@ namespace Game.TestScenes.EnemyShowcase
             }
 
             m_MonsterLabel.text = $"{monster}  {m_Monsters.IndexOf(monster) + 1}/{m_Monsters.Count}";
-            m_KillLabel.text = $"{State(row)}  {number}/{count}";
+            m_KillLabel.text = $"{row.State}  {number}/{count}";
             m_PlayButtonLabel.text = m_IsViewing ? "Заново (R)" : "Смотреть (R)";
             m_FadeButtonLabel.text = m_IsFadeOn ? "Затемнение: вкл (F)" : "Затемнение: выкл (F)";
 
             if (!m_IsViewing)
             {
-                m_Status.text = "Выберите убийство - камера встанет в глаза игрока." + Hint;
+                m_Status.text = "Выберите анимацию." + Hint;
             }
         }
 
@@ -354,14 +381,78 @@ namespace Game.TestScenes.EnemyShowcase
             m_Activated.Clear();
         }
 
-        private static string Monster(EnemyShowcaseKillStandIn row)
+        private static string Monster(EnemyShowcaseClip row)
         {
-            return row.Animator != null ? row.Animator.name : row.name;
+            // В сцене названия моделей иногда содержат суффикс клипа. Группа у них общая.
+            var group = row.transform;
+            while (group.parent != null && group.parent.parent != null)
+            {
+                group = group.parent;
+            }
+
+            return group.name;
         }
 
-        private static string State(EnemyShowcaseKillStandIn row)
+        private void SetView(bool firstPerson)
         {
-            return row.Clip != null ? row.Clip.State : row.name;
+            m_FirstPerson = firstPerson;
+            m_Partner?.SetVisible(!firstPerson);
+            m_Camera.fieldOfView = firstPerson ? m_FieldOfView : 40f;
+            m_Camera.nearClipPlane = m_NearClipPlane;
+            m_Camera.farClipPlane = firstPerson ? Mathf.Min(5f, m_HomeFarClipPlane) : m_HomeFarClipPlane;
+            SetFadeAlpha(0f);
+        }
+
+        private void ShowSide(EnemyShowcaseClip row, float progress)
+        {
+            var mouse = Mouse.current;
+            if (mouse != null)
+            {
+                if (mouse.rightButton.isPressed)
+                {
+                    Vector2 delta = mouse.delta.ReadValue();
+                    m_Yaw += delta.x * 0.25f;
+                    m_Pitch = Mathf.Clamp(m_Pitch - delta.y * 0.25f, -80f, 80f);
+                }
+                m_Zoom = Mathf.Clamp(m_Zoom * Mathf.Exp(-mouse.scroll.ReadValue().y * 0.001f), 0.18f, 1.8f);
+            }
+
+            var frame = row.Frame(progress);
+            if (frame.size == Vector3.zero)
+            {
+                if (m_ModelBounds.size == Vector3.zero)
+                {
+                    m_ModelBounds = Measure(row.transform);
+                }
+                frame = m_ModelBounds;
+            }
+
+            var center = row.transform.TransformPoint(frame.center);
+            var size = Vector3.Scale(row.transform.lossyScale, frame.extents);
+            float distance = Mathf.Max(size.y, size.x / m_Camera.aspect) * 3.3f + size.z;
+            m_Camera.farClipPlane = Mathf.Max(2f, m_Zoom * distance + size.magnitude + 0.5f);
+            var rotation = Quaternion.Euler(m_Pitch, 180f + m_Yaw, 0f);
+            m_Camera.transform.SetPositionAndRotation(center - rotation * Vector3.forward * (m_Zoom * distance), rotation);
+        }
+
+        private static Bounds Measure(Transform root)
+        {
+            var bounds = new Bounds();
+            foreach (var renderer in root.GetComponentsInChildren<SkinnedMeshRenderer>())
+            {
+                var mesh = new Mesh();
+                renderer.BakeMesh(mesh);
+                mesh.RecalculateBounds();
+                var local = mesh.bounds;
+                Destroy(mesh);
+                for (int i = 0; i < 8; i++)
+                {
+                    var sign = new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1);
+                    var point = renderer.transform.TransformPoint(local.center + Vector3.Scale(sign, local.extents));
+                    bounds.Encapsulate(root.InverseTransformPoint(point));
+                }
+            }
+            return bounds.size.sqrMagnitude > 0.01f ? bounds : new Bounds(Vector3.up, Vector3.one * 2f);
         }
 
         private void SetFadeAlpha(float alpha)

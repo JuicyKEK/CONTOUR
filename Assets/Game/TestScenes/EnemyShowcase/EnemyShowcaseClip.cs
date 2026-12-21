@@ -11,7 +11,7 @@ namespace Game.TestScenes.EnemyShowcase
     [RequireComponent(typeof(Animator))]
     public class EnemyShowcaseClip : MonoBehaviour
     {
-        private static readonly int SpeedId = Animator.StringToHash("Speed");
+        private static readonly int SpeedId = UnityEngine.Animator.StringToHash("Speed");
 
         [Tooltip("Имя состояния в контроллере анимации (Idle, Walk, Run, Hit, Scream, Idle_Sit, Grope).")]
         [SerializeField] private string m_State = "Idle";
@@ -22,11 +22,35 @@ namespace Game.TestScenes.EnemyShowcase
         [Tooltip("Значение параметра Speed, пока играет это состояние (м/с). Для ходьбы и бега - скорость, при которой ноги не скользят.")]
         [SerializeField] private float m_Speed;
 
+        [Tooltip("Необязательный участник парной анимации. Имя состояния совпадает у обоих контроллеров.")]
+        [SerializeField] private Animator m_Player;
+        [SerializeField] private GameObject m_Pickup;
+        [SerializeField] private float m_PickupTime;
+        [SerializeField] private Bounds m_Frame;
+        [SerializeField] private Bounds[] m_MovingFrame;
+
         private Animator m_Animator;
         private float m_Next;
 
         /// <summary>Состояние контроллера, которое держит этот объект.</summary>
         public string State => m_State;
+
+        public Animator Animator => m_Animator != null ? m_Animator : (m_Animator = GetComponent<Animator>());
+
+        // Для движущихся пар границы измерены вдоль клипа. У старых рядов их даёт сама модель.
+        public Bounds Frame(float progress)
+        {
+            if (m_MovingFrame == null || m_MovingFrame.Length < 2)
+            {
+                return m_Frame;
+            }
+
+            float index = Mathf.Clamp01(progress) * (m_MovingFrame.Length - 1);
+            int i = Mathf.Min(Mathf.FloorToInt(index), m_MovingFrame.Length - 2);
+            var a = m_MovingFrame[i];
+            var b = m_MovingFrame[i + 1];
+            return new Bounds(Vector3.Lerp(a.center, b.center, index - i), Vector3.Lerp(a.size, b.size, index - i));
+        }
 
         /// <summary>Запустить состояние заново с начала (и отсчёт до следующего повтора).</summary>
         public void Replay()
@@ -53,6 +77,21 @@ namespace Game.TestScenes.EnemyShowcase
             }
         }
 
+        private void LateUpdate()
+        {
+            if (m_Pickup == null)
+            {
+                return;
+            }
+
+            var state = m_Animator.GetCurrentAnimatorStateInfo(0);
+            bool visible = state.IsName(m_State) && state.normalizedTime * state.length >= m_PickupTime;
+            if (m_Pickup.activeSelf != visible)
+            {
+                m_Pickup.SetActive(visible);
+            }
+        }
+
         private void Play()
         {
             foreach (var parameter in m_Animator.parameters)
@@ -70,6 +109,11 @@ namespace Game.TestScenes.EnemyShowcase
             }
 
             m_Animator.Play(m_State, 0, 0f);
+            if (m_Player != null)
+            {
+                m_Player.Play(m_State, 0, 0f);
+            }
+
             m_Next = Time.time + m_Repeat;
         }
     }

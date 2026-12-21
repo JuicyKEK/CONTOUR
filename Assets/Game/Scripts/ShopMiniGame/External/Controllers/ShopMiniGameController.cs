@@ -114,8 +114,7 @@ namespace Game.Scripts.ShopMiniGame.Controllers
             {
                 m_Checkpoints?.SetCheckpoint(Config.StartCheckpointId);
             }
-
-            m_GameSave?.SaveGame();
+            
             Model.Start(duration);
             m_StoryState?.RaiseSignal(Config.StartedSignal);
             Log($"старт: {duration:F0} с, конец на часах {FormatClock(Config.EndClockSeconds)}");
