@@ -88,6 +88,7 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!1 &6446676570933489764
 GameObject:
@@ -123,7 +124,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 6446676570933489764}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.6327918, y: 0.49369264, z: 0.29314813, w: 0.5195252}
+  m_LocalRotation: {x: 0.6327932, y: 0.49368915, z: 0.29314688, w: 0.5195275}
   m_LocalPosition: {x: 1.739, y: 1.05, z: -0.493}
   m_LocalScale: {x: 50, y: 50, z: 50}
   m_ConstrainProportionsScale: 1
@@ -187,6 +188,7 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
 --- !u!65 &4322732339513256714
 BoxCollider:
@@ -234,7 +236,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 1b6d97ee779691344a7271aee2c114d5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.LocationState.Runtime.Controllers.PickupStateSaver
-  m_StateId: 
+  m_StateId: 466d5586d10249fcab3c26207df2c3af
 --- !u!114 &6867668274129998258
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -248,7 +250,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Rendering.PickupHighlight
   m_Color: {r: 1, g: 0.82, b: 0.35, a: 1}
-  m_Intensity: 0.6
+  m_Intensity: 0.1
   m_OutlineColor: {r: 1, g: 0.82, b: 0.35, a: 1}
   m_OutlineIntensity: 0.6
 --- !u!114 &3729029885370864976
@@ -264,13 +266,15 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Instructions.View.AudioTapeHighlightColor
   m_NormalColor: {r: 1, g: 0.82, b: 0.35, a: 1}
-  m_NormalIntensity: 0.6
+  m_NormalIntensity: 0.1
   m_NormalOutlineColor: {r: 1, g: 0.82, b: 0.35, a: 1}
-  m_NormalOutlineIntensity: 0.6
+  m_NormalOutlineIntensity: 0.1
+  m_Material: {fileID: 2100000, guid: bfa077078f188c840b51b104c4743920, type: 2}
   m_EvilColor: {r: 1, g: 0.08, b: 0.05, a: 1}
-  m_EvilIntensity: 1
+  m_EvilIntensity: 0.1
   m_EvilOutlineColor: {r: 1, g: 0.08, b: 0.05, a: 1}
-  m_EvilOutlineIntensity: 1
+  m_EvilOutlineIntensity: 0.1
+  m_EvilMaterial: {fileID: 2100000, guid: 30d4e7d71c1860f4b94531c3cdeecf75, type: 2}
 --- !u!114 &7434865616179157281
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -286,6 +290,7 @@ MonoBehaviour:
   m_TypeKey: 
   m_DisplayName: 
   m_OnlyFirstOfType: 1
+  m_CanRefusPickup: 0
 --- !u!114 &5615300532246566834
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -404,4 +409,5 @@ MeshRenderer:
   m_SortingLayerID: 0
   m_SortingLayer: 0
   m_SortingOrder: 0
+  m_MaskInteraction: 0
   m_AdditionalVertexStreams: {fileID: 0}
