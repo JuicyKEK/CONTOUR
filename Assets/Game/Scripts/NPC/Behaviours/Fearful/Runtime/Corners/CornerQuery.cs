@@ -20,11 +20,14 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
         public IReadOnlyList<INpcCorner> Corners;
 
-        /// <summary>Угол, к которому монстр уже бежит: пока он подходит, его и оставить.</summary>
-        public INpcCorner Keep;
+        public INpcCorner Exclude;
+        public FearfulSettings Settings;
 
-        /// <summary>Путь не должен проходить ближе этого к игроку, м ("через игрока").</summary>
-        public float PassRadius;
+        public NavMeshQueryFilter Filter => new()
+        {
+            agentTypeID = Agent.agentTypeID,
+            areaMask = Agent.areaMask
+        };
 
         public Vector3 PlayerPosition => Player != null ? Player.position : Self.position;
 
@@ -50,7 +53,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         private const float DoorCastHeight = 0.9f;
 
         private static readonly NavMeshPath s_Path = new();
-        private static readonly RaycastHit[] s_Hits = new RaycastHit[16];
+        private static readonly RaycastHit[] s_Hits = new RaycastHit[32];
+        private static readonly Vector3[] s_Corners = new Vector3[64];
 
         /// <summary>Место NavMesh у позы угла - туда идёт агент, дальше монстр встаёт в позу.</summary>
         public static bool TryGetApproach(NavMeshAgent agent, INpcCorner corner, out Vector3 point)
@@ -62,7 +66,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 return false;
             }
 
-            if (!NavMesh.SamplePosition(point, out var hit, SampleDistance, agent.areaMask))
+            if (!NavMesh.SamplePosition(point, out var hit, SampleDistance,
+                    new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask }))
             {
                 return false;
             }
@@ -81,60 +86,101 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             return TryGetApproach(query.Agent, corner, out approach) && TryGetSafePath(query, approach, out length);
         }
 
-        /// <summary>
-        /// Агент дойдёт до точки NavMesh целиком и не пробежит мимо игрока: путь нигде не подходит к игроку ближе PassRadius
-        /// (уходить от игрока, стоя рядом с ним, можно) и не идёт сквозь дверь, которую бот не откроет. length - длина
-        /// пути, м.
-        /// </summary>
         public static bool TryGetSafePath(CornerQuery query, Vector3 target, out float length)
         {
+            return TryLeg(query, query.Self.position, target, true, out length, out _);
+        }
+
+        // Для продолжения обхода считаем путь от промежуточной точки, а не заново от агента.
+        public static bool TryLeg(CornerQuery query, Vector3 start, Vector3 target, bool first,
+            out float length, out bool tight)
+        {
             length = 0f;
+            tight = false;
 
-            if (query.Agent == null || !query.Agent.isActiveAndEnabled || !query.Agent.isOnNavMesh)
+            if (query.Agent == null)
             {
                 return false;
             }
 
-            if (!query.Agent.CalculatePath(target, s_Path) || s_Path.status != NavMeshPathStatus.PathComplete)
+            // Для обеих частей применяем один и тот же фильтр агента. При выходе из позы
+            // его положение на NavMesh может отличаться от положения модели.
+            if (first && query.Agent.isOnNavMesh)
+            {
+                start = query.Agent.nextPosition;
+            }
+
+            bool found = NavMesh.CalculatePath(start, target, query.Filter, s_Path);
+            if (!found || s_Path.status != NavMeshPathStatus.PathComplete)
             {
                 return false;
             }
 
-            var corners = s_Path.corners;
-
-            if (corners.Length == 0)
+            int count = s_Path.GetCornersNonAlloc(s_Corners);
+            if (count == 0 || count == s_Corners.Length)
             {
                 return false;
             }
 
-            for (int i = 1; i < corners.Length; i++)
+            for (int i = 1; i < count; i++)
             {
-                length += Vector3.Distance(corners[i - 1], corners[i]);
-
+                Vector3 a = s_Corners[i - 1], b = s_Corners[i];
+                length += Vector3.Distance(a, b);
                 if (query.Player == null)
                 {
                     continue;
                 }
 
-                // Первый отрезок начинается там, где монстр стоит: если ближе всего к игроку его начало, монстр от игрока
-                // уходит - так можно, даже если игрок рядом.
-                float distance = DistanceToSegment(query.PlayerPosition, corners[i - 1], corners[i], out float along);
+                float distance = DistanceToSegment(query.PlayerPosition, a, b, out float along);
+                // Если игрок уже рядом, разрешаем начать движение от него.
+                if (distance >= query.Settings.PassRadius || (first && i == 1 && along <= 0.001f))
+                {
+                    continue;
+                }
 
-                if (distance < query.PassRadius && (i > 1 || along > 0.001f))
+                var nearest = Vector3.Lerp(a, b, along);
+                if (HasBarrier(query, nearest))
+                {
+                    continue;
+                }
+
+                if (distance < query.Settings.MinPassRadius)
                 {
                     return false;
                 }
+
+                tight = true;
             }
 
-            for (int i = 1; i < corners.Length; i++)
+            // Проверка дверей дороже проверки дистанции и нужна только для подходящих путей.
+            for (int i = 1; i < count; i++)
             {
-                if (IsDoorBlocking(query, corners[i - 1], corners[i]))
+                if (IsDoorBlocking(query, s_Corners[i - 1], s_Corners[i]))
                 {
                     return false;
                 }
             }
 
             return true;
+        }
+
+        // Через стену игрок не держит проход. Игнорируем триггеры и коллайдеры обоих участников.
+        private static bool HasBarrier(CornerQuery query, Vector3 point)
+        {
+            var start = query.PlayerPosition + Vector3.up;
+            var delta = point + Vector3.up - start;
+            int count = Physics.RaycastNonAlloc(start, delta.normalized, s_Hits, delta.magnitude,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            for (int i = 0; i < count; i++)
+            {
+                var hit = s_Hits[i].transform;
+                if (!hit.IsChildOf(query.Self) && !hit.IsChildOf(query.Player))
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         // На отрезке пути закрытая дверь, которую бот не откроет: запертая, а если открывать не умеет - любая закрытая.

@@ -9,7 +9,6 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
     /// дальше от игрока, чем монстр сейчас (на Margin), до которых можно дойти, не пробегая мимо игрока и не упираясь в
     /// запертую дверь. Из таких - самое далёкое от игрока. Так он уходит по кругу в петлях (палата с двумя проёмами,
     /// коридор перед E3) и забивается вглубь комнаты-тупика, пока есть куда.
-    /// Не нашлось - бежать некуда: все выходы ближе к игроку или мимо него.
     /// </summary>
     public class EscapePointFinder
     {
@@ -33,7 +32,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         {
             point = query.Self.position;
 
-            if (query.Agent == null || !query.Agent.isActiveAndEnabled || !query.Agent.isOnNavMesh)
+            if (query.Agent == null)
             {
                 return false;
             }
@@ -50,7 +49,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                     float angle = (i + 0.5f) * Mathf.PI * 2f / Directions;
                     var candidate = origin + new Vector3(Mathf.Cos(angle), 0f, Mathf.Sin(angle)) * radius;
 
-                    if (!NavMesh.SamplePosition(candidate, out var hit, SampleDistance, query.Agent.areaMask)
+                    if (!NavMesh.SamplePosition(candidate, out var hit, SampleDistance, query.Filter)
                         || Mathf.Abs(hit.position.y - origin.y) > SameFloorHeight)
                     {
                         continue;
@@ -65,23 +64,28 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 }
             }
 
+            bool hasTightPath = false;
             for (int i = 0; i < m_Candidates.Count; i++)
             {
-                if (CornerPaths.TryGetSafePath(query, m_Candidates[i], out _))
+                if (!CornerPaths.TryLeg(query, origin, m_Candidates[i], true, out _, out bool tight))
+                {
+                    continue;
+                }
+
+                if (!tight)
                 {
                     point = m_Candidates[i];
                     return true;
                 }
+
+                if (!hasTightPath)
+                {
+                    point = m_Candidates[i];
+                    hasTightPath = true;
+                }
             }
 
-            return false;
-        }
-
-        /// <summary>Точка, к которой монстр уже бежит, ещё годится: дальше от игрока, чем он, и путь к ней безопасен.</summary>
-        public static bool IsStillGood(CornerQuery query, Vector3 point)
-        {
-            return query.DistanceToPlayer(point) >= query.DistanceToPlayer(query.Self.position)
-                   && CornerPaths.TryGetSafePath(query, point, out _);
+            return hasTightPath;
         }
 
         // Список кандидатов - от самого далёкого от игрока.

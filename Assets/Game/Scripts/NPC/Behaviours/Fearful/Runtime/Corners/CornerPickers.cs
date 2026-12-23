@@ -1,4 +1,5 @@
 ﻿using Game.Scripts.NPC.Behaviours.Common;
+
 namespace Game.Scripts.NPC.Behaviours.Fearful
 {
     /// <summary>
@@ -9,70 +10,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         INpcCorner Pick(CornerQuery query);
     }
 
-    /// <summary>
-    /// Куда убежать от игрока: угол, из-за которого выглядывают, дальше от игрока, чем монстр сейчас (на Margin), до него
-    /// можно дойти и путь не идёт мимо игрока. Из таких - самый далёкий от игрока; угол, к которому монстр уже бежит,
-    /// остаётся, пока подходит.
-    /// </summary>
-    public class RefugeCornerPicker : ICornerPicker
-    {
-        private readonly float m_Margin;
-
-        public RefugeCornerPicker(float margin)
-        {
-            m_Margin = margin;
-        }
-
-        public INpcCorner Pick(CornerQuery query)
-        {
-            if (query.Corners == null)
-            {
-                return null;
-            }
-
-            float minAway = query.DistanceToPlayer(query.Self.position) + m_Margin;
-
-            if (IsGood(query, query.Keep, minAway - m_Margin))
-            {
-                return query.Keep;
-            }
-
-            INpcCorner best = null;
-            float bestAway = -1f;
-
-            foreach (var corner in query.Corners)
-            {
-                if (corner == null || corner == query.Keep || corner.Kind != NpcCornerKind.Peek)
-                {
-                    continue;
-                }
-
-                float away = query.DistanceToPlayer(corner.Pose.position);
-
-                if (away < minAway || away <= bestAway || !CornerPaths.TryGetSafePath(query, corner, out _, out _))
-                {
-                    continue;
-                }
-
-                best = corner;
-                bestAway = away;
-            }
-
-            return best;
-        }
-
-        private static bool IsGood(CornerQuery query, INpcCorner corner, float minAway)
-        {
-            return corner != null && corner.Kind == NpcCornerKind.Peek && corner.Pose != null
-                   && query.DistanceToPlayer(corner.Pose.position) >= minAway
-                   && CornerPaths.TryGetSafePath(query, corner, out _, out _);
-        }
-    }
-
-    /// <summary>
-    /// Ближайший по пути угол нужного вида не дальше Max Path Length: до него можно дойти и путь не идёт мимо игрока
-    /// (забиться в угол, когда бежать некуда; выглядывать из ближайшего угла в тупике).
-    /// </summary>
+    /// <summary>Ближайшая доступная поза заданного типа, по длине пути.</summary>
     public class NearestCornerPicker : ICornerPicker
     {
         private readonly NpcCornerKind m_Kind;
@@ -114,12 +52,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         }
     }
 
-    /// <summary>
-    /// "Дальний угол от игрока, от которого игрока видно прямой линией" (слова владельца): угол, из-за которого
-    /// выглядывают, от его головы до глаз игрока ничего не загораживает, до него можно дойти и путь не идёт мимо игрока. Из
-    /// таких - самый далёкий от игрока.
-    /// </summary>
-    public class FarthestVisibleCornerPicker : ICornerPicker
+    /// <summary>Ближайший к игроку другой угол с обзором, вне кадра и не вплотную.</summary>
+    public class NearestVisibleCornerPicker : ICornerPicker
     {
         public INpcCorner Pick(CornerQuery query)
         {
@@ -129,18 +63,19 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             }
 
             INpcCorner best = null;
-            float bestAway = -1f;
-
+            float bestAway = query.Settings.NoticeDistance;
             foreach (var corner in query.Corners)
             {
-                if (corner == null || corner.Kind != NpcCornerKind.Peek || corner.Pose == null)
+                if (corner == null || corner == query.Exclude || corner.Kind != NpcCornerKind.Peek || corner.Pose == null)
                 {
                     continue;
                 }
 
                 float away = query.DistanceToPlayer(corner.Pose.position);
-
-                if (away <= bestAway || !HasClearLine(query, corner) || !CornerPaths.TryGetSafePath(query, corner, out _, out _))
+                if (away > bestAway || away <= query.Settings.ScareDistance ||
+                    PlayerSightCheck.IsHiddenFromPlayer(corner.LookPoint, query.Self, query.Player) ||
+                    PlayerSightCheck.CanPlayerSee(corner.LookPoint, query.Self, query.Player) ||
+                    !CornerPaths.TryGetSafePath(query, corner, out _, out _))
                 {
                     continue;
                 }
@@ -150,13 +85,6 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             }
 
             return best;
-        }
-
-        // Как у HoleFace: от глаз игрока (камера) до головы монстра в углу ничего не загораживает - свои коллайдеры бота и
-        // тело игрока не в счёт.
-        private static bool HasClearLine(CornerQuery query, INpcCorner corner)
-        {
-            return !PlayerSightCheck.IsHiddenFromPlayer(corner.LookPoint, query.Self, query.Player);
         }
     }
 }

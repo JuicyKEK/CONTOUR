@@ -10,7 +10,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
     /// дальше 2 м) - как будто его нет.
     ///  - игрок заметил его: видит (INpcPlayerCheck - головы в кадре и не загорожены) не дальше Notice Distance и не
     ///    меньше Notice Seconds подряд;
-    ///  - игрок преследует его: видит или ближе Chase Distance;
+    ///  - игрок преследует его: видит или находится близко без преград;
     ///  - он видит игрока: от его голов до глаз игрока ничего не загораживает, не дальше Notice Distance (куда бы игрок
     ///    ни смотрел);
     ///  - сколько секунд подряд игрок его не преследует.
@@ -54,7 +54,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         /// <summary>Игрок заметил монстра: видит его не меньше Notice Seconds подряд.</summary>
         public bool IsNoticed => IsSeen && m_SeenSeconds >= m_NoticeSeconds;
 
-        /// <summary>Игрок преследует монстра: видит его или ближе Chase Distance.</summary>
+        /// <summary>Игрок преследует монстра: видит его или находится близко без преград.</summary>
         public bool IsChased { get; private set; }
 
         /// <summary>Монстр видит игрока: между ними ничего нет, не дальше Notice Distance.</summary>
@@ -65,6 +65,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
         /// <summary>Расстояние до игрока по полу, м (игрока нет или он на другом этаже - бесконечность).</summary>
         public float PlayerDistance { get; private set; } = float.MaxValue;
+
+        public bool OnSameFloor => PlayerDistance < float.MaxValue;
 
         public void Tick(float deltaTime)
         {
@@ -83,8 +85,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             }
 
             m_SeenSeconds = IsSeen ? m_SeenSeconds + deltaTime : 0f;
-            IsChased = IsSeen || PlayerDistance <= m_ChaseDistance;
-            NotChasedSeconds = IsChased ? 0f : NotChasedSeconds + deltaTime;
+            IsChased = IsSeen || (CanSeePlayer && PlayerDistance <= m_ChaseDistance);
+            NotChasedSeconds = IsChased || !OnSameFloor ? 0f : NotChasedSeconds + deltaTime;
         }
 
         /// <summary>Отсчёт "не преследует" - заново (монстр только что выбрал, куда идти).</summary>

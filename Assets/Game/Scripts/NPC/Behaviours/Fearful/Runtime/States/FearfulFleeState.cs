@@ -1,47 +1,43 @@
 ﻿using Game.Scripts.NPC.Runtime.Core;
 using Game.Scripts.NPC.Runtime.States;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Game.Scripts.NPC.Behaviours.Fearful
 {
-    /// <summary>
-    /// Бегство пугливого монстра (подменяет стандартную панику): бежит быстрее игрока (Flee Speed), не пробегая мимо
-    /// игрока (ближе Pass Radius) и не упираясь в запертые двери. Раз в RecalcInterval решает заново, куда:
-    ///  1. угол, из-за которого можно выглядывать, дальше от игрока, чем он сейчас (RefugeCornerPicker); добежал и игрок
-    ///     его не преследует - выглядывает оттуда (Peek), преследует - бежит дальше;
-    ///  2. угла нет - место дальше от игрока (EscapePointFinder): в петлях он так уходит по кругу;
-    ///  3. бежать некуда (все выходы ближе к игроку или мимо него) и он видит игрока - садится и трясётся (Cower); не видит -
-    ///     стоит лицом к игроку и ждёт.
-    /// Игрок не преследует его Relocate Seconds - крадётся к самому дальнему углу, откуда игрока видно (Sneak).
-    /// </summary>
+    /// <summary>Бегство через проходы. Сдача требует нескольких проверок и непрерывного контакта.</summary>
     public class FearfulFleeState : NpcPanicState
     {
         private const float RecalcInterval = 0.5f;
-        // Ближе этого к цели, м, - цель надо выбрать новую (если игрок всё ещё преследует).
-        private const float NearTargetDistance = 1f;
-
+        private const float BlockedInterval = 0.2f;
         private readonly FearfulContext m_Context;
-        private readonly RefugeCornerPicker m_RefugePicker;
-        private readonly EscapePointFinder m_EscapeFinder;
+        private EscapeRoute m_Route;
         private float m_RecalcTimer;
-        private bool m_HasTarget;
-        private Vector3 m_Target;
-        private INpcCorner m_TargetCorner;
+        private bool m_Moving;
+        private float m_BlockedSeconds;
+        private bool m_Waiting;
 
         public FearfulFleeState(FearfulContext context)
         {
             m_Context = context;
-            m_RefugePicker = new RefugeCornerPicker(context.Settings.EscapeMargin);
-            m_EscapeFinder = new EscapePointFinder(context.Settings.EscapeMargin);
         }
 
         public override void Enter(NpcBlackboard blackboard)
         {
             base.Enter(blackboard);
-            NpcNavigation.SetSpeed(blackboard.Agent, m_Context.Settings.FleeSpeed);
+            m_Context.HasFled = true;
+            m_Context.Hesitation = 0f;
+            m_Waiting = false;
+            m_Context.CurrentCorner = null;
             m_RecalcTimer = 0f;
-            m_HasTarget = false;
-            m_TargetCorner = null;
+            m_BlockedSeconds = 0f;
+            m_Moving = false;
+            NpcNavigation.SetSpeed(blackboard.Agent, m_Context.Settings.FleeSpeed);
+        }
+
+        public override void Exit(NpcBlackboard blackboard)
+        {
+            m_Context.Hesitation = 0f;
         }
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
@@ -51,111 +47,143 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 return null;
             }
 
-            if (m_HasTarget && FearfulMoves.HandleDoorAhead(blackboard, true))
+            m_Context.Hesitation = 0f;
+            var agent = blackboard.Agent;
+            if (!NpcNavigation.IsReady(agent) || agent.pathPending || blackboard.PlayerTransform == null)
             {
-                m_RecalcTimer = 0f;
-            }
-
-            if (IsAtTarget(blackboard))
-            {
-                if (m_TargetCorner != null && !m_Context.Senses.IsChased)
-                {
-                    m_Context.CurrentCorner = m_TargetCorner;
-                    return NpcStateId.Peek;
-                }
-
-                m_RecalcTimer = 0f;
-            }
-
-            m_RecalcTimer -= deltaTime;
-
-            if (m_RecalcTimer <= 0f)
-            {
-                m_RecalcTimer = RecalcInterval;
-                RecalculateFleeDestination(blackboard);
-            }
-
-            // Бежит.
-            if (m_HasTarget && !IsAtTarget(blackboard))
-            {
+                m_BlockedSeconds = 0f;
                 return null;
             }
 
-            // Бежать некуда, и он видит игрока - садится и трясётся.
-            if (!m_HasTarget && m_Context.Senses.CanSeePlayer)
+            if (m_Waiting && !m_Context.Senses.CanSeePlayer)
             {
-                return NpcStateId.Cower;
+                m_BlockedSeconds = 0f;
+                return m_Context.TryPickRelocation(blackboard) ? NpcStateId.Sneak : null;
             }
 
-            // Добежал или бежать некуда, а игрока не видно: стоит лицом к игроку и ждёт.
-            FearfulMoves.FacePlayer(blackboard, deltaTime);
-            return m_Context.TryPickRelocation(blackboard) ? NpcStateId.Sneak : null;
-        }
+            if (m_Moving)
+            {
+                if (FearfulMoves.HandleDoorAhead(blackboard, true) ||
+                    (agent.hasPath && agent.pathStatus != NavMeshPathStatus.PathComplete))
+                {
+                    m_Moving = false;
+                }
+                else if (FearfulMoves.HasArrived(blackboard))
+                {
+                    bool arrived = (agent.nextPosition - m_Route.Next).sqrMagnitude <= 0.25f;
+                    m_Moving = false;
+                    if (arrived && m_Route.Via.HasValue)
+                    {
+                        m_Route.Via = null;
+                        if (CornerPaths.TryGetSafePath(m_Context.CreateQuery(blackboard), m_Route.Target, out _) &&
+                            StartLeg(blackboard))
+                        {
+                            return null;
+                        }
+                    }
+                    else if (arrived && m_Route.Corner != null && !m_Context.Senses.IsChased)
+                    {
+                        m_Context.CurrentCorner = m_Route.Corner;
+                        return NpcStateId.Peek;
+                    }
+                }
 
-        private bool IsAtTarget(NpcBlackboard blackboard)
-        {
-            return m_HasTarget && !blackboard.Agent.pathPending && FearfulMoves.HasArrived(blackboard);
+                // За полсекунды на полном ходу можно проскочить игрока. При сближении
+                // проверяем проход чаще, не пересчитывая все варианты каждый кадр.
+                if (!m_Moving)
+                {
+                    m_RecalcTimer = 0f;
+                }
+                else if (m_Context.Senses.PlayerDistance < 4f)
+                {
+                    m_RecalcTimer = Mathf.Min(m_RecalcTimer, 0.1f);
+                }
+            }
+
+            m_RecalcTimer -= deltaTime;
+            if (m_RecalcTimer <= 0f)
+            {
+                RecalculateFleeDestination(blackboard);
+            }
+
+            if (m_Moving || !m_Context.Senses.CanSeePlayer)
+            {
+                m_BlockedSeconds = 0f;
+                if (m_Moving)
+                {
+                    return null;
+                }
+
+                m_Waiting = true;
+                m_RecalcTimer = 0f;
+                return m_Context.TryPickRelocation(blackboard) ? NpcStateId.Sneak : null;
+            }
+
+            // Неудачный пересчёт ещё не означает, что игрок загнал двойняшек.
+            m_BlockedSeconds += deltaTime;
+            m_Context.Hesitation = Mathf.Clamp01(m_BlockedSeconds / m_Context.Settings.ConfirmSeconds);
+            if (FearfulMoves.FacePlayer(blackboard, deltaTime))
+            {
+                // Небольшой шаг назад, только если за спиной свободно.
+                Vector3 back = -blackboard.Self.forward;
+                if (!agent.Raycast(agent.nextPosition + back * 0.25f, out _) &&
+                    !Physics.Raycast(agent.nextPosition + Vector3.up, back, agent.radius + 0.25f,
+                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                {
+                    agent.Move(back * (0.32f * deltaTime));
+                }
+            }
+            if (m_BlockedSeconds >= m_Context.Settings.ConfirmSeconds)
+            {
+                RecalculateFleeDestination(blackboard);
+                if (!m_Moving && m_BlockedSeconds > 0f)
+                {
+                    return NpcStateId.Cower;
+                }
+            }
+
+            return null;
         }
 
         protected override void RecalculateFleeDestination(NpcBlackboard blackboard)
         {
-            var query = m_Context.CreateQuery(blackboard, m_TargetCorner);
-
-            // Игрок не преследует - бежит, куда бежал (там выглядывает или ждёт).
-            if (m_HasTarget && !m_Context.Senses.IsChased)
+            m_Waiting = false;
+            var query = m_Context.CreateQuery(blackboard);
+            m_RecalcTimer = RecalcInterval;
+            // Не менять выбранный проём на полпути из-за того, что он временно ближе к игроку.
+            if (m_Moving && CornerPaths.TryGetSafePath(query, m_Route.Next, out _) &&
+                (!m_Route.Via.HasValue ||
+                 CornerPaths.TryLeg(query, m_Route.Next, m_Route.Target, false, out _, out _)))
             {
                 return;
             }
 
-            if (m_HasTarget && m_TargetCorner == null && !IsNearTarget(blackboard) && EscapePointFinder.IsStillGood(query, m_Target))
+            m_Moving = false;
+            if (m_Context.Escape.TryFind(query, out m_Route))
             {
-                return;
+                m_BlockedSeconds = 0f;
+                if (StartLeg(blackboard))
+                {
+                    return;
+                }
             }
 
-            var corner = m_RefugePicker.Pick(query);
-
-            if (corner != null && CornerPaths.TryGetApproach(blackboard.Agent, corner, out var approach)
-                               && !(corner == m_TargetCorner && IsNearTarget(blackboard)))
-            {
-                SetTarget(blackboard, approach, corner);
-                return;
-            }
-
-            if (m_EscapeFinder.TryFind(query, out var point))
-            {
-                SetTarget(blackboard, point, null);
-                return;
-            }
-
-            if (m_HasTarget)
-            {
-                blackboard.Controller.LogDebug("бежать некуда - все выходы ближе к игроку или мимо него");
-            }
-
-            m_HasTarget = false;
-            m_TargetCorner = null;
+            m_RecalcTimer = BlockedInterval;
             NpcNavigation.Halt(blackboard.Agent);
         }
 
-        private void SetTarget(NpcBlackboard blackboard, Vector3 point, INpcCorner corner)
+        private bool StartLeg(NpcBlackboard blackboard)
         {
-            bool isSame = m_HasTarget && corner == m_TargetCorner && (point - m_Target).sqrMagnitude < 0.01f;
-            m_Target = point;
-            m_TargetCorner = corner;
-            m_HasTarget = NpcNavigation.TrySetDestination(blackboard.Agent, point);
-            NpcNavigation.SetSpeed(blackboard.Agent, m_Context.Settings.FleeSpeed);
-
-            if (m_HasTarget && !isSame)
+            m_Moving = NpcNavigation.TrySetDestination(blackboard.Agent, m_Route.Next);
+            if (m_Moving)
             {
-                blackboard.Controller.LogDebug(corner != null ? "бежит к углу" : "бежит от игрока");
+                NpcNavigation.SetStopped(blackboard.Agent, false);
+                m_Context.Hesitation = 0f;
+                m_RecalcTimer = RecalcInterval;
+                blackboard.Controller.LogDebug(m_Route.Via.HasValue ? "обходит игрока через проход" : "убегает");
             }
-        }
 
-        private bool IsNearTarget(NpcBlackboard blackboard)
-        {
-            var offset = m_Target - blackboard.Self.position;
-            offset.y = 0f;
-            return offset.magnitude <= NearTargetDistance;
+            return m_Moving;
         }
     }
 }

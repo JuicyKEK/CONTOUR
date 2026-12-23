@@ -1,11 +1,12 @@
 ﻿using Game.Scripts.NPC.Runtime.Core;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Game.Scripts.NPC.Behaviours.Fearful
 {
     /// <summary>
     /// Идёт к углу (TargetCorner), чтобы выглядывать из-за него: бежит (Flee Speed), последние Sneak Distance метров
-    /// крадётся (Sneak Speed, ключ Sneak). Дошёл - выглядывает (Peek). Игрок заметил его или подошёл ближе Chase Distance -
+    /// крадётся (Sneak Speed, ключ Sneak). Дошёл - выглядывает (Peek). Игрок заметил его или подошёл вплотную -
     /// бежит (Panic). До угла не дойти (путь пропал, запертая дверь) - тоже Panic: там он решит заново, куда деться.
     /// </summary>
     public class FearfulSneakState : NpcState
@@ -57,6 +58,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 return null;
             }
 
+            if (!NpcNavigation.IsReady(agent) || (agent.hasPath && agent.pathStatus != NavMeshPathStatus.PathComplete))
+            {
+                return NpcStateId.Panic;
+            }
+
             if (!m_IsSneaking && agent.remainingDistance <= m_Context.Settings.SneakDistance)
             {
                 m_IsSneaking = true;
@@ -67,6 +73,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             if (!FearfulMoves.HasArrived(blackboard))
             {
                 return null;
+            }
+
+            if ((agent.nextPosition - m_Approach).sqrMagnitude > 0.25f)
+            {
+                return NpcStateId.Panic;
             }
 
             m_Context.CurrentCorner = m_Corner;

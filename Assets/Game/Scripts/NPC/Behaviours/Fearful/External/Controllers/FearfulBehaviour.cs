@@ -9,18 +9,8 @@ using UnityEngine;
 namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
 {
     /// <summary>
-    /// Поведение пугливого монстра Medpunkt_10 на 3 этаже ЖК (слова владельца, OWNER_TASK.md, OWNER_ANSWERS_3.md):
-    ///  1. Выглядывает из-за угла (Peek) - на старте из Start Corner, у спуска.
-    ///  2. Игрок заметил его (видит головы Notice Seconds не дальше Notice Distance) или подошёл ближе Chase Distance -
-    ///     бежит быстрее игрока (Flee Speed), не пробегая мимо игрока: к углу дальше от игрока или просто дальше от него; в
-    ///     петлях - по кругу (Panic).
-    ///  3. Игрок загнал его в угол комнаты, откуда нет выхода в обход игрока, и он видит игрока - садится в угол и трясётся
-    ///     (Cower). Тогда игрок может его разорвать (NpcTearApartBehaviour) и достать ключ.
-    ///  4. Игрок не преследует его (не видит и дальше Chase Distance) Relocate Seconds - он бежит, а последние Sneak
-    ///     Distance метров крадётся к самому дальнему от игрока углу, откуда игрока видно прямой линией (Sneak), и
-    ///     выглядывает оттуда.
-    /// После разрыва мёртв: тело остаётся в углу (с последним кадром разрыва) и сохраняется (FearfulDeathStateSaver).
-    /// Начальное состояние бота (NpcController, Initial State) - Peek.
+    /// Двойняшки у спуска ждут взгляда игрока. При погоне ищут обход, в настоящем тупике
+    /// закрывают головы. Подбор ключа доступен только после посадки (NpcTearApartBehaviour).
     /// </summary>
     [JDIMonoController]
     public class FearfulBehaviour : NpcBehaviourModule, IUpdateSequence, INpcTearTarget, INpcDeathState
@@ -41,19 +31,31 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
         [SerializeField, Min(0f)] private float m_NoticeDistance = 15f;
         [Tooltip("Сколько секунд подряд игрок должен видеть его головы, чтобы заметить.")]
         [SerializeField, Min(0f)] private float m_NoticeSeconds = 0.3f;
-        [Tooltip("Игрок ближе этого (м, по полу, на том же этаже) - преследует, даже если не видит: пока преследует, " +
-                 "к дальнему углу он не переходит. Убегает он, только когда игрок его заметил.")]
+        [Tooltip("Радиус преследования при прямой видимости. За стеной таймер продолжает идти.")]
         [SerializeField, Min(0f)] private float m_ChaseDistance = 8f;
-        [Tooltip("Сколько секунд игрок не должен его преследовать, чтобы он перешёл к самому дальнему от игрока углу, " +
-                 "откуда игрока видно.")]
+        [Tooltip("После первого испуга близость без преград тоже спугивает двойняшек (м).")]
+        [SerializeField, Min(0f)] private float m_ScareDistance = 1.5f;
+        [Tooltip("Секунды без преследования до поиска ближайшего к игроку угла с обзором.")]
         [SerializeField, Min(0f)] private float m_RelocateSeconds = 60f;
 
         [Header("Бегство")]
         [Tooltip("Скорость бегства, м/с - быстрее игрока (бег игрока - 5 м/с). Бег в аниматоре подстраивается под неё " +
                  "(профиль анимаций, Run Clip Speed).")]
         [SerializeField, Min(0f)] private float m_FleeSpeed = 5.5f;
-        [Tooltip("Путь бегства не должен проходить ближе этого (м) к игроку - иначе это бег через игрока.")]
+        [Tooltip("Предпочтительная дистанция от игрока на открытых участках маршрута (м).")]
         [SerializeField, Min(0f)] private float m_PassRadius = 2.5f;
+        [Tooltip("Минимальный зазор при обходе, если безопаснее не пройти (м).")]
+        [SerializeField, Min(0.5f)] private float m_MinPassRadius = 1.3f;
+        [Tooltip("Промежуточные точки обхода в локальных X/Z родителя Start Corner. Проверяются по NavMesh.")]
+        [SerializeField] private Vector2[] m_Bypasses =
+        {
+            // Южный проход палаты, обход за стеной W3–W4 и северный проход.
+            new(-2.2f, 25f), new(-3.3f, 31f), new(-2.2f, 36f),
+            // Холл E3, северный зал и дальний край его широкого выхода.
+            new(2.2f, 26.4f), new(2.3f, 30f), new(1.4f, 31.25f),
+            // Противоположная сторона петли, по коридору.
+            new(0f, 30.5f)
+        };
         [Tooltip("Насколько (м) место, куда он бежит, должно быть дальше от игрока, чем он сейчас.")]
         [SerializeField, Min(0f)] private float m_EscapeMargin = 1f;
 
@@ -70,6 +72,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
         [SerializeField] private string m_PeekKey = "Peek";
 
         [Header("Забивается в угол")]
+        [Tooltip("Сколько секунд подряд монстр должен видеть игрока при перекрытых выходах.")]
+        [SerializeField, Min(0.2f)] private float m_ConfirmSeconds = 0.9f;
         [Tooltip("В каком радиусе по пути (м) он ищет угол, где забиться. Нет такого - садится, где стоит.")]
         [SerializeField, Min(0f)] private float m_CowerSearchDistance = 6f;
         [Tooltip("Ключ анимации/звука: сел в угол и трясётся.")]
@@ -85,6 +89,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
         private readonly ReactiveProperty<bool> m_CanBeTorn = new(false);
         private readonly ReactiveProperty<bool> m_IsDead = new(false);
         private FearfulContext m_Context;
+        private readonly Quaternion[] m_HeadPose = new Quaternion[2];
+        private bool m_LookingAround;
         private FearfulSenses m_Senses;
         private bool m_HasDeadPose;
         private Vector3 m_DeadPosition;
@@ -105,7 +111,12 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
 
             var settings = new FearfulSettings
             {
-                ChaseDistance = m_ChaseDistance,
+                ScareDistance = m_ScareDistance,
+                NoticeDistance = m_NoticeDistance,
+                ConfirmSeconds = m_ConfirmSeconds,
+                MinPassRadius = Mathf.Min(m_PassRadius, m_MinPassRadius),
+                Bypasses = m_Bypasses,
+                RouteSpace = m_StartCorner != null ? m_StartCorner.transform.parent : null,
                 RelocateSeconds = m_RelocateSeconds,
                 FleeSpeed = m_FleeSpeed,
                 SneakSpeed = m_SneakSpeed,
@@ -138,6 +149,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
 
         public void CustomUpdate()
         {
+            RestoreHeads();
             if (m_Context == null || !isActiveAndEnabled)
             {
                 return;
@@ -156,6 +168,48 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
 
             m_Senses.Tick(Time.deltaTime);
             m_CanBeTorn.Value = Npc.CurrentState == NpcStateId.Cower && m_Context.IsSeated;
+        }
+
+        // До посадки одна голова следит за игроком, вторая ищет выход.
+        // Повороты накладываем поверх анимации только на время заминки.
+        private void LateUpdate()
+        {
+            if (m_Context == null || m_Context.IsTorn || m_Context.Hesitation <= 0f ||
+                Blackboard?.PlayerTransform == null || m_Heads == null || m_Heads.Length < 2 ||
+                m_Heads[0] == null || m_Heads[1] == null || m_LookingAround)
+            {
+                return;
+            }
+
+            float t = m_Context.Hesitation;
+            float weight = Mathf.Sin(t * Mathf.PI);
+            var toward = Blackboard.PlayerTransform.position - transform.position;
+            toward.y = 0f;
+            float turn = Vector3.SignedAngle(transform.forward, toward, Vector3.up);
+            m_HeadPose[0] = m_Heads[0].localRotation;
+            m_HeadPose[1] = m_Heads[1].localRotation;
+            m_Heads[0].Rotate(Vector3.up, Mathf.Clamp(turn, -25f, 25f) * weight, Space.World);
+            m_Heads[1].Rotate(Vector3.up, Mathf.Sin(t * 2f * Mathf.PI) * 32f * weight, Space.World);
+            m_LookingAround = true;
+        }
+
+        private void OnDisable() => RestoreHeads();
+
+        private void RestoreHeads()
+        {
+            if (!m_LookingAround)
+            {
+                return;
+            }
+
+            m_LookingAround = false;
+            for (int i = 0; i < m_HeadPose.Length; i++)
+            {
+                if (m_Heads[i] != null)
+                {
+                    m_Heads[i].localRotation = m_HeadPose[i];
+                }
+            }
         }
 
         public void BeginTear()

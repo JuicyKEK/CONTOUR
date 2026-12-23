@@ -9,7 +9,12 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
     /// </summary>
     public class FearfulSettings
     {
-        public float ChaseDistance;
+        public float ScareDistance;
+        public float NoticeDistance;
+        public float ConfirmSeconds;
+        public float MinPassRadius;
+        public Transform RouteSpace;
+        public Vector2[] Bypasses;
         public float RelocateSeconds;
         public float FleeSpeed;
         public float SneakSpeed;
@@ -28,17 +33,23 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
     public class FearfulContext
     {
         private readonly CornerQuery m_Query = new();
-        private readonly ICornerPicker m_RelocationPicker = new FarthestVisibleCornerPicker();
+        private readonly ICornerPicker m_RelocationPicker = new NearestVisibleCornerPicker();
+
+        private float m_NextAttempt;
 
         public FearfulContext(FearfulSenses senses, IReadOnlyList<INpcCorner> corners, FearfulSettings settings)
         {
             Senses = senses;
             Corners = corners;
             Settings = settings;
+            Escape = new EscapePlanner(settings);
         }
 
         public FearfulSenses Senses { get; }
         public IReadOnlyList<INpcCorner> Corners { get; }
+        public EscapePlanner Escape { get; }
+        public bool HasFled { get; set; }
+        public float Hesitation { get; set; }
         public FearfulSettings Settings { get; }
 
         /// <summary>Угол, из-за которого он выглядывает или в котором сидит.</summary>
@@ -53,45 +64,40 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         /// <summary>Игрок его разрывает или уже разорвал: состояния больше ничего не делают.</summary>
         public bool IsTorn { get; set; }
 
-        /// <summary>
-        /// Игрок спугнул - заметил его (головы видны Notice Seconds не дальше Notice Distance): «а если его игрок замечает, то он
-        /// убегает». Chase Distance - только «преследует» (таймер переселения), не спугивает: иначе с угла у спуска он убегал бы
-        /// раньше, чем игрок его увидит.
-        /// </summary>
-        public bool IsScared => Senses.IsNoticed;
+        // При первом появлении игрок должен успеть увидеть головы у спуска.
+        public bool IsScared => Senses.IsNoticed ||
+            (HasFled && Senses.CanSeePlayer && Senses.PlayerDistance <= Settings.ScareDistance);
 
         /// <summary>Вопрос к выбору угла от лица бота (один объект на все вопросы).</summary>
-        public CornerQuery CreateQuery(NpcBlackboard blackboard, INpcCorner keep = null)
+        public CornerQuery CreateQuery(NpcBlackboard blackboard)
         {
             m_Query.Agent = blackboard.Agent;
             m_Query.Self = blackboard.Self;
             m_Query.Player = blackboard.PlayerTransform;
             m_Query.Definition = blackboard.Definition;
             m_Query.Corners = Corners;
-            m_Query.Keep = keep;
-            m_Query.PassRadius = Settings.PassRadius;
+            m_Query.Exclude = CurrentCorner;
+            m_Query.Settings = Settings;
             return m_Query;
         }
 
-        /// <summary>
-        /// Игрок не преследует его Relocate Seconds: самый дальний от игрока угол, откуда игрока видно прямой линией (слова
-        /// владельца). Нашёлся другой угол - он в TargetCorner, true. Нет - отсчёт заново, false.
-        /// </summary>
         public bool TryPickRelocation(NpcBlackboard blackboard)
         {
-            if (Senses.NotChasedSeconds < Settings.RelocateSeconds)
+            // Стартовую сцену не прерываем, даже если игрок задержался этажом выше.
+            if (!HasFled || !Senses.OnSameFloor || Senses.NotChasedSeconds < Settings.RelocateSeconds ||
+                Senses.IsChased || Time.time < m_NextAttempt)
             {
+                return false;
+            }
+
+            var corner = m_RelocationPicker.Pick(CreateQuery(blackboard));
+            if (corner == null)
+            {
+                m_NextAttempt = Time.time + 2.5f;
                 return false;
             }
 
             Senses.ResetNotChased();
-            var corner = m_RelocationPicker.Pick(CreateQuery(blackboard));
-
-            if (corner == null || corner == CurrentCorner)
-            {
-                return false;
-            }
-
             TargetCorner = corner;
             return true;
         }

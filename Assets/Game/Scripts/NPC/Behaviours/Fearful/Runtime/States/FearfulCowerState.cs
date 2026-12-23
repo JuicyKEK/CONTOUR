@@ -3,13 +3,7 @@ using UnityEngine;
 
 namespace Game.Scripts.NPC.Behaviours.Fearful
 {
-    /// <summary>
-    /// Бежать некуда (все выходы ближе к игроку или мимо него), и он видит игрока (слова владельца: «она садиться и
-    /// начинает трястись»): добегает до ближайшего угла, где забиваются (Cower Search Distance по пути, путь не мимо
-    /// игрока), садится в него спиной и трясётся (ключ Cower). Такого угла рядом нет - садится, где стоит, лицом к игроку.
-    /// Сидит - его можно разорвать (IsSeated). Встаёт, только если игрок не преследует его Relocate Seconds: крадётся к
-    /// самому дальнему углу, откуда игрока видно (Sneak).
-    /// </summary>
+    /// <summary>Пока двойняшки не сели, освободившийся выход отменяет сдачу.</summary>
     public class FearfulCowerState : NpcState
     {
         private enum Phase
@@ -23,6 +17,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         private readonly NearestCornerPicker m_Picker;
         private INpcCorner m_Corner;
         private Phase m_Phase;
+        private float m_CheckTimer;
+        private Vector3 m_Approach;
 
         public FearfulCowerState(FearfulContext context)
         {
@@ -35,10 +31,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public override void Enter(NpcBlackboard blackboard)
         {
             m_Context.IsSeated = false;
+            m_CheckTimer = 0f;
             m_Corner = m_Picker.Pick(m_Context.CreateQuery(blackboard));
 
-            if (m_Corner != null && CornerPaths.TryGetApproach(blackboard.Agent, m_Corner, out var approach)
-                                 && NpcNavigation.TrySetDestination(blackboard.Agent, approach))
+            if (m_Corner != null && CornerPaths.TryGetApproach(blackboard.Agent, m_Corner, out m_Approach)
+                                 && NpcNavigation.TrySetDestination(blackboard.Agent, m_Approach))
             {
                 m_Phase = Phase.Running;
                 NpcNavigation.SetSpeed(blackboard.Agent, m_Context.Settings.FleeSpeed);
@@ -58,13 +55,39 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 return null;
             }
 
+            if (m_Phase != Phase.Seated)
+            {
+                if (!NpcNavigation.IsReady(blackboard.Agent))
+                {
+                    return null;
+                }
+
+                m_CheckTimer -= deltaTime;
+                if (m_CheckTimer <= 0f)
+                {
+                    m_CheckTimer = 0.2f;
+                    if (CanEscape(blackboard))
+                    {
+                        return NpcStateId.Panic;
+                    }
+                }
+            }
+
             switch (m_Phase)
             {
                 case Phase.Running:
-                    FearfulMoves.HandleDoorAhead(blackboard, true);
+                    if (FearfulMoves.HandleDoorAhead(blackboard, true))
+                    {
+                        return NpcStateId.Panic;
+                    }
 
                     if (!blackboard.Agent.pathPending && FearfulMoves.HasArrived(blackboard))
                     {
+                        if ((blackboard.Agent.nextPosition - m_Approach).sqrMagnitude > 0.25f || CanEscape(blackboard))
+                        {
+                            return NpcStateId.Panic;
+                        }
+
                         NpcNavigation.Halt(blackboard.Agent);
                         blackboard.Controller.SetPose(m_Corner.Pose);
                         m_Context.CurrentCorner = m_Corner;
@@ -76,6 +99,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 case Phase.Turning:
                     if (FearfulMoves.FacePlayer(blackboard, deltaTime))
                     {
+                        if (CanEscape(blackboard))
+                        {
+                            return NpcStateId.Panic;
+                        }
+
                         SitDown(blackboard);
                     }
 
@@ -90,6 +118,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         {
             m_Context.IsSeated = false;
             NpcNavigation.SetStopped(blackboard.Agent, false);
+        }
+
+        private bool CanEscape(NpcBlackboard blackboard)
+        {
+            return !m_Context.Senses.CanSeePlayer || m_Context.Escape.TryFind(m_Context.CreateQuery(blackboard), out _);
         }
 
         private void SitDown(NpcBlackboard blackboard)

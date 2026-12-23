@@ -50139,7 +50139,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6692915686729129037, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6692915686729129037, guid: cbe8d3be3185d4f4193e9beb91b3e2c8, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -64694,7 +64694,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 2982892406521160756, guid: 7cefce122c7e50a458e0aed476f77ef9, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 2982892406521160756, guid: 7cefce122c7e50a458e0aed476f77ef9, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -133203,8 +133203,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Behaviours.Fearful.Controllers.FearfulBehaviour
   m_StartCorner: {fileID: 1215209388}
   m_Corners:
+  - {fileID: 1215209388}
   - {fileID: 374559350}
   - {fileID: 730252100}
+  - {fileID: 262685264}
+  - {fileID: 654446932}
+  - {fileID: 470135352}
   - {fileID: 406606046}
   - {fileID: 1770454185}
   - {fileID: 1946762283}
@@ -133213,13 +133217,15 @@ MonoBehaviour:
   - {fileID: 414229600}
   - {fileID: 239642980}
   - {fileID: 836102687}
+  - {fileID: 1691454139}
+  - {fileID: 1648104006}
   - {fileID: 644085265}
   - {fileID: 1623116296}
-  - {fileID: 0}
   - {fileID: 1613685244}
+  - {fileID: 748156199}
   - {fileID: 1359143740}
   - {fileID: 142966805}
-  - {fileID: 0}
+  - {fileID: 1000890527}
   - {fileID: 544353766}
   m_Heads:
   - {fileID: 114184853}
@@ -133227,14 +133233,25 @@ MonoBehaviour:
   m_NoticeDistance: 15
   m_NoticeSeconds: 0.3
   m_ChaseDistance: 8
+  m_ScareDistance: 1.5
   m_RelocateSeconds: 60
   m_FleeSpeed: 5.714
   m_PassRadius: 2.5
+  m_MinPassRadius: 1.3
+  m_Bypasses:
+  - {x: -2.2, y: 25}
+  - {x: -3.3, y: 31}
+  - {x: -2.2, y: 36}
+  - {x: 2.2, y: 26.4}
+  - {x: 2.3, y: 30}
+  - {x: 1.4, y: 31.25}
+  - {x: 0, y: 30.5}
   m_EscapeMargin: 1
   m_SneakDistance: 3
   m_SneakSpeed: 0.33
   m_SneakKey: Sneak
   m_PeekKey: Peek
+  m_ConfirmSeconds: 0.9
   m_CowerSearchDistance: 6
   m_CowerKey: Cower
   m_Animator: {fileID: 114184854}
@@ -297082,7 +297099,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3050465647608982334, guid: 1d895f30b58b1ae4c9cccb8c0f68dc80, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 3050465647608982334, guid: 1d895f30b58b1ae4c9cccb8c0f68dc80, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -314800,7 +314817,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6646184551247490322, guid: 475aa8f77636e884788d2a0a06fb8170, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6646184551247490322, guid: 475aa8f77636e884788d2a0a06fb8170, type: 3}
       propertyPath: m_StaticEditorFlags
