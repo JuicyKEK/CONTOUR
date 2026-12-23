@@ -51,6 +51,12 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             var origin = query.Self.position;
             float minAway = query.DistanceToPlayer(origin) + m_Settings.EscapeMargin;
             FindPassages(query, origin);
+            var area = query.CurrentArea;
+            if (area != null && !TryExit(query, area, out route))
+            {
+                return false;
+            }
+
             float best = float.NegativeInfinity;
             bool hasLoop = false;
             foreach (var corner in query.Corners)
@@ -93,13 +99,74 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 }
             }
 
-            if (route.Corner != null)
+            // Если укрытия нет, бежим за проём. Точки на свободном полу нужны только вне размеченных комнат.
+            if (route.Corner != null || area != null)
             {
                 return true;
             }
 
-            // При захваченном выходе отступаем в глубину комнаты до последней возможности.
             return m_OpenSpace.TryFind(query, out route.Target);
+        }
+
+        // Единая проверка для текущего маршрута и отмены сдачи. Изменение дистанции до
+        // игрока внутри комнаты ничего не говорит о том, можно ли покинуть её.
+        public bool CanLeave(CornerQuery query, FearfulEscapeArea area)
+        {
+            FindPassages(query, query.Self.position);
+            return TryExit(query, area, out _);
+        }
+
+        private bool TryExit(CornerQuery query, FearfulEscapeArea area, out EscapeRoute exit)
+        {
+            exit = default;
+            var space = m_Settings.RouteSpace;
+            foreach (var local in area.Exits)
+            {
+                var point = space.TransformPoint(new Vector3(local.x, 0f, local.y));
+                if (!NavMesh.SamplePosition(point, out var hit, 0.45f, query.Filter) ||
+                    area.LocalBounds.Contains(space.InverseTransformPoint(hit.position)) ||
+                    !TryRoute(query, hit.position, out var via, out _, out _))
+                {
+                    continue;
+                }
+
+                exit = new EscapeRoute { Target = hit.position, Via = via };
+                return true;
+            }
+
+            return false;
+        }
+
+        // В узком углу прямой путь к позе может проходить через игрока.
+        // В таком случае ищем короткий обход внутри той же комнаты.
+        public bool TryFindSeatDetour(CornerQuery query, out EscapeRoute seat)
+        {
+            seat = default;
+            var area = query.CurrentArea;
+            if (area == null)
+            {
+                return false;
+            }
+
+            var space = m_Settings.RouteSpace;
+            FindPassages(query, query.Self.position);
+            float best = m_Settings.CowerSearchDistance;
+            foreach (var corner in query.Corners)
+            {
+                if (corner == null || corner.Kind != NpcCornerKind.Cower ||
+                    !CornerPaths.TryGetApproach(query.Agent, corner, out var end) ||
+                    !area.LocalBounds.Contains(space.InverseTransformPoint(end)) ||
+                    !TryRoute(query, end, out var via, out float length, out _) ||
+                    !via.HasValue || !area.LocalBounds.Contains(space.InverseTransformPoint(via.Value)) || length > best)
+                {
+                    continue;
+                }
+
+                best = length;
+                seat = new EscapeRoute { Corner = corner, Target = end, Via = via };
+            }
+
+            return seat.Corner != null;
         }
 
         private void FindPassages(CornerQuery query, Vector3 origin)

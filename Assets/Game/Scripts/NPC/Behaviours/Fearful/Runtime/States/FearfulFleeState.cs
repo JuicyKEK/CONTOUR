@@ -5,7 +5,7 @@ using UnityEngine.AI;
 
 namespace Game.Scripts.NPC.Behaviours.Fearful
 {
-    /// <summary>Бегство через проходы. Сдача требует нескольких проверок и непрерывного контакта.</summary>
+    /// <summary>Бегство через проходы. Перед сдачей несколько раз проверяем выходы из помещения.</summary>
     public class FearfulFleeState : NpcPanicState
     {
         private const float RecalcInterval = 0.5f;
@@ -16,6 +16,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         private bool m_Moving;
         private float m_BlockedSeconds;
         private bool m_Waiting;
+        private bool m_TryFirstPassage;
+        private bool m_FirstRun;
 
         public FearfulFleeState(FearfulContext context)
         {
@@ -25,6 +27,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public override void Enter(NpcBlackboard blackboard)
         {
             base.Enter(blackboard);
+            m_FirstRun = !m_Context.HasFled;
+            m_TryFirstPassage = m_FirstRun;
             m_Context.HasFled = true;
             m_Context.Hesitation = 0f;
             m_Waiting = false;
@@ -55,7 +59,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 return null;
             }
 
-            if (m_Waiting && !m_Context.Senses.CanSeePlayer)
+            if (m_Waiting && !CanConfirmBlock(blackboard))
             {
                 m_BlockedSeconds = 0f;
                 return m_Context.TryPickRelocation(blackboard) ? NpcStateId.Sneak : null;
@@ -75,13 +79,15 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                     if (arrived && m_Route.Via.HasValue)
                     {
                         m_Route.Via = null;
-                        if (CornerPaths.TryGetSafePath(m_Context.CreateQuery(blackboard), m_Route.Target, out _) &&
+                        var query = FleeQuery(blackboard);
+                        if (CornerPaths.TryGetSafePath(query, m_Route.Target, out _) && CanContinueRoute(query) &&
                             StartLeg(blackboard))
                         {
                             return null;
                         }
                     }
-                    else if (arrived && m_Route.Corner != null && !m_Context.Senses.IsChased)
+                    else if (arrived && m_Route.Corner != null && !m_Context.Senses.IsChased &&
+                             CanContinueRoute(FleeQuery(blackboard)))
                     {
                         m_Context.CurrentCorner = m_Route.Corner;
                         return NpcStateId.Peek;
@@ -106,14 +112,15 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 RecalculateFleeDestination(blackboard);
             }
 
-            if (m_Moving || !m_Context.Senses.CanSeePlayer)
+            if (m_Moving)
             {
                 m_BlockedSeconds = 0f;
-                if (m_Moving)
-                {
-                    return null;
-                }
+                return null;
+            }
 
+            if (!CanConfirmBlock(blackboard))
+            {
+                m_BlockedSeconds = 0f;
                 m_Waiting = true;
                 m_RecalcTimer = 0f;
                 return m_Context.TryPickRelocation(blackboard) ? NpcStateId.Sneak : null;
@@ -148,10 +155,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         protected override void RecalculateFleeDestination(NpcBlackboard blackboard)
         {
             m_Waiting = false;
-            var query = m_Context.CreateQuery(blackboard);
+            var query = FleeQuery(blackboard);
             m_RecalcTimer = RecalcInterval;
             // Не менять выбранный проём на полпути из-за того, что он временно ближе к игроку.
             if (m_Moving && CornerPaths.TryGetSafePath(query, m_Route.Next, out _) &&
+                CanContinueRoute(query) &&
                 (!m_Route.Via.HasValue ||
                  CornerPaths.TryLeg(query, m_Route.Next, m_Route.Target, false, out _, out _)))
             {
@@ -159,6 +167,15 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             }
 
             m_Moving = false;
+            if (m_TryFirstPassage)
+            {
+                m_TryFirstPassage = false;
+                if (TryFirstPassage(query) && StartLeg(blackboard))
+                {
+                    return;
+                }
+            }
+
             if (m_Context.Escape.TryFind(query, out m_Route))
             {
                 m_BlockedSeconds = 0f;
@@ -170,6 +187,50 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
             m_RecalcTimer = BlockedInterval;
             NpcNavigation.Halt(blackboard.Agent);
+        }
+
+        private bool CanConfirmBlock(NpcBlackboard blackboard)
+        {
+            // Игрок может держать проход, скрывшись за косяком. В открытом коридоре
+            // по-прежнему требуем прямого контакта, чтобы не сдаваться за стеной.
+            var senses = m_Context.Senses;
+            return senses.CanSeePlayer || (senses.PlayerDistance <= m_Context.Settings.NoticeDistance &&
+                m_Context.CreateQuery(blackboard).CurrentArea != null);
+        }
+
+        private CornerQuery FleeQuery(NpcBlackboard blackboard)
+        {
+            var query = m_Context.CreateQuery(blackboard);
+            query.FirstRun = m_FirstRun;
+            return query;
+        }
+
+        private bool CanContinueRoute(CornerQuery query)
+        {
+            // Если цель в той же комнате, отдельно проверяем, остался ли выход.
+            var area = query.CurrentArea;
+            return area == null ||
+                   !area.LocalBounds.Contains(query.Settings.RouteSpace.InverseTransformPoint(m_Route.Target)) ||
+                   m_Context.Escape.CanLeave(query, area);
+        }
+
+        // Если игрок перекрыл первый обход, ищем другой путь с теми же ограничениями.
+        private bool TryFirstPassage(CornerQuery query)
+        {
+            var local = query.Settings.FirstVia;
+            var space = query.Settings.RouteSpace;
+            var corner = query.Settings.FirstHideout;
+            if (space == null || corner == null ||
+                !NavMesh.SamplePosition(space.TransformPoint(local.x, 0f, local.y), out var via, 0.45f, query.Filter) ||
+                !CornerPaths.TryGetApproach(query.Agent, corner, out var end) ||
+                !CornerPaths.TryGetSafePath(query, via.position, out _) ||
+                !CornerPaths.TryLeg(query, via.position, end, false, out _, out _))
+            {
+                return false;
+            }
+
+            m_Route = new EscapeRoute { Via = via.position, Target = end, Corner = corner };
+            return true;
         }
 
         private bool StartLeg(NpcBlackboard blackboard)

@@ -22,6 +22,30 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
         public INpcCorner Exclude;
         public FearfulSettings Settings;
+        public bool FirstRun;
+
+        public FearfulEscapeArea CurrentArea
+        {
+            get
+            {
+                if (Settings.RouteSpace == null || Settings.EscapeAreas == null)
+                {
+                    return null;
+                }
+
+                var origin = Agent.isOnNavMesh ? Agent.nextPosition : Self.position;
+                var local = Settings.RouteSpace.InverseTransformPoint(origin);
+                foreach (var area in Settings.EscapeAreas)
+                {
+                    if (area != null && area.Exits != null && area.Exits.Length > 0 && area.LocalBounds.Contains(local))
+                    {
+                        return area;
+                    }
+                }
+
+                return null;
+            }
+        }
 
         public NavMeshQueryFilter Filter => new()
         {
@@ -122,6 +146,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 return false;
             }
 
+            if (query.FirstRun && CrossesExcludedArea(query.Settings, count))
+            {
+                return false;
+            }
+
             for (int i = 1; i < count; i++)
             {
                 Vector3 a = s_Corners[i - 1], b = s_Corners[i];
@@ -162,6 +191,38 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             }
 
             return true;
+        }
+
+        // Проверяем весь путь, включая обходы к целям по другую сторону запретной комнаты.
+        private static bool CrossesExcludedArea(FearfulSettings settings, int count)
+        {
+            if (settings.EscapeAreas == null || settings.RouteSpace == null)
+            {
+                return false;
+            }
+
+            foreach (var area in settings.EscapeAreas)
+            {
+                if (area == null || !area.AvoidOnFirstRun)
+                {
+                    continue;
+                }
+
+                Vector3 a = settings.RouteSpace.InverseTransformPoint(s_Corners[0]);
+                for (int i = 1; i < count; i++)
+                {
+                    var b = settings.RouteSpace.InverseTransformPoint(s_Corners[i]);
+                    var segment = b - a;
+                    if (area.LocalBounds.IntersectRay(new Ray(a, segment), out float hit) && hit <= segment.magnitude)
+                    {
+                        return true;
+                    }
+
+                    a = b;
+                }
+            }
+
+            return false;
         }
 
         // Через стену игрок не держит проход. Игнорируем триггеры и коллайдеры обоих участников.

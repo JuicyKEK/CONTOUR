@@ -21,6 +21,13 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
         [Tooltip("Все углы, где он выглядывает или забивается (NpcCornerPoint на сцене).")]
         [SerializeField] private NpcCornerPoint[] m_Corners = new NpcCornerPoint[0];
 
+        [Tooltip("Промежуточная точка первого побега в X/Z родителя Start Corner. Используется, если задан First Hideout.")]
+        [SerializeField] private Vector2 m_FirstVia;
+        [SerializeField] private NpcCornerPoint m_FirstHideout;
+
+        [Tooltip("Области, где побег возможен только через выход наружу. Координаты относительно родителя Start Corner.")]
+        [SerializeField] private FearfulEscapeArea[] m_EscapeAreas = new FearfulEscapeArea[0];
+
         [Header("Головы")]
         [Tooltip("Кости голов: игрок замечает его, когда видит хоть одну; отсюда же смотрит он. Пусто - точка на высоте " +
                  "агента.")]
@@ -73,7 +80,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
 
         [Header("Забивается в угол")]
         [Tooltip("Сколько секунд подряд монстр должен видеть игрока при перекрытых выходах.")]
-        [SerializeField, Min(0.2f)] private float m_ConfirmSeconds = 0.9f;
+        [SerializeField, Min(0.2f)] private float m_ConfirmSeconds = 0.35f;
         [Tooltip("В каком радиусе по пути (м) он ищет угол, где забиться. Нет такого - садится, где стоит.")]
         [SerializeField, Min(0f)] private float m_CowerSearchDistance = 6f;
         [Tooltip("Ключ анимации/звука: сел в угол и трясётся.")]
@@ -116,6 +123,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
                 ConfirmSeconds = m_ConfirmSeconds,
                 MinPassRadius = Mathf.Min(m_PassRadius, m_MinPassRadius),
                 Bypasses = m_Bypasses,
+                FirstVia = m_FirstVia,
+                EscapeAreas = m_EscapeAreas,
+                FirstHideout = m_FirstHideout,
                 RouteSpace = m_StartCorner != null ? m_StartCorner.transform.parent : null,
                 RelocateSeconds = m_RelocateSeconds,
                 FleeSpeed = m_FleeSpeed,

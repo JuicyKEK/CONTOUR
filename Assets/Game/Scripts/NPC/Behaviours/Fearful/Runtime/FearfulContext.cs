@@ -4,6 +4,17 @@ using UnityEngine;
 
 namespace Game.Scripts.NPC.Behaviours.Fearful
 {
+    [System.Serializable]
+    public sealed class FearfulEscapeArea
+    {
+        [Tooltip("Границы помещения или группы комнат в локальных координатах маршрута.")]
+        public Bounds LocalBounds;
+        [Tooltip("Точки на NavMesh за выходами в коридор (локальные X/Z).")]
+        public Vector2[] Exits;
+        [Tooltip("Не прокладывать первый побег через эту область.")]
+        public bool AvoidOnFirstRun;
+    }
+
     /// <summary>
     /// Настройки пугливого монстра из инспектора модуля поведения (FearfulBehaviour) - для его состояний.
     /// </summary>
@@ -13,6 +24,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public float NoticeDistance;
         public float ConfirmSeconds;
         public float MinPassRadius;
+        public Vector2 FirstVia;
+        public FearfulEscapeArea[] EscapeAreas;
+        public INpcCorner FirstHideout;
         public Transform RouteSpace;
         public Vector2[] Bypasses;
         public float RelocateSeconds;
@@ -77,6 +91,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             m_Query.Definition = blackboard.Definition;
             m_Query.Corners = Corners;
             m_Query.Exclude = CurrentCorner;
+            m_Query.FirstRun = false;
             m_Query.Settings = Settings;
             return m_Query;
         }
