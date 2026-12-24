@@ -5,7 +5,8 @@ namespace Game.Scripts.ShopMiniGame.Data
 {
     /// <summary>
     /// Настройки мини-игры в магазине: сколько времени дать по проценту заражения жилого комплекса, во сколько конец
-    /// на часах, сколько букетов положить, сколько длятся нагнетание и темнота, какие сигналы получает сюжет.
+    /// на часах, сколько букетов положить, сколько длятся нагнетание и темнота, как появляется ключ, какие сигналы получает
+    /// сюжет.
     /// </summary>
     [CreateAssetMenu(menuName = "Game/Shop Mini Game/Config", fileName = "ShopMiniGameConfig")]
     public class ShopMiniGameConfigSO : ScriptableObject
@@ -44,6 +45,13 @@ namespace Game.Scripts.ShopMiniGame.Data
         [Tooltip("Сколько секунд темно перед победой или поражением: в это время режиссёр монстров убирает HoleFace.")]
         [SerializeField, Min(0f)] private float m_BlackoutSeconds = 1.5f;
 
+        [Header("Ключ на столе")]
+        [Tooltip("Ключ появляется сам после выигрыша. Выключено - его кладёт продавщица (ShopSellerDirector).")]
+        [SerializeField] private bool m_ShowRewardKeyOnWin;
+
+        [Tooltip("Через сколько секунд после выигрыша ключ появляется на столе (если появляется сам).")]
+        [SerializeField, Min(0f)] private float m_RewardKeyDelay;
+
         [Header("Сюжет")]
         [SerializeField, StoryKey(StoryKeyKind.Signal)] private string m_StartedSignal = "Shop/MiniGame/Started";
         [SerializeField, StoryKey(StoryKeyKind.Signal)] private string m_WonSignal = "Shop/MiniGame/Won";
@@ -58,6 +66,8 @@ namespace Game.Scripts.ShopMiniGame.Data
         public int BouquetsToDeliver => m_BouquetsToDeliver;
         public float SuspenseSeconds => m_SuspenseSeconds;
         public float BlackoutSeconds => m_BlackoutSeconds;
+        public bool IsRewardKeyShownOnWin => m_ShowRewardKeyOnWin;
+        public float RewardKeyDelay => m_RewardKeyDelay;
         public string StartedSignal => m_StartedSignal;
         public string WonSignal => m_WonSignal;
         public string LostSignal => m_LostSignal;

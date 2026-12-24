@@ -15,6 +15,9 @@ namespace Game.Scripts.NPC.Runtime.Core
     /// бот пойдёт (Speed больше 0.1), аниматор плавно возвращается в состояние, из которого действие началось
     /// (обычно Idle с переходами по Speed).
     ///
+    /// Действие в движении (крадётся к игроку): ходьба - его часть, и движение бота его не прерывает. Закончилось
+    /// (EndMovingAction), а нового действия нет - бот на ходу возвращается, как из обычного.
+    ///
     /// Между состояниями может быть промежуточная анимация (профиль бота, TransitionClips: встаёт из-за стола, садится):
     /// сначала играет она, потом само состояние. Новая команда или движение бота её прерывает. Аниматор только что
     /// включился (начало сцены, загрузка) - первое действие без неё: бот сразу сидит за столом, а не садится.
@@ -48,6 +51,8 @@ namespace Game.Scripts.NPC.Runtime.Core
         // Бот успел остановиться после начала действия. Пока нет - скорость не значит "пошёл": в кадре остановки
         // агент ещё отдаёт прежнюю скорость (удар сразу после погони), и действие сорвалось бы возвратом.
         private bool m_HasStoppedSinceAction;
+        private bool m_IsMovingAction; // играет действие в движении: "пошёл" его не прерывает
+        private bool m_IsMoving; // бот шёл в последнем обновлении
 
         // Промежуточные анимации профиля. Пока играет такая, аниматор ждёт, чтобы перейти в m_NextStateHash (0 - не ждёт).
         private IReadOnlyList<NpcTransitionClip> m_TransitionClips;
@@ -69,6 +74,8 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_Parameters.Clear();
             m_ReturnStateHash = 0;
             m_HasStoppedSinceAction = false;
+            m_IsMovingAction = false;
+            m_IsMoving = false;
             Restart();
         }
 
@@ -110,7 +117,7 @@ namespace Game.Scripts.NPC.Runtime.Core
                 {
                     m_HasStoppedSinceAction = true;
                 }
-                else if (m_HasStoppedSinceAction)
+                else if (m_HasStoppedSinceAction && !m_IsMovingAction)
                 {
                     m_Animator.CrossFadeInFixedTime(m_ReturnStateHash != 0 ? m_ReturnStateHash : m_NextStateHash, StateFadeSeconds, 0);
                     m_ReturnStateHash = 0;
@@ -118,7 +125,9 @@ namespace Game.Scripts.NPC.Runtime.Core
                 }
             }
 
-            if (speed > MovingSpeed)
+            m_IsMoving = speed > MovingSpeed;
+
+            if (m_IsMoving)
             {
                 m_IsJustStarted = false;
             }
@@ -168,8 +177,10 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// <summary>
         /// Срабатывает триггер, если он есть в контроллере. Возвращает false, если такого триггера нет.
         /// fixedTimeOffset (секунды от начала клипа) и fadeSeconds (длительность перехода) - только для перехода в состояние: триггеру их не передать.
+        /// isMovingAction - действие в движении, до <see cref="EndMovingAction"/> или нового действия (тоже только состояние).
         /// </summary>
-        public bool TrySetTrigger(string triggerName, float fixedTimeOffset = 0f, float fadeSeconds = StateFadeSeconds)
+        public bool TrySetTrigger(string triggerName, float fixedTimeOffset = 0f, float fadeSeconds = StateFadeSeconds,
+            bool isMovingAction = false)
         {
             if (string.IsNullOrEmpty(triggerName) || !EnsureParameters())
             {
@@ -180,14 +191,30 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             if (!m_Parameters.TryGetValue(hash, out var type) || type != AnimatorControllerParameterType.Trigger)
             {
-                return TryPlayState(hash, fixedTimeOffset, fadeSeconds);
+                return TryPlayState(hash, fixedTimeOffset, fadeSeconds, isMovingAction);
             }
 
             m_ReturnStateHash = 0;
             m_NextStateHash = 0;
+            m_IsMovingAction = false;
             m_IsJustStarted = false;
             m_Animator.SetTrigger(hash);
             return true;
+        }
+
+        /// <summary>
+        /// Действие в движении закончилось. Аниматор здесь не переключается: следующее действие начнётся из того же клипа, а
+        /// если его нет и бот идёт - возврат в ближайшем обновлении.
+        /// </summary>
+        public void EndMovingAction()
+        {
+            if (!m_IsMovingAction)
+            {
+                return;
+            }
+
+            m_IsMovingAction = false;
+            m_HasStoppedSinceAction = true;
         }
 
         /// <summary>
@@ -211,6 +238,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             m_ReturnStateHash = 0;
             m_NextStateHash = 0;
+            m_IsMovingAction = false;
             m_IsJustStarted = false;
             m_Animator.Play(hash, 0, 0f);
             m_Animator.Update(0f);
@@ -221,11 +249,19 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// Плавно перейти в состояние аниматора (слой 0) с этим именем, если оно есть. Возвращает false, если такого нет.
         /// Есть промежуточная анимация между ним и тем, что играет сейчас, - сначала она.
         /// </summary>
-        private bool TryPlayState(int stateHash, float fixedTimeOffset, float fadeSeconds)
+        private bool TryPlayState(int stateHash, float fixedTimeOffset, float fadeSeconds, bool isMovingAction)
         {
             if (!m_Animator.HasState(0, stateHash))
             {
                 return false;
+            }
+
+            m_IsMovingAction = isMovingAction;
+
+            // После действия в движении бот ещё идёт: остановки с начала нового не было.
+            if (m_IsMoving)
+            {
+                m_HasStoppedSinceAction = false;
             }
 
             // Та же команда, пока идёт промежуточная анимация перед этим состоянием, - она доигрывает.

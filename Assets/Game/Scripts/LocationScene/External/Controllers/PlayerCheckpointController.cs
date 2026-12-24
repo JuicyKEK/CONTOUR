@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Game.Scripts.LocationScene.External.Data;
 using Game.Scripts.LocationScene.Runtime.Controllers;
 using Game.Scripts.LocationScene.Runtime.Data;
@@ -37,6 +38,8 @@ namespace Game.Scripts.LocationScene.External.Controllers
 
         [Inject] private ILocationSceneService m_LocationService;
         [Inject] private IDeathReloadMark m_DeathReloadMark;
+        // Чекпоинты загруженных сцен: список обновляется, когда сцена локации запускается или выгружается, а на старте ядра пуст.
+        [Inject(IsOptional = true)] private List<ILocationCheckpoint> m_Checkpoints;
 
         private readonly CompositeDisposable m_Disposables = new();
 
@@ -223,26 +226,18 @@ namespace Game.Scripts.LocationScene.External.Controllers
         /// Чекпоинт с ключом среди загруженных сцен. Если таких несколько, выбирается тот, что стоит
         /// в сцене <paramref name="preferredScenePath"/>.
         /// </summary>
-        private static ILocationCheckpoint FindCheckpoint(string checkpointId, string preferredScenePath)
+        private ILocationCheckpoint FindCheckpoint(string checkpointId, string preferredScenePath)
         {
-            if (string.IsNullOrEmpty(checkpointId))
-            {
-                return null;
-            }
-
-            // Берём из контейнера в момент обращения, а не через [Inject]: на старте ядра чекпоинтов ещё нет.
-            var checkpoints = BinController.GetContext()?.GetBeans<ILocationCheckpoint>();
-
-            if (checkpoints == null)
+            if (string.IsNullOrEmpty(checkpointId) || m_Checkpoints == null)
             {
                 return null;
             }
 
             ILocationCheckpoint result = null;
 
-            for (int i = 0; i < checkpoints.Count; i++)
+            for (int i = 0; i < m_Checkpoints.Count; i++)
             {
-                var checkpoint = checkpoints[i];
+                var checkpoint = m_Checkpoints[i];
 
                 if (checkpoint == null || checkpoint.CheckpointId != checkpointId)
                 {

@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using AZE.AdvancedFirstPerson;
 using Cysharp.Threading.Tasks;
-using DG.Tweening;
 using Game.Scripts.HandsBouquet.Core;
 using Game.Scripts.HandsBouquet.View;
 using Game.Scripts.ItemInspection;
@@ -22,7 +21,8 @@ namespace Game.Scripts.HandsBouquet.Controllers
     /// соскакивает на руки и убегает. Игрок встаёт, управление возвращается, букет исчезает насовсем (IsPickedUp - для
     /// PickupStateSaver).
     ///
-    /// Движение букета и глаз игрока - HandsBouquetMotionView, палец на игрока, пока букет не взят, -
+    /// Здесь - порядок сцены и когда она кончается; куда букет бежит, решает <see cref="HandsBouquetRun"/>. Движение букета,
+    /// глаз и тела игрока - HandsBouquetMotionView, палец на игрока, пока букет не взят, -
     /// HandsBouquetPointView, звуки - HandsBouquetSoundView. Управление отбирает и камеру ведёт IPlayerCapture, как при
     /// захвате монстром: пока игрока держат, монстры его не трогают.
     ///
@@ -79,9 +79,7 @@ namespace Game.Scripts.HandsBouquet.Controllers
         private bool m_IsApproaching;
         private bool m_IsFadingOut;
         private HandsBouquetSeam m_Seam;
-        // Как предмет стоял в окне до сближения и где при этом глаза игрока.
-        private Pose m_WindowPose;
-        private float m_WindowScale;
+        // Где глаза игрока, пока открыто окно.
         private Pose m_View;
 
         public ReadOnlyReactiveProperty<HandsBouquetPhase> Phase => m_Phase;
@@ -134,7 +132,13 @@ namespace Game.Scripts.HandsBouquet.Controllers
 
             if (time >= m_ApproachFrom)
             {
-                Approach(Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(m_ApproachFrom, Mathf.Min(m_ApproachTo, m_GrabDuration), time)));
+                if (!m_IsApproaching)
+                {
+                    m_IsApproaching = true;
+                    m_Motion.BeginApproach(m_View, m_Stage.Item, m_EyesCopy);
+                }
+
+                m_Motion.ShowApproach(Mathf.InverseLerp(m_ApproachFrom, Mathf.Min(m_ApproachTo, m_GrabDuration), time));
             }
 
             if (!m_IsFadingOut && time >= m_NeckAt)
@@ -191,30 +195,6 @@ namespace Game.Scripts.HandsBouquet.Controllers
             NpcScreenFade.PlayDarknessAsync(null, m_Vignette, m_Motion.StrangleDuration, () => m_VignetteTime, m_Cancellation.Token).Forget();
         }
 
-        /// <summary>
-        /// progress 0 - букет там, где при осмотре стоят все предметы, 1 - у лица, в настоящем размере: глаза игрока из
-        /// клипа совпали с камерой.
-        /// </summary>
-        private void Approach(float progress)
-        {
-            var item = m_Stage.Item;
-
-            if (!m_IsApproaching)
-            {
-                m_IsApproaching = true;
-                m_WindowPose = new Pose(item.position, item.rotation);
-                m_WindowScale = item.localScale.x;
-            }
-
-            float scale = 1f / transform.lossyScale.x;
-            var face = HandsBouquetMotionView.GetRootPose(m_View, m_Motion.GetEyesPose(m_EyesCopy, item), scale);
-
-            item.SetPositionAndRotation(
-                Vector3.Lerp(m_WindowPose.position, face.position, progress),
-                Quaternion.Slerp(m_WindowPose.rotation, face.rotation, progress));
-            item.localScale = Vector3.one * Mathf.Lerp(m_WindowScale, scale, progress);
-        }
-
         #endregion
 
         #region Сцена после окна
@@ -225,15 +205,16 @@ namespace Game.Scripts.HandsBouquet.Controllers
             {
                 m_IsHoldingPlayer = true;
                 m_PlayerCapture.Capture(null);
-                m_Motion.Begin(m_View, PlayerMovement.transform);
+                var player = PlayerMovement.transform;
+                var surroundings = new HandsBouquetSurroundings(player, transform);
+                m_Motion.Begin(m_View, player.position.y, surroundings);
                 m_PlayerCapture.AttachView(m_Motion.Eyes);
                 m_Seam?.DissolveAsync(m_SeamDuration, token).Forget();
                 SetPhase(HandsBouquetPhase.Strangle);
                 await StrangleAsync(token);
 
                 SetPhase(HandsBouquetPhase.Run);
-                m_Motion.StartRun();
-                await UniTask.WhenAll(RunAsync(token), GetUpAsync(token));
+                await UniTask.WhenAll(RunAsync(surroundings, token), GetUpAsync(token));
 
                 m_IsPickedUp.Value = true;
                 Destroy(gameObject);
@@ -263,31 +244,30 @@ namespace Game.Scripts.HandsBouquet.Controllers
             }
         }
 
-        private async UniTask RunAsync(CancellationToken token)
+        private async UniTask RunAsync(HandsBouquetSurroundings surroundings, CancellationToken token)
         {
+            var start = m_Motion.BeginRun();
+            var run = new HandsBouquetRun(surroundings, m_Motion.RunSettings, start.position, start.rotation.eulerAngles.y);
+            m_Motion.ShowRun(run.Position, run.Heading, run.ClipTime);
+
             do
             {
                 await UniTask.Yield(PlayerLoopTiming.Update, token);
                 PhaseTime += Time.deltaTime;
+                run.Step(Time.deltaTime);
+                m_Motion.ShowRun(run.Position, run.Heading, run.ClipTime);
             }
-            while (m_Motion.UpdateRun(Time.deltaTime));
+            while (!run.IsFinished(Camera.main, m_Motion.GetBounds()));
 
             m_Motion.Hide();
             SetPhase(HandsBouquetPhase.Gone);
         }
 
-        /// <summary>
-        /// Глаза игрока возвращаются туда, где они у него обычно: к концу его камера там же, и управление возвращается
-        /// без скачка. Тело повёрнуто туда, куда игрок смотрел лёжа.
-        /// </summary>
         private async UniTask GetUpAsync(CancellationToken token)
         {
             await UniTask.Delay(TimeSpan.FromSeconds(m_GetUpDelay), cancellationToken: token);
 
-            var eyes = m_Motion.Eyes;
-            var from = new Pose(eyes.position, eyes.rotation);
-            PlayerMovement.transform.rotation = Quaternion.Euler(0f, from.rotation.eulerAngles.y, 0f);
-            var playerCamera = PlayerMovement.CameraTransform;
+            m_Motion.BeginGetUp(PlayerMovement.transform, PlayerMovement.CameraTransform);
             float duration = m_PlayerThrow.GetUpDuration;
             float time = 0f;
 
@@ -295,10 +275,7 @@ namespace Game.Scripts.HandsBouquet.Controllers
             {
                 await UniTask.Yield(PlayerLoopTiming.Update, token);
                 time += Time.deltaTime;
-                float progress = DOVirtual.EasedValue(0f, 1f, Mathf.Clamp01(time / duration), Ease.InOutSine);
-                eyes.SetPositionAndRotation(
-                    Vector3.Lerp(from.position, playerCamera.position, progress),
-                    Quaternion.Slerp(from.rotation, playerCamera.rotation, progress));
+                m_Motion.ShowGetUp(Mathf.Clamp01(time / duration));
             }
 
             ReleasePlayer();

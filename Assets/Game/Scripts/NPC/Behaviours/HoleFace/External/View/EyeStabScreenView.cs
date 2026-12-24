@@ -19,6 +19,8 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
     /// своя или та же отражённая). Тайминги, места ударов и вид - в профиле анимаций бота (INpcKillScreenEffect); дальше,
     /// как у всех убийств, темнеет весь экран (FadeAt анимации). Бот убил игрока другой анимацией - экран не меняется.
     /// Слой рисуется своим холстом поверх интерфейса, создаётся в коде (как затемнение смерти NpcScreenFade).
+    /// Вид удара - в данных (Look): прежний круг или кровь в глазу (EyeHitBloodLayer: вспышка, кровь заливает зону глаза и
+    /// чернеет до формы чёрного; набор A или Б).
     /// </summary>
     [JDIMonoController]
     public class EyeStabScreenView : MonoBehaviour, ISequence, IUpdateSequence
@@ -41,6 +43,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         private RawImage m_RightBlack;
         private Sequence m_Sequence;
         private float m_SwayTime;
+        private EyeHitBloodLayer m_Blood;
 
         // Мягкие маски чёрного (создаются по форме и ширине края из данных, пока те не поменялись).
         private Texture2D m_LeftMask;
@@ -51,7 +54,8 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         private float m_RightMaskSoftness = -1f;
 
         /// <summary>Идёт эффект (для отладки и проверок).</summary>
-        public bool IsPlaying => m_Sequence != null && m_Sequence.IsActive() && m_Sequence.IsPlaying();
+        public bool IsPlaying => (m_Sequence != null && m_Sequence.IsActive() && m_Sequence.IsPlaying()) ||
+                                 (m_Blood != null && m_Blood.IsPlaying);
 
         public void MethodInit()
         {
@@ -82,6 +86,8 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 return;
             }
 
+            m_Blood?.Tick(Time.deltaTime);
+
             bool isLeftVisible = m_LeftWound.color.a > 0f;
             bool isRightVisible = m_RightWound.color.a > 0f;
 
@@ -110,6 +116,13 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         {
             Prepare(effect);
             Hide();
+
+            if (effect.UsesBlood && m_Blood != null)
+            {
+                m_Blood.Play(effect, clipTime);
+                return;
+            }
+
             m_Sequence = DOTween.Sequence().SetLink(gameObject);
             AddEye(m_Sequence, m_LeftWound, m_LeftBlack, effect.LeftHitTime, clipTime, effect);
             AddEye(m_Sequence, m_RightWound, m_RightBlack, effect.RightHitTime, clipTime, effect);
@@ -121,6 +134,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
             m_Sequence?.Kill();
             m_Sequence = null;
             m_SwayTime = 0f;
+            m_Blood?.Hide();
             SetClear(m_LeftWound);
             SetClear(m_RightWound);
             SetClear(m_LeftBlack);
@@ -166,21 +180,49 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         private void Prepare(NpcKillScreenEffect effect)
         {
             EnsureLayer();
-            float unit = Screen.height / Mathf.Max(0.0001f, m_Canvas.scaleFactor);
-            PlaceWound(m_LeftWound, effect.LeftHitPoint, effect, unit);
-            PlaceWound(m_RightWound, effect.RightHitPoint, effect, unit);
+            // Размер и соотношение сторон - холста (экран или цель его камеры), а не Screen: так слой верен и в окне, и в текстуре.
+            var canvasRect = CanvasPixelRect;
+            float aspect = canvasRect.width / Mathf.Max(1f, canvasRect.height);
+            float unit = canvasRect.height / Mathf.Max(0.0001f, m_Canvas.scaleFactor);
+            PlaceWound(m_LeftWound, effect.LeftHitPoint, effect, unit, aspect);
+            PlaceWound(m_RightWound, effect.RightHitPoint, effect, unit, aspect);
 
             UpdateMask(ref m_LeftMask, ref m_LeftMaskShape, ref m_LeftMaskSoftness, effect.BlackMask, effect.BlackSoftness);
             UpdateMask(ref m_RightMask, ref m_RightMaskShape, ref m_RightMaskSoftness, effect.RightBlackMask, effect.BlackSoftness);
             bool isRightMirrored = effect.RightBlackMask == null;
             var rightMask = isRightMirrored ? m_LeftMask : m_RightMask;
             SetBlack(m_LeftBlack, m_LeftMask, false, 0f, 0.5f);
-            SetBlack(m_RightBlack, rightMask, isRightMirrored && rightMask != null, 0.5f, 1f);
+
+            // правый «во весь экран»: его чёрное в конце - весь экран (кровь правого под чёрным левого, EyeHitBloodLayer)
+            if (effect.RightCoversRest)
+            {
+                SetBlack(m_RightBlack, null, false, 0f, 1f);
+            }
+            else
+            {
+                SetBlack(m_RightBlack, rightMask, isRightMirrored && rightMask != null, 0.5f, 1f);
+            }
+
+            if (effect.UsesBlood)
+            {
+                m_Blood ??= new EyeHitBloodLayer(m_Root);
+                m_Blood.Prepare(effect.BloodShader, effect, effect.Blood, ToScreen(effect.LeftHitPoint, effect.HitPointsAspect, aspect),
+                    ToScreen(effect.RightHitPoint, effect.HitPointsAspect, aspect), m_LeftBlack, m_RightBlack, aspect);
+            }
         }
 
-        private static void PlaceWound(EyeStabWoundGraphic wound, Vector2 hitPoint, NpcKillScreenEffect effect, float unit)
+        private Rect CanvasPixelRect
         {
-            var point = ToScreen(hitPoint, effect.HitPointsAspect);
+            get
+            {
+                var rect = m_Canvas != null ? m_Canvas.pixelRect : default;
+                return rect.width >= 1f && rect.height >= 1f ? rect : new Rect(0f, 0f, Screen.width, Screen.height);
+            }
+        }
+
+        private static void PlaceWound(EyeStabWoundGraphic wound, Vector2 hitPoint, NpcKillScreenEffect effect, float unit, float aspect)
+        {
+            var point = ToScreen(hitPoint, effect.HitPointsAspect, aspect);
             var rect = wound.rectTransform;
             rect.anchorMin = point;
             rect.anchorMax = point;
@@ -191,10 +233,8 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
 
         // Место удара посчитано для экрана с соотношением сторон sourceAspect; угол обзора камеры - по вертикали, так что
         // на другой ширине та же точка картинки сдвигается от центра по X обратно ширине.
-        private static Vector2 ToScreen(Vector2 hitPoint, float sourceAspect)
+        private static Vector2 ToScreen(Vector2 hitPoint, float sourceAspect, float aspect)
         {
-            float aspect = (float)Screen.width / Mathf.Max(1, Screen.height);
-
             if (sourceAspect > 0f && aspect > 0f)
             {
                 hitPoint.x = 0.5f + (hitPoint.x - 0.5f) * sourceAspect / aspect;
@@ -319,6 +359,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
             }
 
             m_Sequence?.Kill();
+            m_Blood?.Dispose();
 
             if (m_Root != null)
             {

@@ -1,4 +1,5 @@
-﻿using AZE.AdvancedFirstPerson;
+﻿using System.Collections.Generic;
+using AZE.AdvancedFirstPerson;
 using Game.Scripts.InputController;
 using JuicyDI;
 using JuicyDI.Attributes;
@@ -20,6 +21,8 @@ namespace Game.Scripts.Player.External.Controllers
     [SequenceParticipant(121)]
     public class PlayerCaptureController : MonoBehaviour, IPlayerCapture, ISequence, IUpdateSequence
     {
+        [Inject] private List<IPlayerControlHandle> m_ControlHandles;
+
         [SerializeField] private PlayerMovementStateMachine m_Movement;
         [SerializeField] private PlayerCameraController m_CameraController;
         [Tooltip("Куда смотрит камера: на этой высоте над опорой того, кто схватил (голова монстра).")]
@@ -72,7 +75,7 @@ namespace Game.Scripts.Player.External.Controllers
                 m_Movement.SetCanMovement(false);
             }
 
-            SetInteractionEnabled(false);
+            m_ControlHandles.SetControlEnabled(false);
         }
 
         public void AttachView(Transform anchor)
@@ -115,7 +118,7 @@ namespace Game.Scripts.Player.External.Controllers
                 m_Movement.SetCanMovement(true);
             }
 
-            SetInteractionEnabled(true);
+            m_ControlHandles.SetControlEnabled(true);
         }
 
         private Transform CameraTransform => m_CameraController != null ? m_CameraController.CameraTransform : null;
@@ -147,21 +150,6 @@ namespace Game.Scripts.Player.External.Controllers
                 var toTarget = target - cameraTransform.position;
                 float pitch = -Mathf.Atan2(toTarget.y, new Vector2(toTarget.x, toTarget.z).magnitude) * Mathf.Rad2Deg;
                 cameraTransform.localRotation = Quaternion.Slerp(m_StartPitch, Quaternion.Euler(pitch, 0f, 0f), t);
-            }
-        }
-
-        private static void SetInteractionEnabled(bool isEnabled)
-        {
-            var handles = BinController.GetContext()?.GetBeans<IPlayerControlHandle>();
-
-            if (handles == null)
-            {
-                return;
-            }
-
-            foreach (var handle in handles)
-            {
-                handle?.SetControlEnabled(isEnabled);
             }
         }
     }

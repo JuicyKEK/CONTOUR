@@ -10,7 +10,7 @@ namespace Game.Scripts.NPC.Runtime.Data
     /// стеллажей (NpcShelfHuntState), в масштабе охоты; убийство с верха стеллажа - не вставая (игрока подтягивает к ней).
     /// </summary>
     [CreateAssetMenu(menuName = "NPC/Animation Profile - Leopard Seller", fileName = "NpcAnimationProfile")]
-    public class LeopardSellerAnimationProfileSO : NpcAnimationProfileSO, INpcReachKillAnimation, INpcShelfHuntAnimations
+    public class LeopardSellerAnimationProfileSO : NpcAnimationProfileSO, INpcReachKillAnimation, INpcShelfHuntAnimations, INpcKillBlood
     {
         [Header("У прилавка")]
         [Tooltip("Позы ожидания у прилавка (петли): бот переходит от одной к другой в случайном порядке.")]
@@ -18,6 +18,9 @@ namespace Game.Scripts.NPC.Runtime.Data
 
         [Tooltip("Кладёт ключ на стол.")]
         [NpcClipPreview, SerializeField] private AnimationClip m_KeyPut;
+
+        [Tooltip("На какой секунде анимации ключ появляется у неё в руке (рука за прилавком: достала ключ). 0 - сразу.")]
+        [SerializeField, Min(0f)] private float m_KeyShowSeconds;
 
         [Tooltip("На какой секунде анимации ключ отпущен - дальше он лежит на столе.")]
         [SerializeField, Min(0f)] private float m_KeyReleaseSeconds = 2.1f;
@@ -62,9 +65,28 @@ namespace Game.Scripts.NPC.Runtime.Data
         [Tooltip("Возвращается на верх.")]
         [SerializeField] private NpcShelfMoveClip m_HangOut;
 
+        [Header("Прыжок на игрока с верха стеллажа")]
+        [Tooltip("Замах на верху перед полётом (0,3-0,5 с); на взлёте прыжок проверяется заново. Не задан - сразу полёт.")]
+        [SerializeField] private NpcShelfMoveClip m_PounceStart;
+
+        [Tooltip("Полёт от толчка до удара (длится Pounce Flight Seconds бота). Не задан - заглушка: перелёт (Aisle Cross).")]
+        [SerializeField] private NpcShelfMoveClip m_PounceAir;
+
+        [Tooltip("Промах: приземление на пол. Не задан - заглушка: возврат на верх (Hang Out).")]
+        [SerializeField] private NpcShelfMoveClip m_PounceMiss;
+
+        [Tooltip("С пола обратно на ближайший верх стеллажа. Root Move - куда уходит корень. Не задан - заглушка: перелёт (Aisle Cross).")]
+        [SerializeField] private NpcShelfMoveClip m_PounceClimb;
+
         [Header("Убийство с верха стеллажа")]
         [Tooltip("Анимации убийства с верха (из Kill Clips) и где в их первом кадре игрок. Бот берёт случайную из включённых.")]
         [SerializeField] private NpcShelfKillPlacement[] m_ShelfKills = Array.Empty<NpcShelfKillPlacement>();
+
+        [Header("Кровь и куски в убийстве")]
+        [Tooltip("Для анимации убийства: раны (культя и оторванный кусок, обе руки - кость, направление в её осях, с какой и до какой " +
+                 "секунды) и какой меш когда виден (целая рука, рука в момент разрыва, культя, кусок). Как выглядит кровь - у " +
+                 "SellerKillBloodView на модели продавщицы.")]
+        [SerializeField] private NpcKillBlood[] m_KillBlood = Array.Empty<NpcKillBlood>();
 
         // Выбранное убийство (TryChooseShelfKill) - его отдаёт ReachKill. Не сохраняется в ассет.
         [NonSerialized] private int m_ChosenKill = -1;
@@ -72,6 +94,7 @@ namespace Game.Scripts.NPC.Runtime.Data
         public IReadOnlyList<AnimationClip> CounterIdles => m_CounterIdles ?? Array.Empty<AnimationClip>();
         public string KeyPutState => NpcClipInfo.StateName(m_KeyPut);
         public float KeyPutDuration => NpcClipInfo.Length(m_KeyPut);
+        public float KeyShowSeconds => m_KeyShowSeconds;
         public float KeyReleaseSeconds => m_KeyReleaseSeconds;
         public string KeySocketBone => m_KeySocketBone;
 
@@ -87,6 +110,10 @@ namespace Game.Scripts.NPC.Runtime.Data
         public NpcShelfMoveClip HangIn => m_HangIn;
         public NpcShelfMoveClip HangLoop => m_HangLoop;
         public NpcShelfMoveClip HangOut => m_HangOut;
+        public NpcShelfMoveClip PounceStart => m_PounceStart;
+        public NpcShelfMoveClip PounceAir => m_PounceAir;
+        public NpcShelfMoveClip PounceMiss => m_PounceMiss;
+        public NpcShelfMoveClip PounceClimb => m_PounceClimb;
 
         /// <summary>Убийство не вставая - выбранное убийство с верха стеллажа (не выбрано - первое включённое).</summary>
         public NpcKillClip ReachKill
@@ -147,6 +174,29 @@ namespace Game.Scripts.NPC.Runtime.Data
             }
 
             return count > 0;
+        }
+
+        public IReadOnlyList<NpcKillBlood> KillBlood => m_KillBlood ?? Array.Empty<NpcKillBlood>();
+
+        public bool TryGetKillBlood(int animatorStateHash, out NpcKillBlood blood)
+        {
+            blood = default;
+
+            if (m_KillBlood == null)
+            {
+                return false;
+            }
+
+            foreach (var item in m_KillBlood)
+            {
+                if (item.Clip != null && Animator.StringToHash(NpcClipInfo.StateName(item.Clip)) == animatorStateHash)
+                {
+                    blood = item;
+                    return true;
+                }
+            }
+
+            return false;
         }
 
         private bool TryFindKill(AnimationClip clip, out NpcKillClip kill)

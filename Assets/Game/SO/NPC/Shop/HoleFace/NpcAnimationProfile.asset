@@ -226,10 +226,10 @@ MonoBehaviour:
     LeftHitTime: 3.5
     RightHitTime: 5.4
     RedSeconds: 0.12
-    BlackFromTo: {x: 0.5, y: 0.9}
+    BlackFromTo: {x: 0.7, y: 1.1}
     Red: {r: 1, g: 0, b: 0, a: 1}
-    LeftHitPoint: {x: 0.306, y: 0.504}
-    RightHitPoint: {x: 0.663, y: 0.497}
+    LeftHitPoint: {x: 0.314, y: 0.476}
+    RightHitPoint: {x: 0.644, y: 0.419}
     HitPointsAspect: 1.7777778
     CircleRadius: 0.07
     CircleSoftness: 0.45
@@ -242,6 +242,65 @@ MonoBehaviour:
       SwaySpeed: 0.4
       SwayWaves: 0.8
       Seed: 19
-    BlackMask: {fileID: 0}
+    BlackMask: {fileID: 2800000, guid: b4668bf6cd6e42d18152003857d891fb, type: 3}
     RightBlackMask: {fileID: 0}
     BlackSoftness: 0.03
+    Look: 2
+    RightHitCovers: 0
+    BloodShader: {fileID: 4800000, guid: d518cf307dcee3643bf8012dca00c3b3, type: 3}
+    BloodA:
+      Flash: 1.1
+      FlashSeconds: 0.1
+      FlashColor: {r: 1, g: 0.93, b: 0.8, a: 1}
+      FlashRays: 0.35
+      BloodColor: {r: 0.741, g: 0.055, b: 0.037, a: 1}
+      DarkColor: {r: 0.407, g: 0.287, b: 0.15, a: 1}
+      Density: 1
+      FloodSeconds: 0.25
+      FromLid: 0.55
+      Thin: 0.45
+      AtHit: 1.8
+      AtZoneEdge: 1.3
+      Clots: 1.6
+      AtLid: 1.4
+      AtOuterEdge: 1.1
+      ClearStreaks: 0.65
+      Drips: 4
+      DripThickness: 2.6
+      Vessels: 0.45
+      VesselCount: 40
+      VeinGlow: 0.7
+      VeinReach: 0.6
+      Murk: 0.45
+      MurkColor: {r: 0.42, g: 0.045, b: 0.03, a: 1}
+      Pulse: 0.05
+      PulsePerSecond: 2
+      Seed: 11
+    BloodB:
+      Flash: 1.1
+      FlashSeconds: 0.1
+      FlashColor: {r: 1, g: 0.93, b: 0.8, a: 1}
+      FlashRays: 0.35
+      BloodColor: {r: 0.741, g: 0.055, b: 0.037, a: 1}
+      DarkColor: {r: 0.407, g: 0.287, b: 0.15, a: 1}
+      Density: 0.8
+      FloodSeconds: 0.35
+      FromLid: 0.35
+      Thin: 0.65
+      AtHit: 1.2
+      AtZoneEdge: 0.9
+      Clots: 0.7
+      AtLid: 1.4
+      AtOuterEdge: 1.1
+      ClearStreaks: 0.65
+      Drips: 1
+      DripThickness: 2
+      Vessels: 1.3
+      VesselCount: 40
+      VeinGlow: 0.7
+      VeinReach: 0.6
+      Murk: 0.75
+      MurkColor: {r: 0.42, g: 0.045, b: 0.03, a: 1}
+      Pulse: 0.06
+      PulsePerSecond: 2
+      Seed: 11

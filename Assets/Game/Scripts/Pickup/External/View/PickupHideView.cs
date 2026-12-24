@@ -1,16 +1,14 @@
-using System;
-using Cysharp.Threading.Tasks;
 using R3;
 using UnityEngine;
 
 namespace Game.Scripts.Pickup.View
 {
     /// <summary>
-    /// Убирает подобранный предмет со сцены (IPickupObject.IsPickedUp на этом же объекте). С задержкой (например, пока
-    /// доигрывает звук подбора) предмет сразу перестаёт быть виден и мешать - выключаются его рендереры и коллайдеры, -
-    /// а выключается или удаляется потом.
+    /// Прячет подобранный предмет (IPickupObject.IsPickedUp на этом же объекте). Если объект убирают с задержкой (например,
+    /// пока доигрывает звук подбора), предмет сразу перестаёт быть виден и мешать - выключаются его рендереры и коллайдеры.
+    /// Сам объект выключает или удаляет контроллер подбора (PickupObject) - по настройкам отсюда (<see cref="IPickupRemoval"/>).
     /// </summary>
-    public class PickupHideView : MonoBehaviour
+    public class PickupHideView : MonoBehaviour, IPickupRemoval
     {
         [Tooltip("Удалить предмет со сцены. Выключено - объект только выключается.")]
         [SerializeField] private bool m_Destroy = true;
@@ -20,6 +18,9 @@ namespace Game.Scripts.Pickup.View
 
         private readonly CompositeDisposable m_Disposables = new();
 
+        public float RemoveDelay => m_Delay;
+        public bool IsDestroyOnRemove => m_Destroy;
+
         private void Start()
         {
             if (!TryGetComponent(out IPickupObject pickup))
@@ -28,37 +29,17 @@ namespace Game.Scripts.Pickup.View
                 return;
             }
 
+            // Без задержки объект уходит сразу - прятать нечего.
+            if (m_Delay <= 0f)
+            {
+                return;
+            }
+
             pickup.IsPickedUp
                 .Where(isPickedUp => isPickedUp)
                 .Take(1)
-                .Subscribe(_ => HideAsync().Forget())
+                .Subscribe(_ => HideRenderersAndColliders())
                 .AddTo(m_Disposables);
-        }
-
-        private async UniTaskVoid HideAsync()
-        {
-            if (m_Delay > 0f)
-            {
-                HideRenderersAndColliders();
-
-                bool isCanceled = await UniTask.Delay(TimeSpan.FromSeconds(m_Delay),
-                        cancellationToken: this.GetCancellationTokenOnDestroy())
-                    .SuppressCancellationThrow();
-
-                if (isCanceled)
-                {
-                    return;
-                }
-            }
-
-            if (m_Destroy)
-            {
-                Destroy(gameObject);
-            }
-            else
-            {
-                gameObject.SetActive(false);
-            }
         }
 
         private void HideRenderersAndColliders()

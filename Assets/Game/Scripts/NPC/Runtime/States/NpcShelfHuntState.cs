@@ -4,7 +4,9 @@ using Game.Scripts.NPC.Runtime.Controllers;
 using Game.Scripts.NPC.Runtime.Core;
 using Game.Scripts.NPC.Runtime.Data;
 using Game.Scripts.NPC.Runtime.Interfaces;
+using Game.Scripts.Pickup;
 using UnityEngine;
+using UnityEngine.AI;
 
 namespace Game.Scripts.NPC.Runtime.States
 {
@@ -16,9 +18,21 @@ namespace Game.Scripts.NPC.Runtime.States
     ///     и перелётам через проходы (NpcShelfNetwork), путь пересчитывается каждые Replan Seconds. Перелёт - вправо от
     ///     бота, поэтому перед ним бот поворачивается: до 50° - на бегу, до 135° - поворотом на краю (Turn Left/Right),
     ///     больше - разворотом на месте (Pull). Короткий шаг на соседнюю линию (до Step Max) - подтягиванием.
-    ///  3. Игрок внизу ближе Kill Reach к линии - бот встаёт так, чтобы игрок был там, где в первом кадре анимации
-    ///     убийства, и убивает его не вставая (NpcController.KillInReach: игрока подтягивает к нему). Игрок дальше от
-    ///     всех линий - бот ждёт на ближайшей к нему точке, свесившись в проход (Hang), пока игрок не подойдёт.
+    ///  3. Прыжок на игрока (слова владельца: «пусть он не тянется к игроку чтобы его схватить, а просто быстро прыгает на
+    ///     игрока с полок сверху, когда понимает что точно допрыгнет, и немного магнитится к игроку если тот отошел»).
+    ///     Бот бежит к точке линии над игроком (игрок внизу не дальше Pounce Max Distance) и каждые 0,1 с проверяет прыжок:
+    ///     игрок, даже убегая со своей наибольшей скоростью весь полёт, остаётся не дальше Pounce Max Distance + Pounce
+    ///     Homing Max Offset; дуга полёта и место приземления свободны; у игрока на полу есть место под убийство (Kill Room -
+    ///     коробки от её корня в убийстве; подбираемые предметы не мешают): поворот вдоль прохода или поперёк, до Kill Turn
+    ///     Max в стороны; лежащего игрока может снести вдоль прохода до Kill Slide Max (путь головы свободен) - из мест, где
+    ///     помещается, берётся с наименьшим сносом; место головы и пути камеры игрока (Kill Player Room) свободно всегда.
+    ///     Свесилась над игроком Kill Force Seconds, а чистого места нет - прыгает всё равно, туда, где её коробки меньше
+    ///     всего заходят в преграды. Снос - по ходу падения (Kill Slide Seconds убийства). Полёт - Pounce Flight Seconds по дуге,
+    ///     цель на лету сдвигается к игроку (Pounce Homing Speed, не дальше Pounce Homing Max Offset). Долетел (игрок не
+    ///     дальше Pounce Hit Radius от точки удара) - убийство: кадр 0 - момент удара (NpcController.KillInReach, вид игрока
+    ///     переезжает в кость глаз за Reach Pull Duration). Промах - на пол и сразу обратно на ближайший верх.
+    ///     Игрок дальше от всех линий - бот ждёт на ближайшей к нему точке, свесившись в проход (Hang: держит конец Hang In,
+    ///     не тянется), пока прыжок не станет возможным.
     /// Бот на охоте вне NavMesh: агент выключен, бота ведёт это состояние. Масштаб модели на охоте - Hunt Scale профиля.
     /// </summary>
     public sealed class NpcShelfHuntState : NpcState
@@ -33,13 +47,46 @@ namespace Game.Scripts.NPC.Runtime.States
             public INpcPlayerCheck PlayerLooks;
             public float CornerSeconds = 10f;
             public float CornerMinSeconds = 1f;
-            public float KillReach = 2.2f;
-            public float KillSnap = 0.6f;
             public float MinLeap = 0.5f;
             public float MaxLeap = 4.5f;
             public float StepMax = 1.2f;
             public float EndMargin = 0.3f;
             public float ReplanSeconds = 0.5f;
+
+            public float PounceMaxDistance = 3.5f;
+            public float PounceMaxDrop = 4.5f;
+            public float PounceFlightSeconds = 0.3f;
+            public float PounceArcHeight = 0.3f;
+            public float PounceHomingSpeed = 5f;
+            public float PounceHomingMaxOffset = 1f;
+            public float PounceHitRadius = 0.6f;
+            public float PounceBodyRadius = 0.35f;
+            public float PounceCooldown = 1f;
+
+            /// <summary>
+            /// Место под убийство: коробки от её корня в убийстве, по его повороту (ни одна ни во что не входит). По умолчанию - по
+            /// клипу ANIM-B 24.12: Z от -1,0 до 2,25. Хвост в ударе (0-0,3 с) уходит до 2,24 м за корень, но дальше 1,0 м за корнем
+            /// из глаз игрока не видно ни в одном из 107 проверенных кадров - эта часть не проверяется нарочно.
+            /// </summary>
+            public IReadOnlyList<NpcKillRoomBox> KillRoom = new[] { NpcKillRoomBox.Make(1.54f, -1.65f, 2.53f, 0.1f, 2.72f) };
+
+            /// <summary>Место головы и пути камеры лежащего игрока (от её корня): свободно всегда, даже при прыжке через силу.</summary>
+            public NpcKillRoomBox KillPlayerRoom = NpcKillRoomBox.Make(0.5f, 0.96f, 2.18f, 0.1f, 1.74f);
+
+            /// <summary>Игрока при ударе сносит вдоль прохода не дальше этого (м).</summary>
+            public float KillSlideMax = 1f;
+
+            /// <summary>Снос - по ходу падения: с какой (X) по какую (Y) секунду убийства (по клипу: с 0,12 по 1,10 - вместе с падением игрока).</summary>
+            public Vector2 KillSlideSeconds = new Vector2(0.03f, 0.6f);
+
+            /// <summary>Поворот убийства от прохода (и поперёк него) до стольких градусов.</summary>
+            public float KillTurnMax = 15f;
+
+            /// <summary>Свесилась над игроком столько секунд без чистого места - прыгает с наименьшим заходом в преграды (0 - никогда).</summary>
+            public float KillForceSeconds = 3f;
+
+            /// <summary>Наибольшая скорость игрока (м/с) - из его настроек.</summary>
+            public Func<float> PlayerSpeed;
 
             /// <summary>Убийство начинается (имя его анимации): показать манекен игрока.</summary>
             public Action<string> KillStarting;
@@ -52,6 +99,7 @@ namespace Game.Scripts.NPC.Runtime.States
             Run,
             Rotate,
             Hang,
+            Pounce,
             Killed
         }
 
@@ -61,12 +109,13 @@ namespace Game.Scripts.NPC.Runtime.States
             Land,
             Replan,
             Hang,
-            Goal
+            Goal,
+            Climb
         }
 
         private enum GoalKind
         {
-            Kill,
+            Pounce,
             Hang
         }
 
@@ -86,15 +135,55 @@ namespace Game.Scripts.NPC.Runtime.States
         private const float SampleStep = 1f;
         // Сдвиг по линии до стольких метров перед перелётом - без разворота (половина шага точек перелётов).
         private const float ShortShift = SampleStep * 0.5f;
-        // Цели "ждать, свесившись" хуже любой цели "убить": к ним бот идёт, только если убить негде.
+        // Цели "ждать, свесившись" хуже любой цели "прыгнуть": к ним бот идёт, только если прыгнуть неоткуда.
         private const float HangPenalty = 1000f;
         // Игрок должен быть внизу: ниже верха хотя бы на столько (м).
         private const float MinDrop = 1f;
-        // Насколько (м) место убийства может уйти за конец линии - дальше эта линия для убийства не годится.
-        private const float KillClampTolerance = 1f;
         // Ждёт, свесившись, пока лучшая цель - на этой же линии ближе этого (м) и с той же стороны.
         private const float HangKeepDistance = 1f;
         private const int MaxChain = 8;
+        // Свесившись, держит Hang In на этой доле клипа: в контроллере за его концом - Edge_Hang_Reach (тянется).
+        private const float HangHoldTime = 0.95f;
+        // Прыжок проверяется раз в столько секунд.
+        private const float PounceCheckSeconds = 0.1f;
+        // Висит над игроком, а поиск места столько раз подряд кончился отказом, который прыжок через силу не лечит (нет места
+        // лежащему игроку, дальность, высота, полёт, пол), и висит не меньше UselessMinHangSeconds (будто целится) - с этой линии
+        // при этом месте игрока прыжка нет: линия не цель, бот идёт к другой. Отказ, который лечит сила (дуга, её тело при сносе), -
+        // так же после прыжка через силу (Kill Force Seconds): столько же отказов подряд или UselessExtraSeconds сверх.
+        private const int UselessRefusals = 2;
+        private const float UselessMinHangSeconds = 1f;
+        private const float UselessExtraSeconds = 3f;
+        // Игрок сдвинулся дальше этого (м) от места, где линии отмечены бесполезными, - отметки забываются.
+        private const float UselessPlayerMove = 0.75f;
+        // Точек дуги полёта для проверки, что она свободна.
+        private const int ArcSamples = 10;
+        // Игрок не дальше этого по высоте от места удара (м) - попадание.
+        private const float HitHeightTolerance = 1f;
+        // «Точно допрыгнет»: что останется после магнита в худшем случае - не больше этой доли Pounce Hit Radius (запас на кадры).
+        private const float HitMargin = 0.9f;
+        // Лежащий игрок может оказаться в стороне от места, где его сбили (поперёк прохода, м): ближе к середине прохода.
+        private static readonly float[] KillShifts = { 0f, 0.25f, -0.25f, 0.5f, -0.5f };
+        // Снос вдоль прохода - шагами по столько (м), до Kill Slide Max.
+        private const float KillSlideStep = 0.25f;
+        // Поворот убийства от прохода: доли Kill Turn Max.
+        private static readonly float[] KillTurnSteps = { 0f, 0.5f, -0.5f, 1f, -1f };
+        // Поворот за полёт больше стольких градусов выглядит как волчок: в поиске - место с другим поворотом, если найдётся
+        // среди стольких следующих мест.
+        private const float PounceSpinDegrees = 120f;
+        private const int SpinSearchCandidates = 80;
+        // Путь головы игрока при сносе: полоса шириной 0,4 м на высоте 0,8-1,7 м от места, где стоял, до места, где лежит.
+        private const float SlidePathHalfWidth = 0.2f;
+        private const float SlidePathBottom = 0.8f;
+        private const float SlidePathTop = 1.7f;
+        // Насколько её коробки заходят в преграды (прыжок через силу): коробка режется на клетки по столько (м) в длину, 3 - поперёк.
+        private const float OverlapCellLength = 0.4f;
+        // Прыжок через силу: заход в преграды меряется не больше чем для стольких мест (самые малые сносы).
+        private const int ForceMaxCandidates = 40;
+        // Поиск места растянут по кадрам: не дольше стольких миллисекунд за кадр - на все вызовы поиска в этом кадре (хотя бы
+        // одно место за кадр).
+        private const float PlanBudgetMs = 0.2f;
+        // Поиск идёт дальше с того места, где остановился, пока игрок и она сдвинулись меньше этого (м); иначе - заново.
+        private const float PlanRestartDistance = 0.25f;
 
         private readonly Settings m_Settings;
         private readonly List<NpcShelfNetwork.Goal> m_Goals = new();
@@ -137,10 +226,118 @@ namespace Game.Scripts.NPC.Runtime.States
         private float m_PendingS;
         private string m_PlayingState;
 
+        // Только что кончился клип со сдвигом корня или поворотом (бот перескочил туда, где корень; см. TickClip): бег после него -
+        // смешиванием (PlayRunAfterClip), а картинку на время смешивания выправляет вид по TryGetRootSettle.
+        private bool m_SettleRoot;
+
+        // Последний конец клипа со сдвигом корня: кадр, состояние клипа, его сдвиг и поворот корня, где корень в начале следующего клипа.
+        private int m_RootSettleFrame = -1;
+        private int m_RootSettleFromHash;
+        private Vector3 m_RootSettleMove;
+        private float m_RootSettleTurn;
+        private Vector3 m_RootSettleWanted;
+
+        private readonly Collider[] m_Overlaps = new Collider[64];
+        private readonly Dictionary<Collider, bool> m_IsPickup = new();
+        // Сносы лежащего игрока (x - вдоль прохода, y - поперёк), от меньшего к большему, и порядок мест - один раз при создании.
+        private readonly List<Vector2> m_KillSlides = new();
+        private readonly List<KillCandidate> m_KillCandidates = new();
+        // Путь головы на снос в текущем поиске: 0 - не проверен, 1 - свободен, 2 - занят.
+        private byte[] m_SlidePath;
+        private float m_HangTime;
+        // Висит: отказов подряд, которые сила не лечит; отказов при прыжке через силу.
+        private int m_HangHopeless;
+        private int m_HangRefusals;
+        // Последний отказ поиска - из тех, что прыжок через силу не лечит.
+        private bool m_RefusalHopeless;
+        // Линии, с которых прыжка нет при месте игрока m_UselessPlayerAt (BuildGoals их пропускает).
+        private readonly HashSet<int> m_UselessLanes = new();
+        private Vector3 m_UselessPlayerAt;
+        private bool m_IsForcedPounce;
+        private int m_ChosenIndex;
+        // Поиск места по кадрам.
+        private bool m_PlanActive;
+        private bool m_PlanForce;
+        private PlanFrame m_PlanFrame;
+        private Vector3 m_PlanPlayer;
+        private int m_PlanFrameNumber;
+        private int m_PlanCursor;
+        private PlanReason m_PlanReason;
+        private Collider m_PlanRoomObstacle;
+        private bool m_PlanRoomBlocked;
+        // В этом поиске было место, где место игрока свободно, а мешают только её коробки (прыжок через силу это лечит).
+        private bool m_PlanForceable;
+        private bool m_PlanFar;
+        private bool m_PlanHasForced;
+        // Чистое место с поворотом-волчком (запасное, пока ищется место с другим поворотом).
+        private bool m_PlanHasSpin;
+        private int m_PlanSpinIndex;
+        private int m_PlanSpinLeft;
+        private KillPlace m_PlanSpinPlace;
+        private float m_PlanForcedOverlap;
+        private int m_PlanForcedIndex;
+        private KillPlace m_PlanForcedPlace;
+        private int m_PlanForcedTried;
+        private int m_PlanPending = -1;
+        private KillPlace m_PlanPendingPlace;
+        // Цена поиска места (мс; для проверки 87): наибольшая за кадр, сумма, кадров с поиском; сколько раз буфер коллайдеров был полон.
+        private float m_PlanCostMax;
+        private double m_PlanCostSum;
+        private int m_PlanCostFrames;
+        private int m_PlanCostFrame = -1;
+        private float m_PlanCostFrameMs;
+        private int m_OverlapFull;
+        // Вызовов поиска за кадр: сейчас и наибольшее (для проверки 87).
+        private int m_PlanCalls;
+        private int m_PlanCallsMax;
+        // Для проверки 87 (только в редакторе): за поиск в этом кадре - такты процессора своего потока (время, когда поток стоял,
+        // в них не входит), сборки мусора внутри поиска, рост кучи Mono в вызовах без сборки; за всё время - сколько вызовов
+        // вырастили кучу и наибольший рост. m_PlanClock* - значения в начале текущего вызова.
+        private ulong m_PlanCostFrameCycles;
+        private int m_PlanCostFrameGc;
+        private long m_PlanCostFrameAlloc;
+        private int m_PlanAllocCalls;
+        private long m_PlanAllocMax;
+        private ulong m_PlanClockCycles;
+        private int m_PlanClockGc;
+        private long m_PlanClockHeap;
+        // Ожидаемая цена (мс) следующего шага поиска - проверки места и замера захода: по прежним шагам.
+        private float m_PlanUnitMs = 0.02f;
+        private float m_PlanMeasureMs = 0.1f;
+        private Transform m_PlayerBody;
+        private float m_PounceCheckTimer;
+        private float m_PounceCooldownLeft;
+        private Vector3 m_PounceFrom;
+        private Vector3 m_PounceAim;
+        private Vector3 m_PounceTarget;
+        private float m_PounceKillYaw;
+        // Куда она смотрела на взлёте: от этого до поворота убийства - за весь полёт.
+        private float m_PounceYawFrom;
+        private Vector3 m_PounceStrikeOffset;
+        // Сдвиг корня скелета от бота при ударе (клип полёта): модель сначала остаётся с ним (KillRootCarry).
+        private Vector3 m_PounceRootCarry;
+        private bool m_IsPounceWindUp;
+        private Collider m_PounceStand;
+        private Collider m_PounceObstacle;
+        private string m_PounceRefusal;
+
         public NpcShelfHuntState(Settings settings)
         {
             m_Settings = settings ?? new Settings();
+            BuildKillSlides();
         }
+
+        /// <summary>Убийство после прыжка: где был игрок, когда она приземлилась, относительно места убийства (его сносит оттуда).</summary>
+        public Vector3 KillSlideOffset => m_Phase == Phase.Killed ? m_PounceStrikeOffset : Vector3.zero;
+
+        /// <summary>
+        /// Убийство после прыжка: насколько корень скелета при ударе был сдвинут от бота (клип полёта, Root Start -> Root Move). Бот
+        /// встаёт на место убийства, а видимое тело так не прыгает: модель отдаёт этот сдвиг, пока аниматор переходит в убийство.
+        /// </summary>
+        public Vector3 KillRootCarry => m_Phase == Phase.Killed ? m_PounceRootCarry : Vector3.zero;
+
+        /// <summary>Снос - с какой (X) по какую (Y) секунду убийства.</summary>
+        public Vector2 KillSlideSeconds => m_Settings.KillSlideSeconds;
 
         public override NpcStateId Id => NpcStateId.ShelfHunt;
 
@@ -153,8 +350,11 @@ namespace Game.Scripts.NPC.Runtime.States
         /// <summary>Отсчёт в углу начался (Watch).</summary>
         public bool IsWatching => m_IsWatching;
 
-        /// <summary>Линия верха, на которой бот сейчас (-1 - в углу).</summary>
+        /// <summary>Линия верха, на которой бот сейчас (-1 - в углу или на полу).</summary>
         public int Lane => m_Lane;
+
+        /// <summary>Бот в прыжке на игрока.</summary>
+        public bool IsPouncing => m_Phase == Phase.Pounce;
 
         /// <summary>Начать отсчёт в углу: Corner Seconds или пока игрок не посмотрит.</summary>
         public void Watch()
@@ -197,6 +397,22 @@ namespace Game.Scripts.NPC.Runtime.States
             m_HasGoal = false;
             m_Path.Clear();
             m_PlayingState = null;
+            m_PounceCheckTimer = 0f;
+            m_PounceCooldownLeft = 0f;
+            m_PounceRefusal = null;
+            m_IsPounceWindUp = false;
+            m_IsForcedPounce = false;
+            m_HangTime = 0f;
+            m_HangHopeless = 0;
+            m_HangRefusals = 0;
+            m_UselessLanes.Clear();
+            m_PlanActive = false;
+            m_PlanPending = -1;
+            m_IsPickup.Clear();
+            var player = blackboard.PlayerTransform;
+            var body = player != null ? player.GetComponentInParent<CharacterController>() : null;
+            m_PlayerBody = body != null ? body.transform : player;
+            WarnIfPounceImpossible(blackboard.Self);
 
             var corner = m_Settings.Corner;
             m_Position = corner != null ? corner.position : blackboard.Self.position;
@@ -228,6 +444,7 @@ namespace Game.Scripts.NPC.Runtime.States
 
             m_Chain = 0;
             m_Time += deltaTime;
+            m_PounceCooldownLeft -= deltaTime;
 
             switch (m_Phase)
             {
@@ -245,6 +462,9 @@ namespace Game.Scripts.NPC.Runtime.States
                     break;
                 case Phase.Hang:
                     TickHang(deltaTime);
+                    break;
+                case Phase.Pounce:
+                    TickPounce(deltaTime);
                     break;
             }
 
@@ -343,7 +563,58 @@ namespace Game.Scripts.NPC.Runtime.States
             m_Position = m_ClipEnd;
             m_Yaw = Mathf.Repeat(m_ClipYaw + m_Clip.Turn, 360f);
             m_ShownYaw = m_Yaw;
+
+            // Клип со сдвигом корня (или поворотом): бот только что перешёл на этот сдвиг, а поза конца клипа, от которой смешивается
+            // следующий клип, несёт его ещё раз (после Pounce_Climb - на 3,5 м над стеллажом). Следующий клип всё равно смешивается
+            // (позы концов и начал клипов не совпадают), а вид на время смешивания ставит корень скелета туда, где его ждёт охота
+            // (TryGetRootSettle). Логика охоты (m_Position) от этого не зависит.
+            var ended = m_Clip;
+            m_SettleRoot = HasRootShift(ended);
             Continue(m_After);
+            m_SettleRoot = false;
+
+            if (HasRootShift(ended))
+            {
+                m_RootSettleFrame = Time.frameCount;
+                m_RootSettleFromHash = Animator.StringToHash(ended.AnimatorState);
+                m_RootSettleMove = ended.RootMove;
+                m_RootSettleTurn = ended.Turn;
+                // Тут же начался другой клип (m_Time с нуля): корень в его начале - RootStart, иначе - у бота.
+                m_RootSettleWanted = m_Phase == Phase.Clip && m_Time <= 0f ? m_Clip.RootStart : Vector3.zero;
+            }
+        }
+
+        /// <summary>
+        /// Последний конец клипа со сдвигом корня: кадр (Time.frameCount), состояние клипа в аниматоре, его сдвиг корня (м, от бота) и поворот (°),
+        /// где корень должен быть в начале следующего клипа (от бота). Пока аниматор смешивает конец этого клипа со следующим, поза конца
+        /// несёт сдвиг и поворот ещё раз - вид ставит корень скелета на место (доля - по ходу перехода аниматора). False - такого конца ещё не было.
+        /// </summary>
+        public bool TryGetRootSettle(out int frame, out int fromStateHash, out Vector3 rootMove, out float turn, out Vector3 wantedRoot)
+        {
+            frame = m_RootSettleFrame;
+            fromStateHash = m_RootSettleFromHash;
+            rootMove = m_RootSettleMove;
+            turn = m_RootSettleTurn;
+            wantedRoot = m_RootSettleWanted;
+            return m_RootSettleFrame >= 0;
+        }
+
+        // Бег после конца клипа: после клипа со сдвигом корня - смешиванием (картинку выправляет вид; замер 24.12: и после подъёма
+        // Pounce_Climb таз в начале бега повёрнут на 20° от конца клипа), после остальных - сразу, как раньше.
+        private void PlayRunAfterClip()
+        {
+            if (m_SettleRoot)
+            {
+                CrossFade(m_Animations.Run);
+                return;
+            }
+
+            PlayNow(m_Animations.Run);
+        }
+
+        private static bool HasRootShift(NpcShelfMoveClip clip)
+        {
+            return clip.RootMove.sqrMagnitude > 0.000001f || Mathf.Abs(clip.Turn) > 0.01f;
         }
 
         private void Continue(After after)
@@ -366,20 +637,27 @@ namespace Game.Scripts.NPC.Runtime.States
                     }
 
                     m_Position = m_Network.Point(m_Lane, m_S);
-                    PlayNow(m_Animations.Run);
+                    PlayRunAfterClip();
                     Replan();
                     break;
                 case After.Replan:
-                    PlayNow(m_Animations.Run);
+                    PlayRunAfterClip();
                     Replan();
                     break;
                 case After.Hang:
-                    CrossFade(m_Animations.HangLoop, 0.05f);
+                    // Висит, не тянется: держит конец Hang In (Hang Loop - Edge_Hang_Reach, рука к игроку - не играет).
+                    HoldHang();
                     SetPhase(Phase.Hang);
                     m_ReplanTimer = m_Settings.ReplanSeconds;
+                    m_HangTime = 0f;
+                    m_HangHopeless = 0;
+                    m_HangRefusals = 0;
                     break;
                 case After.Goal:
                     ArriveAtGoal();
+                    break;
+                case After.Climb:
+                    StartClimb();
                     break;
                 default:
                     StartStep();
@@ -425,8 +703,19 @@ namespace Game.Scripts.NPC.Runtime.States
 
             var position = player.position;
 
+            if (m_UselessLanes.Count > 0 && (position - m_UselessPlayerAt).sqrMagnitude > UselessPlayerMove * UselessPlayerMove)
+            {
+                m_UselessLanes.Clear();
+            }
+
             for (int lane = 0; lane < m_Network.LaneCount; lane++)
             {
+                // С этой линии при этом месте игрока прыжка нет (MarkLaneUseless).
+                if (m_UselessLanes.Contains(lane))
+                {
+                    continue;
+                }
+
                 float distance = m_Network.Distance(lane, position, out float s);
                 var point = m_Network.Point(lane, s);
                 var direction = m_Network.Direction(lane);
@@ -436,20 +725,22 @@ namespace Game.Scripts.NPC.Runtime.States
                 float sign = Vector3.Dot(offset, right) >= 0f ? 1f : -1f;
                 bool isBelow = position.y < point.y - MinDrop;
 
-                if (m_HasKill && isBelow && distance <= m_Settings.KillReach)
+                // Прыгать - с точки линии над игроком (прыжок проверяется и по дороге, TickRun).
+                if (m_HasKill && isBelow && distance <= m_Settings.PounceMaxDistance)
                 {
-                    float along = m_Network.Along(lane, position) - sign * m_PlayerAt.y;
-                    float killS = m_Network.Clamp(lane, along);
-
-                    if (Mathf.Abs(killS - along) <= KillClampTolerance)
-                    {
-                        m_Goals.Add(new NpcShelfNetwork.Goal { Lane = lane, S = killS, ExtraCost = 0f });
-                        m_GoalInfos.Add(new GoalInfo { Kind = GoalKind.Kill, Sign = sign });
-                    }
+                    m_Goals.Add(new NpcShelfNetwork.Goal { Lane = lane, S = s, ExtraCost = 0f });
+                    m_GoalInfos.Add(new GoalInfo { Kind = GoalKind.Pounce, Sign = sign });
                 }
 
                 m_Goals.Add(new NpcShelfNetwork.Goal { Lane = lane, S = s, ExtraCost = HangPenalty + distance * 3f });
                 m_GoalInfos.Add(new GoalInfo { Kind = GoalKind.Hang, Sign = sign });
+            }
+
+            // Бесполезны все линии - отметки забываются, всё сначала (ждать без конца нельзя, идти некуда).
+            if (m_Goals.Count == 0 && m_UselessLanes.Count > 0)
+            {
+                m_UselessLanes.Clear();
+                return BuildGoals();
             }
 
             return m_Goals.Count > 0;
@@ -561,40 +852,21 @@ namespace Game.Scripts.NPC.Runtime.States
                 return;
             }
 
-            float yaw = YawOf(m_Network.Direction(m_Goal.Lane) * m_GoalInfo.Sign);
-
-            if (m_GoalInfo.Kind == GoalKind.Hang)
+            // Над игроком: прыгает, если можно; нельзя (нет места под убийство, дуга занята) - ждёт, свесившись.
+            if (m_GoalInfo.Kind == GoalKind.Pounce && TryPounce())
             {
-                if (!Face(yaw, After.Goal))
-                {
-                    return;
-                }
-
-                m_Blackboard.Controller.LogDebug($"игрок не достать - свесилась на линии {m_Lane}");
-                BeginClip(m_Animations.HangIn, yaw, m_Position, m_Position, After.Hang);
                 return;
             }
+
+            float yaw = YawOf(m_Network.Direction(m_Goal.Lane) * m_GoalInfo.Sign);
 
             if (!Face(yaw, After.Goal))
             {
                 return;
             }
 
-            Kill(yaw);
-        }
-
-        private void Kill(float yaw)
-        {
-            m_S = m_Goal.S;
-            m_Lane = m_Goal.Lane;
-            m_Position = m_Network.Point(m_Lane, m_S);
-            m_Yaw = yaw;
-            m_ShownYaw = yaw;
-            Apply();
-            SetPhase(Phase.Killed);
-            m_Blackboard.Controller.LogDebug($"убивает с верха: '{m_Kill.AnimatorState}', линия {m_Lane}");
-            m_Settings.KillStarting?.Invoke(m_Kill.AnimatorState);
-            m_Blackboard.Controller.KillInReach();
+            m_Blackboard.Controller.LogDebug($"прыгнуть нельзя - свесилась на линии {m_Lane}");
+            BeginClip(m_Animations.HangIn, yaw, m_Position, m_Position, After.Hang);
         }
 
         // ---------------------------------------------------------------- бег и повороты
@@ -668,10 +940,9 @@ namespace Game.Scripts.NPC.Runtime.States
                 m_Position = m_Network.Point(m_Lane, m_S);
             }
 
-            if (m_HasGoal && m_GoalInfo.Kind == GoalKind.Kill && m_Lane == m_Goal.Lane
-                && Mathf.Abs(m_S - m_Goal.S) <= m_Settings.KillSnap)
+            // Прыжок - как только можно, и по дороге к точке над игроком.
+            if (m_HasGoal && m_GoalInfo.Kind == GoalKind.Pounce && CheckPounce(deltaTime))
             {
-                ArriveAtGoal();
                 return;
             }
 
@@ -694,6 +965,23 @@ namespace Game.Scripts.NPC.Runtime.States
 
         private void TickHang(float deltaTime)
         {
+            HoldHang();
+
+            // Висит над игроком Kill Force Seconds, а чистого места нет - прыгает всё равно (место головы игрока - свободно всегда).
+            m_HangTime += deltaTime;
+            bool force = m_Settings.KillForceSeconds > 0f && m_HangTime >= m_Settings.KillForceSeconds;
+
+            if (CheckPounce(deltaTime, force))
+            {
+                return;
+            }
+
+            if ((m_HangHopeless >= UselessRefusals && m_HangTime >= UselessMinHangSeconds)
+                || (force && (m_HangRefusals >= UselessRefusals || m_HangTime >= m_Settings.KillForceSeconds + UselessExtraSeconds)))
+            {
+                MarkLaneUseless();
+            }
+
             m_ReplanTimer -= deltaTime;
 
             if (m_ReplanTimer > 0f)
@@ -716,7 +1004,8 @@ namespace Game.Scripts.NPC.Runtime.States
             var info = m_GoalInfos[goal];
             bool isHere = best.Lane == lane && Mathf.Abs(best.S - s) <= HangKeepDistance && Mathf.Approximately(info.Sign, sign);
 
-            if (isHere && info.Kind == GoalKind.Hang)
+            // Лучшая цель здесь же - висит дальше (прыжок, когда станет можно, - CheckPounce).
+            if (isHere)
             {
                 return;
             }
@@ -724,15 +1013,1114 @@ namespace Game.Scripts.NPC.Runtime.States
             m_HasGoal = true;
             m_Goal = best;
             m_GoalInfo = info;
+            BeginClip(m_Animations.HangOut, m_Yaw, m_Position, m_Position, After.Replan);
+        }
 
-            // Игрок подошёл к тому месту, где она свесилась, - убивает сразу (из позы свесившись).
-            if (isHere && info.Kind == GoalKind.Kill && Mathf.Abs(best.S - s) <= m_Settings.KillSnap)
+        /// <summary>
+        /// С этой линии прыжка нет: при нынешнем месте игрока она не цель (BuildGoals), путь - сразу заново. Отсчёт висения - с
+        /// начала: если другой цели нет, висит здесь и пробует снова.
+        /// </summary>
+        private void MarkLaneUseless()
+        {
+            var player = m_Blackboard.PlayerTransform;
+
+            if (m_UselessLanes.Count == 0 && player != null)
             {
-                Kill(m_Yaw);
+                m_UselessPlayerAt = player.position;
+            }
+
+            m_UselessLanes.Add(m_Lane);
+            m_Blackboard.Controller.LogDebug($"с линии {m_Lane} прыжка нет ({m_PounceRefusal ?? "-"}) - ищет другую");
+            m_HangTime = 0f;
+            m_HangHopeless = 0;
+            m_HangRefusals = 0;
+            m_ReplanTimer = 0f;
+        }
+
+        /// <summary>Висит, не тянется: держит Hang In у конца (за концом клипа контроллер переходит в Edge_Hang_Reach).</summary>
+        private void HoldHang()
+        {
+            var animator = m_Settings.Animator;
+            var hangIn = m_Animations.HangIn;
+
+            if (animator == null || !hangIn.IsSet || !animator.isActiveAndEnabled)
+            {
                 return;
             }
 
-            BeginClip(m_Animations.HangOut, m_Yaw, m_Position, m_Position, After.Replan);
+            var info = animator.GetCurrentAnimatorStateInfo(0);
+
+            if (animator.IsInTransition(0) || !info.IsName(hangIn.AnimatorState) || info.normalizedTime >= HangHoldTime)
+            {
+                m_PlayingState = hangIn.AnimatorState;
+                animator.Play(hangIn.AnimatorState, 0, HangHoldTime);
+            }
+        }
+
+        // ---------------------------------------------------------------- прыжок на игрока
+
+        private NpcShelfMoveClip FlightClip => m_Animations.PounceAir.IsSet ? m_Animations.PounceAir : m_Animations.AisleCross;
+
+        /// <summary>
+        /// Самый долгий полёт (с), при котором «точно допрыгнет»: игрок, убегая весь полёт со скоростью playerSpeed, уходит от
+        /// места удара не дальше, чем догоняет магнит (homingSpeed, не дальше homingMaxOffset), плюс доля HitMargin от hitRadius.
+        /// </summary>
+        public static float LongestPounceFlight(float playerSpeed, float homingSpeed, float homingMaxOffset, float hitRadius)
+        {
+            float reach = Mathf.Max(0f, hitRadius) * HitMargin;
+
+            if (playerSpeed <= 0f)
+            {
+                return float.PositiveInfinity;
+            }
+
+            // Пока магнит не на пределе, игрок уходит от него на (playerSpeed - homingSpeed) * t.
+            if (playerSpeed > homingSpeed)
+            {
+                float time = reach / (playerSpeed - homingSpeed);
+
+                if (homingSpeed <= 0f || time * homingSpeed <= homingMaxOffset)
+                {
+                    return time;
+                }
+            }
+
+            // Магнит на пределе: игрок уходит на playerSpeed * t - homingMaxOffset.
+            return (reach + Mathf.Max(0f, homingMaxOffset)) / playerSpeed;
+        }
+
+        /// <summary>Настройки прыжка таковы, что он невозможен никогда, - предупреждение в консоль (с самым долгим возможным полётом).</summary>
+        private void WarnIfPounceImpossible(UnityEngine.Object context)
+        {
+            float speed = PlayerSpeed();
+            float longest = LongestPounceFlight(speed, m_Settings.PounceHomingSpeed, m_Settings.PounceHomingMaxOffset, m_Settings.PounceHitRadius);
+
+            if (m_Settings.PounceFlightSeconds > longest)
+            {
+                Debug.LogWarning($"[NPC] {context.name}: прыжок на игрока невозможен - полёт {m_Settings.PounceFlightSeconds:F2} с, а при беге " +
+                                 $"игрока {speed:F1} м/с, магните {m_Settings.PounceHomingSpeed:F1} м/с до {m_Settings.PounceHomingMaxOffset:F2} м " +
+                                 $"и попадании {m_Settings.PounceHitRadius:F2} м полёт должен быть не дольше {longest:F2} с.", context);
+            }
+        }
+
+        /// <summary>
+        /// Поиск места под прыжок идёт по кадрам (StepPlan): пока идёт - каждый кадр с того места, где остановился; кончился ничем -
+        /// следующий через PounceCheckSeconds. force - через силу (висит над игроком Kill Force Seconds). True - прыжок начат.
+        /// </summary>
+        private bool CheckPounce(float deltaTime, bool force = false)
+        {
+            if (!m_PlanActive)
+            {
+                m_PounceCheckTimer -= deltaTime;
+
+                if (m_PounceCheckTimer > 0f)
+                {
+                    return false;
+                }
+
+                m_PounceCheckTimer = PounceCheckSeconds;
+            }
+
+            return TryPounce(force);
+        }
+
+        /// <summary>
+        /// Прыжок с того места, где бот (на линии верха): место нашлось - начат. Поиск места - шаг за кадр (StepPlan). force - через
+        /// силу: чистого места нет - туда, где её коробки меньше всего заходят в преграды. True - прыжок начат.
+        /// </summary>
+        private bool TryPounce(bool force = false)
+        {
+            if (!m_HasKill || m_Lane < 0 || m_PounceCooldownLeft > 0f || m_PlayerBody == null)
+            {
+                return false;
+            }
+
+            if (!StepPlan(force, out var target, out float killYaw, out var strikeOffset, out string refusal))
+            {
+                // Полный поиск кончился отказом (refusal есть) - счёт для MarkLaneUseless.
+                if (refusal != null && m_Phase == Phase.Hang)
+                {
+                    m_HangHopeless = m_RefusalHopeless ? m_HangHopeless + 1 : 0;
+
+                    if (force)
+                    {
+                        m_HangRefusals++;
+                    }
+                }
+
+                if (refusal != null && refusal != m_PounceRefusal)
+                {
+                    m_PounceRefusal = refusal;
+                    m_Blackboard.Controller.LogDebug($"прыгнуть нельзя: {refusal}");
+                }
+
+                return false;
+            }
+
+            m_PounceRefusal = null;
+            LogForced(strikeOffset);
+            BeginPounce(target, killYaw, strikeOffset);
+            return true;
+        }
+
+        // Прыжок через силу - в журнал (после поиска: Debug.Log в редакторе сам стоит около 1 мс).
+        private void LogForced(Vector3 strikeOffset)
+        {
+            if (m_IsForcedPounce)
+            {
+                m_Blackboard.Controller.LogDebug($"чистого места нет - прыгает через силу: её коробки заходят в преграды на " +
+                                                 $"{m_PlanForcedOverlap * 100f:F0} %, снос {strikeOffset.magnitude:F2} м");
+            }
+        }
+
+        // Где ищется место: она (From), пол под игроком - место удара (Floor), проход - от неё к игроку (Along) и поперёк (Across).
+        private struct PlanFrame
+        {
+            public Vector3 From;
+            public Vector3 Floor;
+            public Vector3 Along;
+            public Vector3 Across;
+        }
+
+        // Место лежащего игрока: снос (индекс в m_KillSlides), поворот убийства - вдоль прохода (0), против (1), поперёк (2, 3),
+        // и отклонение от него (индекс в KillTurnSteps).
+        private struct KillCandidate
+        {
+            public int Slide;
+            public int Direction;
+            public int Turn;
+        }
+
+        // Найденное место: корень бота в кадре 0 убийства, поворот убийства, место удара (где игрок) от места лежащего игрока.
+        private struct KillPlace
+        {
+            public Vector3 Root;
+            public float Yaw;
+            public Vector3 Offset;
+        }
+
+        private enum Fit
+        {
+            None,
+            Clean,
+            Forced,
+        }
+
+        // Почему нельзя (для журнала бота): последнее, на чём отпали места, у которых место под убийство было.
+        private enum PlanReason
+        {
+            NoRoom,
+            Arc,
+            SlideBody,
+        }
+
+        /// <summary>
+        /// «Точно допрыгнет» - то, что не зависит от места лежащего игрока: игрок внизу не дальше Pounce Max Distance; даже если весь
+        /// полёт он бежит от места удара со своей наибольшей скоростью, магнит (Homing Speed, Homing Max Offset) догоняет его до
+        /// Pounce Hit Radius; место удара - где игрок сейчас, под ним пол. refusal - почему нельзя (для журнала бота).
+        /// </summary>
+        private bool TryMakeFrame(out PlanFrame frame, out string refusal)
+        {
+            frame = default;
+            m_RefusalHopeless = true;
+            var from = m_Position;
+            var player = m_PlayerBody.position;
+            float drop = from.y - player.y;
+
+            if (drop < MinDrop || drop > m_Settings.PounceMaxDrop)
+            {
+                refusal = $"игрок ниже на {drop:F2} м (можно {MinDrop:F1}-{m_Settings.PounceMaxDrop:F1})";
+                return false;
+            }
+
+            float distance = Flat(player - from).magnitude;
+
+            if (distance > m_Settings.PounceMaxDistance)
+            {
+                refusal = $"игрок в {distance:F2} м - дальше {m_Settings.PounceMaxDistance:F1} м";
+                return false;
+            }
+
+            // Худший случай полёта: игрок со своей наибольшей скоростью уходит от места удара куда угодно, магнит гонится за ним
+            // (не быстрее Homing Speed, не дальше Homing Max Offset). Что не догнал - должно уложиться в Pounce Hit Radius.
+            float flight = Mathf.Max(0.05f, m_Settings.PounceFlightSeconds);
+            float longest = LongestPounceFlight(PlayerSpeed(), m_Settings.PounceHomingSpeed, m_Settings.PounceHomingMaxOffset,
+                m_Settings.PounceHitRadius);
+
+            if (flight > longest)
+            {
+                refusal = $"полёт {flight:F2} с дольше {longest:F2} с - игрок уйдёт от магнита (настройки прыжка)";
+                return false;
+            }
+
+            // Место удара - где игрок сейчас: при любом его движении за полёт магнит доводит удар до него.
+            if (!NavMesh.SamplePosition(player, out var floor, 1f, NavMesh.AllAreas))
+            {
+                refusal = "под игроком нет пола (NavMesh)";
+                return false;
+            }
+
+            // Верх, с которого прыгает: о него дуга в начале не проверяется (она с него сходит).
+            m_PounceStand = Physics.Raycast(from + Vector3.up * 0.3f, Vector3.down, out var stand, 1f, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore) ? stand.collider : null;
+
+            var jump = Flat(floor.position - from);
+            var along = m_Network.Direction(m_Lane);
+            along *= Vector3.Dot(along, jump) >= 0f ? 1f : -1f;
+            frame.From = from;
+            frame.Floor = floor.position;
+            frame.Along = along;
+            frame.Across = new Vector3(along.z, 0f, -along.x);
+            refusal = null;
+            m_RefusalHopeless = false;
+            return true;
+        }
+
+        /// <summary>
+        /// Шаг поиска места: за кадр не дольше Plan Budget Ms (хотя бы одно место). Места - от меньшего сноса лежащего игрока к
+        /// большему, на каждом сносе сначала без поворота, сначала вдоль прохода; первое чистое - выбрано (наименьший снос). Игрок
+        /// или она сдвинулись больше Plan Restart Distance - поиск заново. Через силу (force): чистого нет - то, где её коробки
+        /// меньше всего заходят в преграды (место головы игрока, дуга и снос её тела - свободны всегда). Нашлось не в том кадре,
+        /// где поиск начат, - проверяется ещё раз там, где игрок сейчас. True - место есть; false и refusal - поиск кончился ничем;
+        /// false без refusal - ещё ищет. target - корень бота в кадре 0 убийства, killYaw - поворот бота в убийстве, strikeOffset -
+        /// место удара (где игрок) от места лежащего игрока.
+        /// </summary>
+        private bool StepPlan(bool force, out Vector3 target, out float killYaw, out Vector3 strikeOffset, out string refusal)
+        {
+            target = default;
+            killYaw = 0f;
+            strikeOffset = default;
+            refusal = null;
+            long started = StartPlanClock();
+
+            try
+            {
+                float restart = PlanRestartDistance * PlanRestartDistance;
+
+                if (m_PlanActive && (force != m_PlanForce || (m_PlayerBody.position - m_PlanPlayer).sqrMagnitude > restart
+                                     || (m_Position - m_PlanFrame.From).sqrMagnitude > restart))
+                {
+                    m_PlanActive = false;
+                }
+
+                if (!m_PlanActive)
+                {
+                    if (!TryMakeFrame(out m_PlanFrame, out refusal))
+                    {
+                        return false;
+                    }
+
+                    m_PlanActive = true;
+                    m_PlanForce = force;
+                    m_PlanPlayer = m_PlayerBody.position;
+                    m_PlanFrameNumber = Time.frameCount;
+                    m_PlanCursor = 0;
+                    m_PlanReason = PlanReason.NoRoom;
+                    m_PlanRoomObstacle = null;
+                    m_PlanRoomBlocked = false;
+                    m_PlanForceable = false;
+                    m_PlanFar = false;
+                    m_PlanHasForced = false;
+                    m_PlanHasSpin = false;
+                    m_PlanForcedOverlap = float.MaxValue;
+                    m_PlanForcedTried = 0;
+                    m_PlanPending = -1;
+                    Array.Clear(m_SlidePath, 0, m_SlidePath.Length);
+                }
+
+                // Бюджет - на кадр: что уже потратили в этом кадре другие вызовы поиска, в счёт.
+                float spentBefore = m_PlanCostFrame == Time.frameCount ? m_PlanCostFrameMs : 0f;
+                int tested = 0;
+
+                while (m_PlanCursor < m_KillCandidates.Count || m_PlanPending >= 0)
+                {
+                    // Хотя бы один шаг за кадр; дальше - только если и следующий (по цене прежних) уложится в бюджет.
+                    float next = m_PlanPending >= 0 ? m_PlanMeasureMs : m_PlanUnitMs;
+
+                    if ((tested > 0 || spentBefore > 0f) && spentBefore + ElapsedMs(started) + next > PlanBudgetMs)
+                    {
+                        return false;
+                    }
+
+                    tested++;
+
+                    // Замер захода, отложенный с прошлого кадра.
+                    if (m_PlanPending >= 0)
+                    {
+                        long measureStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+                        MeasureForced(m_PlanPending, m_PlanPendingPlace);
+                        m_PlanMeasureMs = NextStepCost(m_PlanMeasureMs, measureStarted);
+                        m_PlanPending = -1;
+                        continue;
+                    }
+
+                    int index = m_PlanCursor++;
+                    long stepStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+                    var fit = TestCandidate(index, m_PlanFrame, m_PlanForce && !m_PlanHasSpin && m_PlanForcedTried < ForceMaxCandidates, true,
+                        out var place);
+                    m_PlanUnitMs = NextStepCost(m_PlanUnitMs, stepStarted);
+
+                    if (fit == Fit.Clean)
+                    {
+                        if (!IsSpin(place.Yaw, m_PlanFrame))
+                        {
+                            return Choose(index, false, place, out target, out killYaw, out strikeOffset, out refusal);
+                        }
+
+                        if (!m_PlanHasSpin)
+                        {
+                            m_PlanHasSpin = true;
+                            m_PlanSpinIndex = index;
+                            m_PlanSpinPlace = place;
+                            m_PlanSpinLeft = SpinSearchCandidates;
+                        }
+                    }
+
+                    // Место без волчка за Spin Search Candidates мест не нашлось - прыгает с поворотом-волчком.
+                    if (m_PlanHasSpin && --m_PlanSpinLeft <= 0)
+                    {
+                        return Choose(m_PlanSpinIndex, false, m_PlanSpinPlace, out target, out killYaw, out strikeOffset, out refusal);
+                    }
+
+                    if (fit == Fit.Forced)
+                    {
+                        m_PlanForcedTried++;
+
+                        // Замер захода - десятки проверок коробками: не укладывается в этот кадр - в следующем.
+                        if (spentBefore + ElapsedMs(started) + m_PlanMeasureMs > PlanBudgetMs)
+                        {
+                            m_PlanPending = index;
+                            m_PlanPendingPlace = place;
+                            return false;
+                        }
+
+                        long measureStarted = System.Diagnostics.Stopwatch.GetTimestamp();
+                        MeasureForced(index, place);
+                        m_PlanMeasureMs = NextStepCost(m_PlanMeasureMs, measureStarted);
+                    }
+                }
+
+                // Все места проверены.
+                m_PlanActive = false;
+
+                if (m_PlanHasSpin)
+                {
+                    return Choose(m_PlanSpinIndex, false, m_PlanSpinPlace, out target, out killYaw, out strikeOffset, out refusal);
+                }
+
+                // Журнал «через силу» - после поиска (LogForced), не в счёт его цены.
+                if (m_PlanHasForced && Choose(m_PlanForcedIndex, true, m_PlanForcedPlace, out target, out killYaw, out strikeOffset,
+                        out refusal))
+                {
+                    return true;
+                }
+
+                refusal ??= PlanRefusal();
+                return false;
+            }
+            finally
+            {
+                AddPlanCost(started);
+            }
+        }
+
+        // Почему поиск кончился ничем.
+        private string PlanRefusal()
+        {
+            // Дугу, её тело при сносе и её коробки в месте убийства лечит прыжок через силу; место самого игрока и дальность - нет.
+            m_RefusalHopeless = m_PlanReason != PlanReason.Arc && m_PlanReason != PlanReason.SlideBody && !m_PlanForceable;
+
+            switch (m_PlanReason)
+            {
+                case PlanReason.Arc:
+                    return "на дуге прыжка преграда";
+                case PlanReason.SlideBody:
+                    return "при сносе её тело входит в преграду";
+            }
+
+            if (m_PlanFar && !m_PlanRoomBlocked)
+            {
+                return $"место бота в убийстве дальше {m_Settings.PounceMaxDistance:F1} м";
+            }
+
+            return m_PlanRoomObstacle != null ? $"нет места лежащему игроку (мешает {m_PlanRoomObstacle.name})" : "нет места лежащему игроку";
+        }
+
+        // Место нашлось: поиск начат не в этом кадре - то же место (снос, поворот) проверяется ещё раз там, где игрок сейчас.
+        private bool Choose(int index, bool forced, KillPlace place, out Vector3 target, out float killYaw, out Vector3 strikeOffset,
+            out string refusal)
+        {
+            m_PlanActive = false;
+            target = default;
+            killYaw = 0f;
+            strikeOffset = default;
+            refusal = null;
+
+            if (m_PlanFrameNumber != Time.frameCount && !Recheck(index, forced, out place, out refusal))
+            {
+                return false;
+            }
+
+            m_ChosenIndex = index;
+            m_IsForcedPounce = forced;
+            target = place.Root;
+            killYaw = place.Yaw;
+            strikeOffset = place.Offset;
+            return true;
+        }
+
+        // Поворот убийства killYaw дальше Pounce Spin Degrees от того, куда она будет смотреть на взлёте (после замаха - к месту удара).
+        private bool IsSpin(float killYaw, PlanFrame frame)
+        {
+            float from = m_Animations.PounceStart.IsSet && !m_IsPounceWindUp
+                ? ClipYaw(m_Animations.PounceStart, frame.Floor - frame.From)
+                : m_ShownYaw;
+            return Mathf.Abs(Mathf.DeltaAngle(from, killYaw)) > PounceSpinDegrees;
+        }
+
+        /// <summary>Место index (снос, поворот) - ещё раз, там, где игрок и она сейчас. forced - её коробкам можно заходить в преграды.</summary>
+        private bool Recheck(int index, bool forced, out KillPlace place, out string refusal)
+        {
+            place = default;
+
+            if (!TryMakeFrame(out var frame, out refusal))
+            {
+                return false;
+            }
+
+            if (TestCandidate(index, frame, forced, false, out place) == Fit.None)
+            {
+                m_RefusalHopeless = false;
+                refusal = "выбранное место там, где игрок сейчас, уже не подходит";
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Одно место лежащего игрока (index) при frame. Сначала дешёвое: расстояние, путь головы (в поиске - раз на снос), пол;
+        /// потом коробки, дуга, снос её тела. Clean - всё свободно; Forced - всё, кроме её коробок Kill Room (только если
+        /// allowForced); None - нельзя. inPass - в поиске: путь головы запоминается на снос, причины отказа - для журнала.
+        /// </summary>
+        private Fit TestCandidate(int index, PlanFrame frame, bool allowForced, bool inPass, out KillPlace place)
+        {
+            place = default;
+            var candidate = m_KillCandidates[index];
+            var slide = m_KillSlides[candidate.Slide];
+            var body = frame.Floor + frame.Along * slide.x + frame.Across * slide.y;
+            var direction = candidate.Direction == 0 ? frame.Along
+                : candidate.Direction == 1 ? -frame.Along
+                : candidate.Direction == 2 ? frame.Across
+                : -frame.Across;
+            float yaw = YawOf(direction) + KillTurnSteps[candidate.Turn] * m_Settings.KillTurnMax;
+            var rotation = Quaternion.Euler(0f, yaw, 0f);
+            var root = body - rotation * new Vector3(m_PlayerAt.x, 0f, m_PlayerAt.y);
+
+            // Корень дальше, чем можно, даже если пол найдётся в 0,5 м ближе.
+            if (Flat(root - frame.From).magnitude > m_Settings.PounceMaxDistance + 0.5f)
+            {
+                m_PlanFar |= inPass;
+                return Fit.None;
+            }
+
+            // Головой сквозь полку его не сносит.
+            int path = inPass ? m_SlidePath[candidate.Slide] : 0;
+
+            if (path == 0)
+            {
+                path = IsSlidePathClear(frame.Floor, body) ? 1 : 2;
+
+                if (inPass)
+                {
+                    m_SlidePath[candidate.Slide] = (byte)path;
+                }
+            }
+
+            if (path == 2)
+            {
+                return Fit.None;
+            }
+
+            if (!NavMesh.SamplePosition(root, out var rootFloor, 0.5f, NavMesh.AllAreas) || Mathf.Abs(rootFloor.position.y - frame.Floor.y) > 0.3f)
+            {
+                return Fit.None;
+            }
+
+            if (Flat(rootFloor.position - frame.From).magnitude > m_Settings.PounceMaxDistance)
+            {
+                m_PlanFar |= inPass;
+                return Fit.None;
+            }
+
+            // Голова и путь камеры игрока - свободны всегда.
+            if (!IsBoxClear(rootFloor.position, rotation, m_Settings.KillPlayerRoom))
+            {
+                NoteRoomBlocked(inPass);
+                return Fit.None;
+            }
+
+            bool hasRoom = HasKillRoom(rootFloor.position, rotation);
+
+            if (!hasRoom)
+            {
+                NoteRoomBlocked(inPass);
+                m_PlanForceable |= inPass;
+
+                if (!allowForced)
+                {
+                    return Fit.None;
+                }
+            }
+
+            // Приземляется туда, где игрок стоит; дальше их обоих сносит до места убийства.
+            var offset = frame.Floor - body;
+            var landing = rootFloor.position + offset;
+
+            if (!IsArcClear(frame.From, landing))
+            {
+                if (inPass && hasRoom)
+                {
+                    m_PlanReason = PlanReason.Arc;
+                }
+
+                return Fit.None;
+            }
+
+            if (!IsSlideBodyClear(landing, rootFloor.position))
+            {
+                if (inPass && hasRoom)
+                {
+                    m_PlanReason = PlanReason.SlideBody;
+                }
+
+                return Fit.None;
+            }
+
+            place = new KillPlace { Root = rootFloor.position, Yaw = yaw, Offset = offset };
+            return hasRoom ? Fit.Clean : Fit.Forced;
+        }
+
+        // Места под убийство нет; что мешает - по первому такому месту (для журнала).
+        private void NoteRoomBlocked(bool inPass)
+        {
+            if (!inPass)
+            {
+                return;
+            }
+
+            m_PlanRoomBlocked = true;
+
+            if (m_PlanRoomObstacle == null)
+            {
+                m_PlanRoomObstacle = m_PounceObstacle;
+            }
+        }
+
+        // Прыжок через силу: заход её коробок в преграды для места index; меньше прежнего - запоминается.
+        private void MeasureForced(int index, KillPlace place)
+        {
+            float overlap = KillRoomOverlap(place.Root, Quaternion.Euler(0f, place.Yaw, 0f));
+
+            if (overlap < m_PlanForcedOverlap)
+            {
+                m_PlanHasForced = true;
+                m_PlanForcedOverlap = overlap;
+                m_PlanForcedIndex = index;
+                m_PlanForcedPlace = place;
+            }
+        }
+
+        private static float ElapsedMs(long started)
+        {
+            return (float)((System.Diagnostics.Stopwatch.GetTimestamp() - started) * 1000.0 / System.Diagnostics.Stopwatch.Frequency);
+        }
+
+        // Цена следующего шага поиска - по прежним: дорогой шаг помнится и забывается постепенно.
+        private static float NextStepCost(float expected, long started)
+        {
+            return Mathf.Max(ElapsedMs(started), expected * 0.95f, 0.002f);
+        }
+
+#if UNITY_EDITOR_WIN
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern bool QueryThreadCycleTime(IntPtr threadHandle, out ulong cycleTime);
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern IntPtr GetCurrentThread();
+#endif
+
+        // Такты процессора текущего потока (только редактор Windows, для проверки 87; иначе 0).
+        private static ulong ThreadCycles()
+        {
+#if UNITY_EDITOR_WIN
+            return QueryThreadCycleTime(GetCurrentThread(), out ulong cycles) ? cycles : 0UL;
+#else
+            return 0UL;
+#endif
+        }
+
+        // Начало вызова поиска: время; в редакторе ещё такты потока, счёт сборок мусора и куча Mono (для проверки 87).
+        private long StartPlanClock()
+        {
+#if UNITY_EDITOR
+            m_PlanClockGc = GC.CollectionCount(0);
+            m_PlanClockHeap = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong();
+            m_PlanClockCycles = ThreadCycles();
+#endif
+            return System.Diagnostics.Stopwatch.GetTimestamp();
+        }
+
+        // Цена поиска места за кадр - всех вызовов в этом кадре (бюджет и проверка 87).
+        private void AddPlanCost(long started)
+        {
+            float ms = ElapsedMs(started);
+            int frame = Time.frameCount;
+
+            if (frame != m_PlanCostFrame)
+            {
+                m_PlanCostFrame = frame;
+                m_PlanCostFrameMs = 0f;
+                m_PlanCostFrames++;
+                m_PlanCalls = 0;
+                m_PlanCostFrameCycles = 0UL;
+                m_PlanCostFrameGc = 0;
+                m_PlanCostFrameAlloc = 0L;
+            }
+
+#if UNITY_EDITOR
+            m_PlanCostFrameCycles += ThreadCycles() - m_PlanClockCycles;
+            int collections = GC.CollectionCount(0) - m_PlanClockGc;
+            m_PlanCostFrameGc += collections;
+
+            if (collections == 0)
+            {
+                long grown = UnityEngine.Profiling.Profiler.GetMonoUsedSizeLong() - m_PlanClockHeap;
+
+                if (grown > 0L)
+                {
+                    m_PlanCostFrameAlloc += grown;
+                    m_PlanAllocCalls++;
+                    m_PlanAllocMax = Math.Max(m_PlanAllocMax, grown);
+                }
+            }
+#endif
+
+            m_PlanCalls++;
+            m_PlanCallsMax = Mathf.Max(m_PlanCallsMax, m_PlanCalls);
+            m_PlanCostFrameMs += ms;
+            m_PlanCostSum += ms;
+            m_PlanCostMax = Mathf.Max(m_PlanCostMax, m_PlanCostFrameMs);
+        }
+
+        // Сносы лежащего игрока - вдоль прохода до Kill Slide Max шагами Kill Slide Step, поперёк - Kill Shifts, от меньшего к
+        // большему; порядок мест: снос, на нём поворот (сначала без), на нём направление (сначала вдоль). Один раз - при создании.
+        private void BuildKillSlides()
+        {
+            int steps = Mathf.FloorToInt(Mathf.Max(0f, m_Settings.KillSlideMax) / KillSlideStep + 0.001f);
+
+            for (int a = -steps; a <= steps; a++)
+            {
+                for (int i = 0; i < KillShifts.Length; i++)
+                {
+                    m_KillSlides.Add(new Vector2(a * KillSlideStep, KillShifts[i]));
+                }
+            }
+
+            m_KillSlides.Sort(CompareSlides);
+            m_SlidePath = new byte[m_KillSlides.Count];
+            int turns = m_Settings.KillTurnMax > 0f ? KillTurnSteps.Length : 1;
+
+            for (int slide = 0; slide < m_KillSlides.Count; slide++)
+            {
+                for (int turn = 0; turn < turns; turn++)
+                {
+                    for (int direction = 0; direction < 4; direction++)
+                    {
+                        m_KillCandidates.Add(new KillCandidate { Slide = slide, Direction = direction, Turn = turn });
+                    }
+                }
+            }
+        }
+
+        // Меньший снос - раньше; при равном - меньше вдоль прохода, вперёд раньше назад, вправо раньше влево.
+        private static int CompareSlides(Vector2 a, Vector2 b)
+        {
+            int order = a.sqrMagnitude.CompareTo(b.sqrMagnitude);
+
+            if (order == 0)
+            {
+                order = Mathf.Abs(a.x).CompareTo(Mathf.Abs(b.x));
+            }
+
+            if (order == 0)
+            {
+                order = b.x.CompareTo(a.x);
+            }
+
+            return order != 0 ? order : b.y.CompareTo(a.y);
+        }
+
+        /// <summary>Путь головы игрока от места, где стоял (from), до места, где лежит (to), свободен.</summary>
+        private bool IsSlidePathClear(Vector3 from, Vector3 to)
+        {
+            var delta = Flat(to - from);
+            float length = delta.magnitude;
+
+            if (length < 0.05f)
+            {
+                return true;
+            }
+
+            var center = (from + to) * 0.5f + Vector3.up * ((SlidePathBottom + SlidePathTop) * 0.5f);
+            var halfExtents = new Vector3(SlidePathHalfWidth, (SlidePathTop - SlidePathBottom) * 0.5f, length * 0.5f);
+            int count = Physics.OverlapBoxNonAlloc(center, halfExtents, m_Overlaps, Quaternion.LookRotation(delta / length),
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            return !HasObstacle(count, null);
+        }
+
+        /// <summary>Её тело (шар Pounce Body Radius, как в полёте) по пути сноса от места приземления до места убийства свободно.</summary>
+        private bool IsSlideBodyClear(Vector3 landing, Vector3 root)
+        {
+            if (Flat(root - landing).magnitude < 0.05f)
+            {
+                return true;
+            }
+
+            float radius = m_Settings.PounceBodyRadius;
+            var lift = Vector3.up * (radius + 0.1f);
+            int count = Physics.OverlapCapsuleNonAlloc(landing + lift, root + lift, radius, m_Overlaps, Physics.DefaultRaycastLayers,
+                QueryTriggerInteraction.Ignore);
+            return !HasObstacle(count, null);
+        }
+
+        /// <summary>Коробка box от корня root (по повороту rotation) ни во что не входит.</summary>
+        private bool IsBoxClear(Vector3 root, Quaternion rotation, NpcKillRoomBox box)
+        {
+            int count = Physics.OverlapBoxNonAlloc(root + rotation * box.Center, box.HalfExtents, m_Overlaps, rotation,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            return !HasObstacle(count, null);
+        }
+
+        /// <summary>Какая доля её коробок места под убийство заходит в преграды (клетки 3 поперёк и по Overlap Cell Length в длину).</summary>
+        private float KillRoomOverlap(Vector3 root, Quaternion rotation)
+        {
+            int cells = 0;
+            int blocked = 0;
+            var boxes = m_Settings.KillRoom;
+
+            for (int b = 0; boxes != null && b < boxes.Count; b++)
+            {
+                var box = boxes[b];
+                var half = box.HalfExtents;
+                int alongCells = Mathf.Max(1, Mathf.CeilToInt(half.z * 2f / OverlapCellLength));
+                var cellHalf = new Vector3(half.x / 3f, half.y, half.z / alongCells);
+
+                for (int x = 0; x < 3; x++)
+                {
+                    for (int z = 0; z < alongCells; z++)
+                    {
+                        var local = box.Center + new Vector3(-half.x + cellHalf.x * (2 * x + 1), 0f, -half.z + cellHalf.z * (2 * z + 1));
+                        int count = Physics.OverlapBoxNonAlloc(root + rotation * local, cellHalf, m_Overlaps, rotation,
+                            Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                        cells++;
+
+                        if (HasObstacle(count, null))
+                        {
+                            blocked++;
+                        }
+                    }
+                }
+            }
+
+            return cells > 0 ? blocked / (float)cells : 0f;
+        }
+
+        /// <summary>Место под убийство свободно: ни одна коробка Kill Room от корня бота в убийстве (root, по rotation) ни во что не входит.</summary>
+        private bool HasKillRoom(Vector3 root, Quaternion rotation)
+        {
+            var boxes = m_Settings.KillRoom;
+
+            for (int i = 0; boxes != null && i < boxes.Count; i++)
+            {
+                if (!IsBoxClear(root, rotation, boxes[i]))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Дуга полёта свободна: тело бота (шар Pounce Body Radius) в точках дуги ни во что не входит.</summary>
+        private bool IsArcClear(Vector3 from, Vector3 to)
+        {
+            float radius = m_Settings.PounceBodyRadius;
+
+            for (int i = 2; i <= ArcSamples; i++)
+            {
+                var point = ArcPoint(from, to, i / (float)ArcSamples) + Vector3.up * (radius + 0.1f);
+                int count = Physics.OverlapSphereNonAlloc(point, radius, m_Overlaps, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                if (HasObstacle(count, i * 2 <= ArcSamples ? m_PounceStand : null))
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Среди найденных коллайдеров есть преграда (не сам бот, не игрок, не подбираемый предмет и не ignored). Буфер полон -
+        /// остальные коллайдеры могли не попасть (стена - лишняя): считается, что занято.
+        /// </summary>
+        private bool HasObstacle(int count, Collider ignored)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                var other = m_Overlaps[i].transform;
+
+                if (m_Overlaps[i] == ignored || other.IsChildOf(m_Blackboard.Self) || (m_PlayerBody != null && other.IsChildOf(m_PlayerBody))
+                    || IsPickup(m_Overlaps[i]))
+                {
+                    continue;
+                }
+
+                m_PounceObstacle = m_Overlaps[i];
+                return true;
+            }
+
+            if (count >= m_Overlaps.Length)
+            {
+                m_OverlapFull++;
+                m_PounceObstacle = null;
+                return true;
+            }
+
+            return false;
+        }
+
+        // Подбираемый предмет (букет на полке и т. п.) не мешает: убийство его сдвинет. Ответ запоминается для каждого коллайдера.
+        private bool IsPickup(Collider collider)
+        {
+            if (!m_IsPickup.TryGetValue(collider, out bool isPickup))
+            {
+                isPickup = collider.GetComponentInParent<IPickupObject>() != null;
+                m_IsPickup[collider] = isPickup;
+            }
+
+            return isPickup;
+        }
+
+        /// <summary>Точка дуги полёта (t 0..1): сначала больше от края (по горизонтали), вниз - всё быстрее; Pounce Arc Height - подскок.</summary>
+        private Vector3 ArcPoint(Vector3 from, Vector3 to, float t)
+        {
+            float across = 1f - (1f - t) * (1f - t);
+            var point = Vector3.Lerp(from, to, across);
+            point.y = from.y + (to.y - from.y) * t * t + 4f * m_Settings.PounceArcHeight * t * (1f - t);
+            return point;
+        }
+
+        /// <summary>Решила прыгнуть: есть замах (Pounce Start) - сначала он на верху, на взлёте всё проверяется заново; нет - сразу полёт.</summary>
+        private void BeginPounce(Vector3 target, float killYaw, Vector3 strikeOffset)
+        {
+            m_HasGoal = false;
+            m_Path.Clear();
+            SetPhase(Phase.Pounce);
+
+            if (!m_Animations.PounceStart.IsSet)
+            {
+                TakeOff(target, killYaw, strikeOffset);
+                return;
+            }
+
+            m_IsPounceWindUp = true;
+            m_Yaw = ClipYaw(m_Animations.PounceStart, target + strikeOffset - m_Position);
+            PlayFromStart(m_Animations.PounceStart);
+            m_Blackboard.Controller.LogDebug($"прыжок: замах '{m_Animations.PounceStart.AnimatorState}' {m_Animations.PounceStart.Duration:F2} с");
+        }
+
+        /// <summary>Взлёт: полёт к месту удара по дуге, место удара на лету магнитится к игроку (TickPounce).</summary>
+        private void TakeOff(Vector3 target, float killYaw, Vector3 strikeOffset)
+        {
+            var flight = FlightClip;
+            var landing = target + strikeOffset;
+            float distance = Flat(landing - m_Position).magnitude;
+            float drop = m_Position.y - landing.y;
+            m_PounceFrom = m_Position;
+            m_PounceAim = target;
+            m_PounceTarget = target;
+            m_PounceKillYaw = killYaw;
+            m_PounceStrikeOffset = strikeOffset;
+            m_IsPounceWindUp = false;
+            m_Lane = -1;
+            m_Time = 0f;
+            m_Yaw = ClipYaw(flight, landing - m_Position);
+            m_PounceYawFrom = m_ShownYaw;
+            PlayFromStart(flight);
+            m_Blackboard.Controller.LogDebug($"прыжок на игрока: {distance:F2} м, вниз {drop:F2} м, поворот убийства {killYaw:F0}°, " +
+                                             $"снос {strikeOffset.magnitude:F2} м, клип '{flight.AnimatorState}'");
+        }
+
+        private void PlayFromStart(NpcShelfMoveClip clip)
+        {
+            if (m_PlayingState == clip.AnimatorState)
+            {
+                PlayNow(clip);
+            }
+            else
+            {
+                CrossFade(clip, 0.05f);
+            }
+        }
+
+        private void TickPounce(float deltaTime)
+        {
+            if (m_IsPounceWindUp)
+            {
+                TickWindUp();
+                return;
+            }
+
+            float flight = Mathf.Max(0.05f, m_Settings.PounceFlightSeconds);
+            float t = Mathf.Clamp01(m_Time / flight);
+
+            // «Немного магнитится»: место удара - к игроку, не быстрее Homing Speed и не дальше Homing Max Offset от исходного.
+            if (m_PlayerBody != null)
+            {
+                var rotation = Quaternion.Euler(0f, m_PounceKillYaw, 0f);
+                var wanted = m_PlayerBody.position - m_PounceStrikeOffset - rotation * new Vector3(m_PlayerAt.x, 0f, m_PlayerAt.y);
+                wanted.y = m_PounceAim.y;
+                var moved = Vector3.MoveTowards(m_PounceTarget, wanted, m_Settings.PounceHomingSpeed * deltaTime);
+                m_PounceTarget = m_PounceAim + Vector3.ClampMagnitude(moved - m_PounceAim, m_Settings.PounceHomingMaxOffset);
+            }
+
+            // Поворот убийства - за весь полёт, плавно; к удару он уже есть (в кадре удара доворачивать нечего).
+            m_Yaw = Mathf.LerpAngle(m_PounceYawFrom, m_PounceKillYaw, Mathf.SmoothStep(0f, 1f, t));
+            m_ShownYaw = m_Yaw;
+
+            // Корень скелета идёт по клипу (Root Start -> Root Move) - бот ставится так, чтобы корень был на дуге.
+            var clip = FlightClip;
+            float clipT = clip.Duration > 0f ? Mathf.Clamp01(m_Time / clip.Duration) : 1f;
+            var rootOffset = Quaternion.Euler(0f, m_ShownYaw, 0f) * Vector3.Lerp(clip.RootStart, clip.RootMove, clipT);
+            m_Position = ArcPoint(m_PounceFrom, m_PounceTarget + m_PounceStrikeOffset, t) - rootOffset;
+
+            if (t < 1f)
+            {
+                return;
+            }
+
+            var strike = m_PounceTarget + m_PounceStrikeOffset + Quaternion.Euler(0f, m_PounceKillYaw, 0f) * new Vector3(m_PlayerAt.x, 0f, m_PlayerAt.y);
+            var offset = m_PlayerBody != null ? m_PlayerBody.position - strike : new Vector3(float.MaxValue, 0f, 0f);
+            float miss = Flat(offset).magnitude;
+
+            if (miss <= m_Settings.PounceHitRadius && Mathf.Abs(offset.y) <= HitHeightTolerance)
+            {
+                PounceKill(miss);
+            }
+            else
+            {
+                PounceMissed(miss);
+            }
+        }
+
+        /// <summary>Замах на верху; на взлёте всё проверяется заново (игрок мог отойти): нельзя - остаётся наверху и охотится дальше.</summary>
+        private void TickWindUp()
+        {
+            if (m_Time < m_Animations.PounceStart.Duration)
+            {
+                return;
+            }
+
+            long started = StartPlanClock();
+            bool same = Recheck(m_ChosenIndex, m_IsForcedPounce, out var place, out string refusal);
+            AddPlanCost(started);
+
+            if (same)
+            {
+                TakeOff(place.Root, place.Yaw, place.Offset);
+                return;
+            }
+
+            m_PlanActive = false;
+
+            if (StepPlan(m_IsForcedPounce, out var target, out float killYaw, out var strikeOffset, out string again))
+            {
+                LogForced(strikeOffset);
+                TakeOff(target, killYaw, strikeOffset);
+                return;
+            }
+
+            m_PlanActive = false;
+            refusal = again ?? refusal;
+            m_IsPounceWindUp = false;
+            m_PounceCooldownLeft = m_Settings.PounceCooldown;
+            m_Blackboard.Controller.LogDebug($"на взлёте прыгнуть нельзя: {refusal} - охотится дальше");
+            PlayNow(m_Animations.Run);
+            Replan();
+        }
+
+        /// <summary>Долетела: кадр 0 убийства - момент удара; вид игрока переезжает в кость глаз (Reach Pull Duration).</summary>
+        private void PounceKill(float miss)
+        {
+            var flight = FlightClip;
+            float clipT = flight.Duration > 0f ? Mathf.Clamp01(m_Time / flight.Duration) : 1f;
+            m_PounceRootCarry = Quaternion.Euler(0f, m_ShownYaw, 0f) * Vector3.Lerp(flight.RootStart, flight.RootMove, clipT);
+            m_Position = m_PounceTarget;
+            m_Yaw = m_PounceKillYaw;
+            m_ShownYaw = m_Yaw;
+            Apply();
+            SetPhase(Phase.Killed);
+            m_Blackboard.Controller.LogDebug($"прыжок: попала ({miss:F2} м от точки удара) - убийство '{m_Kill.AnimatorState}'");
+            m_Settings.KillStarting?.Invoke(m_Kill.AnimatorState);
+            m_Blackboard.Controller.KillInReach();
+        }
+
+        /// <summary>Промах: на пол, потом сразу обратно на ближайший верх (по полу за игроком не гонится).</summary>
+        private void PounceMissed(float miss)
+        {
+            m_Position = NavMesh.SamplePosition(m_PounceTarget, out var floor, 1f, NavMesh.AllAreas) ? floor.position : m_PounceTarget;
+            m_PounceCooldownLeft = m_Settings.PounceCooldown;
+            m_Blackboard.Controller.LogDebug($"прыжок: промах ({miss:F2} м от точки удара) - на пол и обратно на верх");
+            var land = m_Animations.PounceMiss.IsSet ? m_Animations.PounceMiss : m_Animations.HangOut;
+            BeginClip(land, m_Yaw, m_Position, m_Position, After.Climb);
+        }
+
+        /// <summary>С пола - на ближайший верх стеллажа, дальше охота как обычно.</summary>
+        private void StartClimb()
+        {
+            if (!m_Network.TryFindNearest(m_Position, out int lane, out float s))
+            {
+                EnterRunIdle();
+                return;
+            }
+
+            var to = m_Network.Point(lane, s);
+            var climb = m_Animations.PounceClimb.IsSet ? m_Animations.PounceClimb : m_Animations.AisleCross;
+            m_PendingLane = lane;
+            m_PendingS = s;
+            m_Blackboard.Controller.LogDebug($"с пола на верх: линия {lane}, клип '{climb.AnimatorState}'");
+            BeginClip(climb, ClipYaw(climb, to - m_Position), m_Position, to, After.Land);
+        }
+
+        private float PlayerSpeed()
+        {
+            return m_Settings.PlayerSpeed != null ? Mathf.Max(0f, m_Settings.PlayerSpeed()) : 0f;
+        }
+
+        /// <summary>Поворот бота, при котором сдвиг корня в клипе (Root Move) идёт по direction; клип на месте - лицом по direction.</summary>
+        private static float ClipYaw(NpcShelfMoveClip clip, Vector3 direction)
+        {
+            var move = Flat(clip.RootMove - clip.RootStart);
+            return move.sqrMagnitude > 0.01f ? Mathf.Repeat(YawOf(direction) - YawOf(move), 360f) : YawOf(direction);
+        }
+
+        private static Vector3 Flat(Vector3 vector)
+        {
+            vector.y = 0f;
+            return vector;
         }
 
         // ---------------------------------------------------------------- общее

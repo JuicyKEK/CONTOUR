@@ -1,6 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
+using Game.Scripts.Instructions.Interfaces;
+using JuicyDI;
 using JuicyDI.Attributes;
+using R3;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -8,18 +11,25 @@ using UnityEngine.UI;
 namespace Game.Scripts.Instructions.View
 {
     /// <summary>
-    /// Чисто визуальная панель кассетного плеера: тоглы страниц, сами страницы (ScrollView с разделами
-    /// и кассетами) и блок проигрывания - название кассеты, полоса прогресса с перемоткой и кнопки
-    /// паузы/Play. Ничего не решает сама - только предоставляет примитивы управления, вызывается из
-    /// <see cref="Controllers.CassettePlayerController"/> (получает вид через [Inject]).
+    /// Панель кассетного плеера: тоглы страниц, сами страницы (ScrollView с разделами и кассетами) и блок
+    /// проигрывания - название кассеты, полоса прогресса с перемоткой и кнопки паузы/Play. Показывает состояние
+    /// плеера (<see cref="ICassettePlayer"/>) и передаёт ему нажатия (<see cref="ICassettePlayerCommands"/>).
+    ///
+    /// Страницы спавнятся и заполняются один раз на старте. При каждом открытии панели (и при переключении
+    /// страницы) обновляется только выбранная страница.
     ///
     /// Блок проигрывания виден, пока открыта панель и выбрана кассета: после закрытия и открытия панели он
     /// снова показывает ту же кассету - играющую, на паузе или доигравшую. Все его поля, кроме кнопки паузы,
     /// можно не назначать. Если не назначена кнопка Play, кнопка паузы сама переключает паузу и Play.
     /// </summary>
     [JDIMonoController]
-    public class CassettePlayerView : MonoBehaviour
+    [SequenceParticipant(121)]
+    public class CassettePlayerView : MonoBehaviour, ISequence
     {
+        [Inject] private ICassettePlayer m_Player;
+        [Inject] private ICassettePlayerCommands m_Commands;
+        [Inject] private ICassettePages m_PageSource;
+
         [Header("Корень панели")]
         [Tooltip("Корневой объект всей панели плеера (левая часть с макетом + правая часть со списком).")]
         [SerializeField] private GameObject m_Root;
@@ -59,19 +69,11 @@ namespace Game.Scripts.Instructions.View
         private readonly List<CassettePageToggleView> m_PageToggles = new();
         private readonly List<CassettePageView> m_Pages = new();
 
-        private Action<string> m_OnTapeClicked;
-        private Action<int> m_OnPageSelected;
-        private Action m_OnPauseClicked;
-        private Action m_OnPlayClicked;
+        private readonly CompositeDisposable m_Disposables = new();
         private CassetteSeekSliderView m_SeekSlider;
-        private bool m_IsPlaying;
         private int m_PageCount;
+        // -1 - страниц нет.
         private int m_SelectedPageIndex = -1;
-
-        /// <summary>
-        /// Индекс выбранной страницы (-1, если страниц нет).
-        /// </summary>
-        public int SelectedPageIndex => m_SelectedPageIndex;
 
         private void Awake()
         {
@@ -83,7 +85,75 @@ namespace Game.Scripts.Instructions.View
             SetPlaybackVisible(false);
         }
 
-        public void SetVisible(bool isVisible)
+        public void MethodInit()
+        {
+        }
+
+        // После CassettePlayerController: в своём MethodStart он собирает страницы.
+        public void MethodStart()
+        {
+            // В сцене без плеера JuicyDI уже написал ошибку - не роняем остальной старт сцены.
+            if (m_Player == null)
+            {
+                return;
+            }
+
+            BindPlaybackActions();
+            BuildPages(m_PageSource.GetPages());
+
+            m_Player.IsOpen
+                .Subscribe(OnOpenChanged)
+                .AddTo(m_Disposables);
+
+            m_Player.CurrentTape
+                .Subscribe(_ => RefreshPlayback())
+                .AddTo(m_Disposables);
+
+            m_Player.IsPlaying
+                .Subscribe(_ => RefreshPlayback())
+                .AddTo(m_Disposables);
+
+            m_Player.Progress
+                .Where(_ => m_Player.IsOpen.CurrentValue)
+                .Subscribe(SetProgress)
+                .AddTo(m_Disposables);
+        }
+
+        private void OnOpenChanged(bool isOpen)
+        {
+            if (!isOpen)
+            {
+                SetVisible(false);
+                RefreshPlayback();
+                return;
+            }
+
+            // Пока панель была закрыта, могли найтись новые кассеты.
+            RefreshPage(m_SelectedPageIndex);
+            SetVisible(true);
+            RefreshPlayback();
+            RebuildLayout();
+        }
+
+        /// <summary>
+        /// Блок проигрывания: виден, пока открыта панель и выбрана кассета.
+        /// </summary>
+        private void RefreshPlayback()
+        {
+            var tape = m_Player.CurrentTape.CurrentValue;
+
+            if (tape == null || !m_Player.IsOpen.CurrentValue)
+            {
+                SetPlaybackVisible(false);
+                return;
+            }
+
+            SetTapeTitle(tape.DisplayName);
+            SetProgress(m_Player.Progress.CurrentValue);
+            SetPlaybackVisible(true);
+        }
+
+        private void SetVisible(bool isVisible)
         {
             if (m_Root != null)
             {
@@ -95,7 +165,7 @@ namespace Game.Scripts.Instructions.View
         /// Немедленно пересчитывает вёрстку панели (после открытия/смены страницы, чтобы layout-группы
         /// не отрисовали один кадр со старыми размерами).
         /// </summary>
-        public void RebuildLayout()
+        private void RebuildLayout()
         {
             if (m_Root != null && m_Root.transform is RectTransform rootRect)
             {
@@ -103,40 +173,23 @@ namespace Game.Scripts.Instructions.View
             }
         }
 
-        /// <summary>
-        /// Что делать по кнопкам паузы и Play, по перемотке полосой (доля от длины кассеты, 0..1) и по кнопкам
-        /// перемотки назад и вперёд.
-        /// </summary>
-        public void SetPlaybackActions(Action onPauseClicked, Action onPlayClicked, Action<float> onSeek,
-            Action onSkipBackClicked, Action onSkipForwardClicked)
+        private void BindPlaybackActions()
         {
-            SetButtonAction(m_SkipBackButton, onSkipBackClicked);
-            SetButtonAction(m_SkipForwardButton, onSkipForwardClicked);
-            m_OnPauseClicked = onPauseClicked;
-            m_OnPlayClicked = onPlayClicked;
-
-            if (m_PauseButton != null)
-            {
-                m_PauseButton.onClick.RemoveAllListeners();
-                m_PauseButton.onClick.AddListener(OnPauseButtonClicked);
-            }
-
-            if (m_PlayButton != null)
-            {
-                m_PlayButton.onClick.RemoveAllListeners();
-                m_PlayButton.onClick.AddListener(() => m_OnPlayClicked?.Invoke());
-            }
+            SetButtonAction(m_SkipBackButton, m_Commands.SkipBack);
+            SetButtonAction(m_SkipForwardButton, m_Commands.SkipForward);
+            SetButtonAction(m_PauseButton, OnPauseButtonClicked);
+            SetButtonAction(m_PlayButton, m_Commands.Resume);
 
             if (m_SeekSlider != null)
             {
-                m_SeekSlider.Setup(onSeek);
+                m_SeekSlider.Setup(m_Commands.Seek);
             }
         }
 
         /// <summary>
         /// Показывает или прячет весь блок проигрывания (название, полосу, кнопки).
         /// </summary>
-        public void SetPlaybackVisible(bool isVisible)
+        private void SetPlaybackVisible(bool isVisible)
         {
             if (m_PlaybackRoot != null)
             {
@@ -150,7 +203,7 @@ namespace Game.Scripts.Instructions.View
 
             if (isVisible)
             {
-                SetPlaying(m_IsPlaying);
+                SetPlaying(m_Player.IsPlaying.CurrentValue);
             }
             else
             {
@@ -159,7 +212,7 @@ namespace Game.Scripts.Instructions.View
             }
         }
 
-        public void SetTapeTitle(string title)
+        private void SetTapeTitle(string title)
         {
             if (m_TapeTitleText != null)
             {
@@ -170,7 +223,7 @@ namespace Game.Scripts.Instructions.View
         /// <summary>
         /// Сколько проиграно (0..1). Пока игрок держит ползунок, полоса не обновляется.
         /// </summary>
-        public void SetProgress(float progress)
+        private void SetProgress(float progress)
         {
             if (m_SeekSlider != null)
             {
@@ -181,10 +234,8 @@ namespace Game.Scripts.Instructions.View
         /// <summary>
         /// Кассета играет - видна кнопка паузы; на паузе или доиграла - кнопка Play.
         /// </summary>
-        public void SetPlaying(bool isPlaying)
+        private void SetPlaying(bool isPlaying)
         {
-            m_IsPlaying = isPlaying;
-
             if (m_PlayButton == null)
             {
                 // Кнопки Play нет - кнопка паузы видна всегда и переключает паузу и Play.
@@ -198,13 +249,13 @@ namespace Game.Scripts.Instructions.View
 
         private void OnPauseButtonClicked()
         {
-            if (m_PlayButton == null && !m_IsPlaying)
+            if (m_PlayButton == null && !m_Player.IsPlaying.CurrentValue)
             {
-                m_OnPlayClicked?.Invoke();
+                m_Commands.Resume();
                 return;
             }
 
-            m_OnPauseClicked?.Invoke();
+            m_Commands.Pause();
         }
 
         private static void SetButtonAction(Button button, Action onClicked)
@@ -215,11 +266,7 @@ namespace Game.Scripts.Instructions.View
             }
 
             button.onClick.RemoveAllListeners();
-
-            if (onClicked != null)
-            {
-                button.onClick.AddListener(() => onClicked());
-            }
+            button.onClick.AddListener(() => onClicked());
         }
 
         private static void SetActive(Component component, bool isActive)
@@ -234,14 +281,9 @@ namespace Game.Scripts.Instructions.View
         /// Спавнит по тоглу и странице на каждую страницу и заполняет все страницы разделами и кассетами.
         /// Вызывается один раз на старте - дальше страницы только обновляются через <see cref="RefreshPage"/>.
         /// </summary>
-        /// <param name="onTapeClicked">Клик по найденной кассете (передаётся TapeId).</param>
-        /// <param name="onPageSelected">Игрок переключил страницу тоглом (передаётся индекс страницы).</param>
-        public void BuildPages(IReadOnlyList<CassettePageRowData> pages, Action<string> onTapeClicked,
-            Action<int> onPageSelected)
+        private void BuildPages(IReadOnlyList<CassettePageRowData> pages)
         {
-            m_OnTapeClicked = onTapeClicked;
-            m_OnPageSelected = onPageSelected;
-            m_PageCount = pages?.Count ?? 0;
+            m_PageCount = pages.Count;
 
             if (m_PageToggleGroup != null)
             {
@@ -259,7 +301,7 @@ namespace Game.Scripts.Instructions.View
                 pageToggle.Setup(pageData.PageName, pageData.PageColor, m_PageToggleGroup,
                     () => SelectPage(pageIndex, true));
 
-                GetPage(i).Build(pageData.Sections, m_OnTapeClicked);
+                GetPage(i).Build(pageData.Sections, m_Commands.PlayTape);
             }
 
             for (int i = m_PageCount; i < m_PageToggles.Count; i++)
@@ -275,14 +317,14 @@ namespace Game.Scripts.Instructions.View
         /// <summary>
         /// Обновляет разделы и кассеты одной страницы (без спавна новых страниц).
         /// </summary>
-        public void RefreshPage(int pageIndex, IReadOnlyList<CassetteSectionRowData> sections)
+        private void RefreshPage(int pageIndex)
         {
             if (pageIndex < 0 || pageIndex >= m_PageCount)
             {
                 return;
             }
 
-            m_Pages[pageIndex].Build(sections, m_OnTapeClicked);
+            m_Pages[pageIndex].Build(m_PageSource.GetSections(pageIndex), m_Commands.PlayTape);
         }
 
         private void SelectPage(int pageIndex, bool notify)
@@ -298,7 +340,8 @@ namespace Game.Scripts.Instructions.View
 
             if (notify && pageIndex >= 0)
             {
-                m_OnPageSelected?.Invoke(pageIndex);
+                RefreshPage(pageIndex);
+                RebuildLayout();
             }
         }
 
@@ -322,6 +365,11 @@ namespace Game.Scripts.Instructions.View
             }
 
             return m_Pages[index];
+        }
+
+        private void OnDestroy()
+        {
+            m_Disposables.Dispose();
         }
     }
 }

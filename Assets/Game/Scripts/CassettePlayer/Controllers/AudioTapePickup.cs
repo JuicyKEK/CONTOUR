@@ -9,7 +9,7 @@ namespace Game.Scripts.Instructions.Controllers
     /// <summary>
     /// Физический объект кассеты в мире. При подборе отмечает кассету найденной в реестре
     /// <see cref="IAudioTapeFoundRegistry"/> - после этого её настоящее имя появится в списке кассетного плеера вместо
-    /// "?????". Убирает объект со сцены вид на нём (PickupHideView).
+    /// "?????". Прячет объект вид на нём (PickupHideView), убирает со сцены PickupObject.
     /// </summary>
     [JDIMonoController]
     public class AudioTapePickup : PickupObject

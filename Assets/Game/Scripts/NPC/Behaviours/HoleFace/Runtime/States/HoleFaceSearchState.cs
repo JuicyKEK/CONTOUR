@@ -10,17 +10,19 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
     ///  - после погони (бот агрессивен): увидел игрока - снова погоня; не видел его LoseAfterSeconds секунд - потерял:
     ///    агрессия снимается, бот бежит туда, где видел игрока последним (GoToLastSeen: осмотр, потом спокойный поиск);
     ///  - спокойный (тщательный обход небольшой области): CalmSearchSeconds секунд, потом обычный обход; увидел игрока -
-    ///    как при встрече (INpcPlayerCheck).
+    ///    как при встрече (INpcPlayerCheck); не видит, но услышал его - бежит на звук (GoToLastSeen).
     /// </summary>
     public class HoleFaceSearchState : NpcSearchState
     {
         private readonly INpcPlayerCheck m_Check;
+        private readonly INpcHearing m_Hearing;
         private readonly float m_CalmSearchSeconds;
         private readonly float m_LoseAfterSeconds;
 
-        public HoleFaceSearchState(INpcPlayerCheck check, float calmSearchSeconds, float loseAfterSeconds)
+        public HoleFaceSearchState(INpcPlayerCheck check, INpcHearing hearing, float calmSearchSeconds, float loseAfterSeconds)
         {
             m_Check = check;
+            m_Hearing = hearing;
             m_CalmSearchSeconds = calmSearchSeconds;
             m_LoseAfterSeconds = loseAfterSeconds;
         }
@@ -39,9 +41,13 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
 
         protected override NpcStateId? ReactToPlayer(NpcBlackboard blackboard)
         {
-            return blackboard.IsAggressive
-                ? base.ReactToPlayer(blackboard)
-                : NpcPlayerCheckReaction.OnPlayerSeen(blackboard, m_Check);
+            if (blackboard.IsAggressive)
+            {
+                return base.ReactToPlayer(blackboard);
+            }
+
+            return NpcPlayerCheckReaction.OnPlayerSeen(blackboard, m_Check)
+                   ?? NpcPlayerCheckReaction.OnPlayerHeard(blackboard, m_Hearing);
         }
 
         // Спокойный поиск - тоже поиск (стандартный ищет, только пока бот агрессивен).

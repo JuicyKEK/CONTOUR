@@ -1,12 +1,16 @@
-using System;
 using System.Collections;
 using UnityEngine;
 
+/// <summary>
+/// Тишина в зоне: игрок вошёл в триггер - музыка плавно затихает и останавливается, вышел - плавно включается.
+/// Коллайдер при добавлении компонента сам становится триггером.
+/// </summary>
 [RequireComponent(typeof(Collider))]
 public class TriggerMusicController : MonoBehaviour
 {
     [SerializeField] private AudioSource m_AudioSource;
-    [SerializeField] private FirstPersonController m_Player;
+    [Tooltip("Тег объекта игрока.")]
+    [SerializeField] private string m_PlayerTag = "Player";
     [Header("Fade Settings")]
     [SerializeField] private float m_FadeDuration = 2f;
     [SerializeField] private AnimationCurve m_FadeCurve =
@@ -28,7 +32,7 @@ public class TriggerMusicController : MonoBehaviour
 
     private void OnTriggerEnter(Collider other)
     {
-        if (other.GetComponent<FirstPersonController>() == null)
+        if (!other.CompareTag(m_PlayerTag))
             return;
 
         StartFade(0f); // Плавное выключение
@@ -36,7 +40,7 @@ public class TriggerMusicController : MonoBehaviour
 
     private void OnTriggerExit(Collider other)
     {
-        if (other.GetComponent<FirstPersonController>() == null)
+        if (!other.CompareTag(m_PlayerTag))
             return;
 
         if (!m_AudioSource.isPlaying)

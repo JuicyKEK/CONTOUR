@@ -370,7 +370,7 @@ no importer any more.
 | DI error on `StorySignalEmitter` / `StoryTriggerZone` | No `GBSStarter` in the scene |
 | A key field shows `+` | The key is not in the catalog — a typo or a new key (press `+`) |
 | A condition "stuck" true | `Condition` nodes latch by design; `Clear Saves` |
-| `Show Hint`: "no IStoryHintView" / JuicyDI `Can not resolve` errors | The `StoryHintView` prefab must be under the scene Canvas. If the root holding `JDI` goes to `DontDestroyOnLoad` (`DontDestroer`), the current `MainJDIController` is required — it also registers objects of the original scene |
+| `Show Hint`: "no IStoryHintView" / JuicyDI `Can not resolve` errors | The `StoryHintView` prefab must be under the scene Canvas. If the root holding `JDI` goes to `DontDestroyOnLoad`, the current `MainJDIController` is required — it also registers objects of the original scene |
 | The hint is invisible, Console says "Root or Text not assigned" | `StoryHintView` fields are empty — use the `Prefabs/Story/StoryHintView` prefab |
 | `Blend Camera`: "no camera with key" | Add a camera with this key to `CameraDirector` (and the player camera, to switch back to it) |
 

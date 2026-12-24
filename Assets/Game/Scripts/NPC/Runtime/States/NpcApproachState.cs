@@ -4,10 +4,12 @@ using Game.Scripts.NPC.Runtime.Interfaces;
 namespace Game.Scripts.NPC.Runtime.States
 {
     /// <summary>
-    /// Напряжённо идёт к игроку (ключ действия - например 'Approach', скорость - Pace). Через Window секунд от начала
-    /// игрок должен проходить проверку (INpcPlayerCheck - HoleFace: смотреть на букет): проходит - бот подходит к нему на
-    /// InspectDistance и осматривает (Inspect); не проходит - погоня (Chase). После этого момента игрок, переставший
-    /// проходить проверку, - тоже погоня. Игрок пропал из виду - бот идёт туда, где видел его последним (GoToLastSeen).
+    /// Напряжённо идёт к игроку со скоростью Speed; анимация ходьбы (ключ действия - например 'Approach') играет, пока он в
+    /// этом состоянии. Когда время от начала подхода (NpcCheckWindow) вышло, игрок должен проходить проверку (INpcPlayerCheck -
+    /// HoleFace: смотреть на букет): проходит - бот подходит к нему на InspectDistance и осматривает (Inspect); не проходит -
+    /// погоня (Chase). После этого момента игрок, переставший проходить проверку, - тоже погоня. Игрок пропал из виду - бот
+    /// идёт туда, где видел его последним, и ждёт там; отсчёт идёт дальше, но решить бот может, только когда снова увидит
+    /// игрока. Не видел его дольше, чем помнит, - ищет его там (GoToLastSeen).
     /// </summary>
     public class NpcApproachState : NpcState
     {
@@ -15,19 +17,19 @@ namespace Game.Scripts.NPC.Runtime.States
         private const float RepathInterval = 0.25f;
 
         private readonly INpcPlayerCheck m_Check;
-        private readonly float m_Window;
+        private readonly NpcCheckWindow m_Window;
         private readonly float m_InspectDistance;
-        private readonly NpcPace m_Pace;
+        private readonly float m_Speed;
         private readonly string m_ActionKey;
-        private float m_Time;
         private float m_RepathTimer;
+        private bool m_IsGoingToLastSeen;
 
-        public NpcApproachState(INpcPlayerCheck check, float window, float inspectDistance, NpcPace pace, string actionKey)
+        public NpcApproachState(INpcPlayerCheck check, NpcCheckWindow window, float inspectDistance, float speed, string actionKey)
         {
             m_Check = check;
             m_Window = window;
             m_InspectDistance = inspectDistance;
-            m_Pace = pace;
+            m_Speed = speed;
             m_ActionKey = actionKey;
         }
 
@@ -35,22 +37,32 @@ namespace Game.Scripts.NPC.Runtime.States
 
         public override void Enter(NpcBlackboard blackboard)
         {
-            m_Time = 0f;
+            m_Window.Restart();
             m_RepathTimer = 0f;
-            NpcNavigation.SetSpeed(blackboard.Agent, blackboard.GetSpeed(m_Pace));
+            m_IsGoingToLastSeen = false;
+            NpcNavigation.SetSpeed(blackboard.Agent, m_Speed);
             NpcNavigation.SetStopped(blackboard.Agent, false);
-            blackboard.Controller.PlayAnimationSound(m_ActionKey);
+            blackboard.Controller.PlayMovingAnimationSound(m_ActionKey);
         }
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
         {
-            if (!blackboard.CanSeePlayer)
+            if (m_Window.HasForgottenPlayer(blackboard))
             {
                 return NpcStateId.GoToLastSeen;
             }
 
-            m_Time += deltaTime;
-            bool isWindowOver = m_Time >= m_Window;
+            m_Window.Tick(deltaTime);
+
+            // Проверить игрока бот может, только пока видит его: не видит - ни погони, ни осмотра.
+            if (!blackboard.CanSeePlayer)
+            {
+                GoToLastSeenPlace(blackboard);
+                return null;
+            }
+
+            m_IsGoingToLastSeen = false;
+            bool isWindowOver = m_Window.IsOver;
 
             if (isWindowOver && !m_Check.IsMet)
             {
@@ -79,6 +91,25 @@ namespace Game.Scripts.NPC.Runtime.States
         public override void Exit(NpcBlackboard blackboard)
         {
             NpcNavigation.SetStopped(blackboard.Agent, false);
+            blackboard.Controller.EndMovingAnimation();
+        }
+
+        // Место не меняется, пока игрока не видно, поэтому путь строится один раз; дошёл - стоит там.
+        private void GoToLastSeenPlace(NpcBlackboard blackboard)
+        {
+            if (!m_IsGoingToLastSeen)
+            {
+                m_IsGoingToLastSeen = true;
+                m_RepathTimer = 0f;
+                NpcNavigation.SetStopped(blackboard.Agent, false);
+                NpcNavigation.TrySetDestination(blackboard.Agent, blackboard.LastKnownPlayerPosition);
+                return;
+            }
+
+            if (NpcNavigation.HasArrived(blackboard.Agent))
+            {
+                NpcNavigation.Halt(blackboard.Agent);
+            }
         }
     }
 }

@@ -4,7 +4,7 @@ using DG.Tweening;
 using Game.Scripts.InfectionZone.External.Controllers;
 using Game.Scripts.ShaderPrewarm.Runtime.Data;
 using Game.Scripts.ShaderPrewarm.Runtime.Interfaces;
-using JuicyDI;
+using JuicyDI.Attributes;
 using R3;
 using UnityEngine;
 using UnityEngine.Rendering.Universal;
@@ -29,6 +29,7 @@ namespace Game.Scripts.InfectionZone.External.View
     /// невидимо, и драйвер собирает их шейдеры заранее.
     /// Стоит на корне гнезда (InfectionSpreadSpot).
     /// </summary>
+    [JDIMonoController]
     public class InfectionSpreadGrowView : MonoBehaviour, IShaderPrewarmSource
     {
         private static readonly int s_Growth = Shader.PropertyToID("_Growth");
@@ -110,6 +111,9 @@ namespace Game.Scripts.InfectionZone.External.View
         [Header("Время")]
         [Tooltip("Сколько секунд гнездо разрастается.")]
         [SerializeField, Min(0.1f)] private float m_Duration = 8f;
+
+        // В сцене без ядра игры прогрева нет.
+        [Inject(IsOptional = true)] private IShaderPrewarmService m_ShaderPrewarm;
 
         private struct GrowingDecal
         {
@@ -495,8 +499,7 @@ namespace Game.Scripts.InfectionZone.External.View
                 });
             }
 
-            // Не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка.
-            BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+            m_ShaderPrewarm?.Enqueue(this);
         }
 
         public bool TryGetPrewarmBounds(out Bounds bounds)

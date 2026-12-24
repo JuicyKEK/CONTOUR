@@ -13,7 +13,8 @@ namespace Game.Scripts.ShopMiniGame.Controllers
 {
     /// <summary>
     /// Мини-игра в магазине (VM в MVVM): держит модель (ShopMiniGameModel), отдаёт её вьюхам и режиссёру монстров
-    /// (IShopMiniGame) и принимает команды триггера старта и стола (IShopMiniGameCommands).
+    /// (IShopMiniGame) и принимает команды триггера старта и стола (IShopMiniGameCommands). Она же решает, когда на столе
+    /// лежит ключ - награда за выигрыш (IShopRewardKey).
     ///
     /// Время на игру - по проценту заражения жилого комплекса (IInfectionLevelQuery, пороги в конфиге); процент
     /// неизвестен - Seconds If Unknown и предупреждение в консоль. На старте дверь входа захлопывается и запирается
@@ -25,7 +26,7 @@ namespace Game.Scripts.ShopMiniGame.Controllers
     /// </summary>
     [JDIMonoController]
     public class ShopMiniGameController : MonoBehaviour, IShopMiniGame, IShopMiniGameCommands, IRestorableShopMiniGame,
-        ISequence, IUpdateSequence
+        IShopRewardKey, ISequence, IUpdateSequence
     {
         [SerializeField] private ShopMiniGameConfigSO m_Config;
         [SerializeField] private BouquetCatalogSO m_Catalog;
@@ -56,9 +57,12 @@ namespace Game.Scripts.ShopMiniGame.Controllers
 
         public bool IsWon => Model.Phase.CurrentValue == ShopMiniGamePhase.Won;
 
+        ReadOnlyReactiveProperty<bool> IShopRewardKey.IsShown => Model.IsRewardKeyShown;
+
         // Модель создаётся при первом обращении: вьюхи могут подписаться раньше MethodInit этого контроллера.
         private ShopMiniGameModel Model =>
-            m_Model ??= new ShopMiniGameModel(Config.BouquetsToDeliver, Config.SuspenseSeconds, Config.BlackoutSeconds);
+            m_Model ??= new ShopMiniGameModel(Config.BouquetsToDeliver, Config.SuspenseSeconds, Config.BlackoutSeconds,
+                Config.IsRewardKeyShownOnWin, Config.RewardKeyDelay);
 
         private ShopMiniGameConfigSO Config
         {
@@ -172,6 +176,11 @@ namespace Game.Scripts.ShopMiniGame.Controllers
                 Model.RestoreWon();
                 Log("мини-игра уже выиграна (из сохранения)");
             }
+        }
+
+        void IShopRewardKey.Show()
+        {
+            Model.ShowRewardKey();
         }
 
         private void OnPhaseChanged(ShopMiniGamePhase phase)

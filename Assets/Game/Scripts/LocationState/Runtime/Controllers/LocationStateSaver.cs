@@ -1,5 +1,6 @@
 using Game.Scripts.LocationState.Runtime.Interfaces;
 using JuicyDI;
+using JuicyDI.Attributes;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -31,7 +32,9 @@ namespace Game.Scripts.LocationState.Runtime.Controllers
         [Tooltip("Ключ объекта в сохранении. Проставляется сам при сохранении сцены - руками не менять.")]
         [SerializeField] private string m_StateId;
 
-        private ILocationStateService m_StateService;
+        // В сцене без ядра игры хранилища нет.
+        [Inject(IsOptional = true)] private ILocationStateService m_StateService;
+
         private bool m_IsRegistered;
 
         public string StateId => m_StateId;
@@ -40,9 +43,6 @@ namespace Game.Scripts.LocationState.Runtime.Controllers
 
         public void MethodInit()
         {
-            // Не [Inject]: в сценах без ядра игры хранилища нет, и это не ошибка.
-            m_StateService = BinController.GetContext()?.GetBean<ILocationStateService>();
-
             if (m_StateService == null)
             {
                 return;
@@ -85,7 +85,7 @@ namespace Game.Scripts.LocationState.Runtime.Controllers
         {
             if (m_IsRegistered)
             {
-                m_StateService.StoreState(this);
+                m_StateService?.StoreState(this);
             }
         }
 
@@ -94,7 +94,8 @@ namespace Game.Scripts.LocationState.Runtime.Controllers
             if (m_IsRegistered)
             {
                 m_IsRegistered = false;
-                m_StateService.Unregister(this);
+                // Ядро могло выгрузиться раньше этой сцены.
+                m_StateService?.Unregister(this);
             }
         }
     }

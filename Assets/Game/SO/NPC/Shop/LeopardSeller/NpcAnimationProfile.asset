@@ -55,7 +55,7 @@ MonoBehaviour:
   m_DoorwayClips: []
   m_KillClips:
   - Clip: {fileID: -5972365021063237052, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
-    Use: 1
+    Use: 0
     FadeAt: 4.2
     Distance: 1.25
     EndOffset: {x: -0.469, y: -0.202}
@@ -110,9 +110,9 @@ MonoBehaviour:
     Sounds: []
   - Clip: {fileID: 1507427373045988198, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
     Use: 1
-    FadeAt: 10.05
-    Distance: 2.478
-    EndOffset: {x: 0.003, y: 0.299}
+    FadeAt: 10.03
+    Distance: 1.09
+    EndOffset: {x: 0.005, y: -0.828}
     Darkness:
       serializedVersion: 2
       m_Curve:
@@ -126,7 +126,7 @@ MonoBehaviour:
         inWeight: 0
         outWeight: 0
       - serializedVersion: 3
-        time: 9.5
+        time: 9.48
         value: 0
         inSlope: -0
         outSlope: 2.3333318
@@ -135,7 +135,7 @@ MonoBehaviour:
         inWeight: 0
         outWeight: 0
       - serializedVersion: 3
-        time: 9.8
+        time: 9.78
         value: 0.7
         inSlope: 2.3333318
         outSlope: 1.2
@@ -144,7 +144,7 @@ MonoBehaviour:
         inWeight: 0
         outWeight: 0
       - serializedVersion: 3
-        time: 10.05
+        time: 10.03
         value: 1
         inSlope: 1.2
         outSlope: 0
@@ -168,7 +168,8 @@ MonoBehaviour:
   - {fileID: -8191819316745487148, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
   - {fileID: 6898988753421515848, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
   m_KeyPut: {fileID: 8548114400068420212, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
-  m_KeyReleaseSeconds: 2.1
+  m_KeyShowSeconds: 2.55
+  m_KeyReleaseSeconds: 5.3
   m_KeySocketBone: KeySocket_Hand
   m_HuntScale: 1.7
   m_CornerLoop:
@@ -237,8 +238,142 @@ MonoBehaviour:
     RootStart: {x: 0, y: 0, z: 0}
     RootMove: {x: 0, y: 0, z: 0}
     Turn: 0
+  m_PounceStart:
+    Clip: {fileID: 4123829582324574160, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+    Speed: 0
+    RootStart: {x: 0, y: 0, z: 0}
+    RootMove: {x: 0, y: 0, z: 0}
+    Turn: 0
+  m_PounceAir:
+    Clip: {fileID: 6497923504466009470, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+    Speed: 0
+    RootStart: {x: 0, y: 0, z: 0}
+    RootMove: {x: 0, y: 0, z: 0}
+    Turn: 0
+  m_PounceMiss:
+    Clip: {fileID: 8845402830936066079, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+    Speed: 0
+    RootStart: {x: 0, y: 0, z: 0}
+    RootMove: {x: 0, y: 0, z: 0}
+    Turn: 0
+  m_PounceClimb:
+    Clip: {fileID: 2475330777328094223, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+    Speed: 0
+    RootStart: {x: 0, y: 0, z: 0}
+    RootMove: {x: 0, y: 3.4801, z: 1.12}
+    Turn: 90
   m_ShelfKills:
   - Clip: {fileID: -5972365021063237052, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
     PlayerAt: {x: 1.214, y: 0.3}
   - Clip: {fileID: 1507427373045988198, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
-    PlayerAt: {x: 1.12, y: 2.21}
+    PlayerAt: {x: 0, y: 1.09}
+  m_KillBlood:
+  - Clip: {fileID: 1507427373045988198, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+    Wounds:
+    - Name: R_split_seep
+      Kind: 0
+      Owner: 0
+      Bone: UpperArm.R
+      Offset: {x: 0.0006, y: 0.1831, z: 0.0014}
+      Direction: {x: 0.0472, y: 0.9923, z: 0.1145}
+      FromSeconds: 4.18
+      ToSeconds: 4.38
+      Strength: 0.2
+    - Name: R_stump
+      Kind: 0
+      Owner: 0
+      Bone: UpperArm.R
+      Offset: {x: 0.0006, y: 0.1831, z: 0.0014}
+      Direction: {x: 0.0472, y: 0.9923, z: 0.1145}
+      FromSeconds: 4.38
+      ToSeconds: 6.38
+      Strength: 1
+    - Name: R_torn_forearm
+      Kind: 1
+      Owner: 0
+      Bone: LowerArm.R
+      Offset: {x: 0, y: -0.006, z: 0}
+      Direction: {x: 0, y: -1, z: 0}
+      FromSeconds: 4.38
+      ToSeconds: 5.58
+      Strength: 0.6
+    - Name: L_split_seep
+      Kind: 0
+      Owner: 0
+      Bone: UpperArm.L
+      Offset: {x: 0, y: 0.0855, z: 0}
+      Direction: {x: 0, y: 1, z: 0}
+      FromSeconds: 7.33
+      ToSeconds: 7.53
+      Strength: 0.2
+    - Name: L_stump
+      Kind: 0
+      Owner: 0
+      Bone: UpperArm.L
+      Offset: {x: 0, y: 0.0855, z: 0}
+      Direction: {x: 0, y: 1, z: 0}
+      FromSeconds: 7.53
+      ToSeconds: 10.93
+      Strength: 1
+    - Name: L_torn_arm
+      Kind: 1
+      Owner: 0
+      Bone: LowerArm.L
+      Offset: {x: -0.0049, y: -0.1029, z: 0.0119}
+      Direction: {x: -0.0475, y: -0.9923, z: 0.1144}
+      FromSeconds: 7.53
+      ToSeconds: 8.73
+      Strength: 0.6
+    Meshes:
+    - Owner: 0
+      Mesh: Arms
+      FromSeconds: 0
+      ToSeconds: 0
+    - Owner: 0
+      Mesh: Arms_R
+      FromSeconds: 0
+      ToSeconds: 4.18
+    - Owner: 0
+      Mesh: Arms_R_Split
+      FromSeconds: 4.18
+      ToSeconds: 4.38
+    - Owner: 0
+      Mesh: Arms_R_Part_Split
+      FromSeconds: 4.18
+      ToSeconds: 4.38
+    - Owner: 0
+      Mesh: Arms_TearThreadsR
+      FromSeconds: 4.18
+      ToSeconds: 4.38
+    - Owner: 0
+      Mesh: Arms_R_Stump
+      FromSeconds: 4.38
+      ToSeconds: 999
+    - Owner: 0
+      Mesh: Arms_R_Part
+      FromSeconds: 4.38
+      ToSeconds: 999
+    - Owner: 0
+      Mesh: Arms_L
+      FromSeconds: 0
+      ToSeconds: 7.33
+    - Owner: 0
+      Mesh: Arms_L_Socket_Split
+      FromSeconds: 7.33
+      ToSeconds: 7.53
+    - Owner: 0
+      Mesh: Arms_L_Part_Split
+      FromSeconds: 7.33
+      ToSeconds: 7.53
+    - Owner: 0
+      Mesh: Arms_TearThreadsL
+      FromSeconds: 7.33
+      ToSeconds: 7.53
+    - Owner: 0
+      Mesh: Arms_L_Socket
+      FromSeconds: 7.53
+      ToSeconds: 999
+    - Owner: 0
+      Mesh: Arms_L_Part
+      FromSeconds: 7.53
+      ToSeconds: 999

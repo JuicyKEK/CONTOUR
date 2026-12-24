@@ -30,6 +30,8 @@ namespace Game.Scripts.LocationScene.Story
             m_CheckpointId = checkpointId;
         }
 
+        public string CheckpointId => m_CheckpointId;
+
         public override UniTask ExecuteAsync(StoryContext context, CancellationToken token)
         {
             var checkpointService = context.Resolve<IPlayerCheckpointService>();

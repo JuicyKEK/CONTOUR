@@ -29,6 +29,8 @@ namespace Game.Scripts.Hazards.External.View
     public class ElectricShockView : MonoBehaviour, ISequence, IShaderPrewarmSource, ISoundPlay
     {
         [Inject] private IPlayerCameraOffset m_CameraOffset;
+        // В сцене без ядра игры прогрева нет.
+        [Inject(IsOptional = true)] private IShaderPrewarmService m_ShaderPrewarm;
 
         [SerializeField] private ElectricHazardController m_Hazard;
 
@@ -150,8 +152,7 @@ namespace Game.Scripts.Hazards.External.View
                 .Subscribe(_ => Play())
                 .AddTo(m_Disposables);
 
-            // Не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка.
-            BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+            m_ShaderPrewarm?.Enqueue(this);
         }
 
         private void Play()

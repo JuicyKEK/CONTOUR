@@ -86,6 +86,15 @@ namespace Game.Scripts.NPC.Runtime.States
             return null;
         }
 
+        /// <summary>
+        /// Куда идти с текущей точки зацикленного маршрута: индекс точки, дальше обход идёт от неё. defaultNext - следующая по
+        /// кругу. Незацикленный маршрут всегда проходится по порядку.
+        /// </summary>
+        protected virtual int SelectNextIndex(NpcBlackboard blackboard, int defaultNext)
+        {
+            return defaultNext;
+        }
+
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
         {
             var reaction = ReactToPlayer(blackboard);
@@ -398,6 +407,11 @@ namespace Game.Scripts.NPC.Runtime.States
                     blackboard.Controller.RaisePatrolRouteCompleted();
                     return;
                 }
+            }
+
+            if (route.Loop)
+            {
+                nextIndex = SelectNextIndex(blackboard, nextIndex);
             }
 
             // Следующая точка - другое место: если бот стоял в позе (в ванне, на стуле), сначала вернуть его на NavMesh.

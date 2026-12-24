@@ -6,7 +6,7 @@ namespace Game.Scripts.Pickup.View
 {
     /// <summary>
     /// Звук подбора: предмет подобран (IPickupObject.IsPickedUp на этом же объекте) - IsPlaySound, на него подписан
-    /// SoundPlayer. Чтобы звук не оборвался, PickupHideView должен убирать объект не раньше, чем звук доиграет (Delay).
+    /// SoundPlayer. Чтобы звук не оборвался, объект убирают не раньше, чем он доиграет (Delay в PickupHideView).
     /// </summary>
     public class PickupSoundView : MonoBehaviour, ISoundPlay
     {

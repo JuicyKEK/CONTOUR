@@ -18,13 +18,16 @@ namespace JuicyDI.Utils
         public readonly bool IsCollection;
         /// <summary>Тип самого поля (List&lt;T&gt;), нужен для создания экземпляра коллекции.</summary>
         public readonly Type CollectionType;
+        /// <summary>Бина может не быть - это не ошибка (Inject.IsOptional).</summary>
+        public readonly bool IsOptional;
 
-        public InjectedField(FieldInfo field, Type contract, bool isCollection, Type collectionType)
+        public InjectedField(FieldInfo field, Type contract, bool isCollection, Type collectionType, bool isOptional)
         {
             Field = field;
             Contract = contract;
             IsCollection = isCollection;
             CollectionType = collectionType;
+            IsOptional = isOptional;
         }
     }
 
@@ -110,7 +113,8 @@ namespace JuicyDI.Utils
                 for (int i = 0; i < fields.Length; i++)
                 {
                     var field = fields[i];
-                    if (!field.IsDefined(typeof(Inject), false))
+                    var attribute = field.GetCustomAttribute<Inject>(false);
+                    if (attribute == null)
                     {
                         continue;
                     }
@@ -118,11 +122,11 @@ namespace JuicyDI.Utils
                     var fieldType = field.FieldType;
                     if (fieldType.IsGenericType && fieldType.GetGenericTypeDefinition() == typeof(List<>))
                     {
-                        s_FieldsBuffer.Add(new InjectedField(field, fieldType.GetGenericArguments()[0], true, fieldType));
+                        s_FieldsBuffer.Add(new InjectedField(field, fieldType.GetGenericArguments()[0], true, fieldType, attribute.IsOptional));
                     }
                     else
                     {
-                        s_FieldsBuffer.Add(new InjectedField(field, fieldType, false, null));
+                        s_FieldsBuffer.Add(new InjectedField(field, fieldType, false, null, attribute.IsOptional));
                     }
                 }
             }

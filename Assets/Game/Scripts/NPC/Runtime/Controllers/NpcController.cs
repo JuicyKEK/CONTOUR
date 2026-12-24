@@ -2429,6 +2429,26 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// </summary>
         public void PlayAnimationSound(string key)
         {
+            PlayKey(key, false);
+        }
+
+        /// <summary>
+        /// То же для действия в движении (крадётся к игроку): движение бота анимацию не прерывает, пока не придёт новое действие
+        /// или <see cref="EndMovingAnimation"/>.
+        /// </summary>
+        public void PlayMovingAnimationSound(string key)
+        {
+            PlayKey(key, true);
+        }
+
+        /// <summary>Действие в движении закончилось: нового нет - бот на ходу вернётся к обычной ходьбе.</summary>
+        public void EndMovingAnimation()
+        {
+            m_AnimatorDriver.EndMovingAction();
+        }
+
+        private void PlayKey(string key, bool isMovingAction)
+        {
             if (string.IsNullOrEmpty(key))
             {
                 return;
@@ -2444,7 +2464,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 m_AnimatorDriver.Bind(m_Animator);
             }
 
-            m_AnimatorDriver.TrySetTrigger(state);
+            m_AnimatorDriver.TrySetTrigger(state, isMovingAction: isMovingAction);
 
             if (sounds != null && sounds.TryGetAction(key, out var action))
             {

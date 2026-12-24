@@ -6,6 +6,7 @@ using JuicyDI;
 using JuicyDI.Attributes;
 using System.Collections.Generic;
 using AZE.AdvancedFirstPerson;
+using R3;
 using UnityEngine;
 
 namespace Game.Scripts.Instructions.Controllers
@@ -15,22 +16,21 @@ namespace Game.Scripts.Instructions.Controllers
     /// справа страницы-тоглы, на каждой странице разделы с найденными/ненайденными кассетами).
     /// Пока панель открыта, движение камеры заблокировано и виден курсор мыши.
     ///
-    /// Страницы спавнятся и заполняются один раз на старте. При каждом открытии панели
-    /// (и при переключении страницы) обновляется только выбранная страница.
+    /// Здесь - что происходит с плеером; как это выглядит, решают виды, подписанные на его состояние
+    /// (<see cref="ICassettePlayer"/>): панель CassettePlayerView и модель в руках CassettePlayerModelView. Панель берёт
+    /// отсюда страницы кассет (<see cref="ICassettePages"/>) и зовёт команды (<see cref="ICassettePlayerCommands"/>).
     ///
     /// Важно: повторное нажатие TAB (закрытие панели) НЕ останавливает проигрывание -
     /// кассета продолжает играть в фоне.
     ///
-    /// Блок проигрывания (название кассеты, полоса прогресса, кнопки паузы/Play и перемотки) виден, пока
-    /// панель открыта и игрок уже выбирал кассету; при закрытии панели прячется, при открытии снова
-    /// показывает ту же кассету - играющую, на паузе или доигравшую. Пауза - кассета стоит, вместо паузы
-    /// кнопка Play, которая продолжает с того же места. Доиграла - тоже кнопка Play, но она запускает
-    /// кассету с начала. Полосой прогресса и кнопками перемотки кассету можно перемотать (и доигравшую
-    /// тоже - тогда Play продолжит с нового места).
+    /// Пауза - кассета стоит, вместо паузы кнопка Play, которая продолжает с того же места. Доиграла - тоже
+    /// кнопка Play, но она запускает кассету с начала. Полосой прогресса и кнопками перемотки кассету можно
+    /// перемотать (и доигравшую тоже - тогда Play продолжит с нового места).
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(120)]
-    public class CassettePlayerController : MonoBehaviour, ISequence, IUpdateSequence
+    public class CassettePlayerController : MonoBehaviour, ISequence, IUpdateSequence, ICassettePlayer, ICassettePlayerCommands,
+        ICassettePages
     {
         [Header("Данные")]
         [Tooltip("Все страницы кассет, доступные в игре (найденные/ненайденные кассеты определяются реестром в рантайме).")]
@@ -46,10 +46,6 @@ namespace Game.Scripts.Instructions.Controllers
         [Tooltip("На сколько секунд перематывают кнопки перемотки назад и вперёд.")]
         [SerializeField, Min(1f)] private float m_SkipSeconds = 10f;
 
-        // Вид панели и 3D-модель плеера на сцене в одном экземпляре - приходят через DI.
-        [Inject] private CassettePlayerView m_View;
-        [Inject] private CassettePlayerModelView m_PlayerModelView;
-
         // Контроллер движения игрока - на время открытой панели плеера вращение камеры блокируется.
         [Inject] private IPlayerMoveController m_PlayerMoveController;
         [Inject] private IInputActions m_InputActions;
@@ -57,10 +53,16 @@ namespace Game.Scripts.Instructions.Controllers
 
         private readonly List<AudioTapePageSO> m_ActivePages = new();
         private readonly Dictionary<string, AudioTapeDefinitionSO> m_TapesById = new();
-        private bool m_IsOpen;
+        private readonly ReactiveProperty<bool> m_IsOpen = new(false);
+        private readonly ReactiveProperty<AudioTapeDefinitionSO> m_CurrentTape = new(null);
+        private readonly ReactiveProperty<bool> m_IsPlaying = new(false);
+        private readonly ReactiveProperty<float> m_Progress = new(0f);
         private AudioTapePlayback m_Playback;
-        // Кассета, выбранная последней, - её показывает блок проигрывания (null - ещё ничего не выбирали).
-        private AudioTapeDefinitionSO m_CurrentTape;
+
+        public ReadOnlyReactiveProperty<bool> IsOpen => m_IsOpen;
+        public ReadOnlyReactiveProperty<AudioTapeDefinitionSO> CurrentTape => m_CurrentTape;
+        public ReadOnlyReactiveProperty<bool> IsPlaying => m_IsPlaying;
+        public ReadOnlyReactiveProperty<float> Progress => m_Progress;
 
         public void MethodInit()
         {
@@ -72,11 +74,6 @@ namespace Game.Scripts.Instructions.Controllers
             CollectPagesAndTapes();
             RegistryCaseToStart();
             m_InputActions.AddPressingButtonTabAction(ToggleOpen);
-            m_View.SetPlaybackActions(PausePlayback, ResumePlayback, SeekPlayback,
-                () => SkipPlayback(-m_SkipSeconds), () => SkipPlayback(m_SkipSeconds));
-            m_View.BuildPages(BuildPagesData(), PlayTape, OnPageSelected);
-            m_View.SetVisible(false);
-            RefreshPlaybackView();
         }
 
         /// <summary>
@@ -164,7 +161,7 @@ namespace Game.Scripts.Instructions.Controllers
         /// <summary>
         /// Вызывается общей системой обновления (см. <see cref="IUpdateSequence"/>).
         /// Всегда - замечает, что кассета доиграла (в том числе при закрытой панели).
-        /// Пока панель открыта - обновляет полосу прогресса и кнопку паузы/Play.
+        /// Пока панель открыта - обновляет состояние проигрывания для её видов.
         /// </summary>
         public void CustomUpdate()
         {
@@ -175,15 +172,15 @@ namespace Game.Scripts.Instructions.Controllers
 
             m_Playback.Tick();
 
-            if (m_IsOpen)
+            if (m_IsOpen.Value)
             {
-                RefreshPlaybackView();
+                PublishPlayback();
             }
         }
 
         private void ToggleOpen()
         {
-            if (m_IsOpen)
+            if (m_IsOpen.Value)
             {
                 Close();
             }
@@ -195,61 +192,39 @@ namespace Game.Scripts.Instructions.Controllers
 
         private void Open()
         {
-            m_IsOpen = true;
-
-            RefreshPage(m_View.SelectedPageIndex);
-            m_View.SetVisible(true);
-            RefreshPlaybackView();
+            PublishPlayback();
+            m_IsOpen.Value = true;
 
             if (m_PlayerMoveController != null)
             {
                 m_PlayerMoveController.SetMouseState(true);
             }
 
-            m_PlayerModelView.SetVisible(true);
-            m_View.RebuildLayout();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
 
         private void Close()
         {
-            m_IsOpen = false;
-
             // Панель закрывается, но проигрывание НЕ останавливается - кассета продолжает
             // играть в фоне, пока её не остановят кнопкой паузы или она не закончится сама.
-            // Блок проигрывания прячется вместе с панелью и снова появляется при её открытии.
-            m_View.SetVisible(false);
-            m_View.SetPlaybackVisible(false);
+            m_IsOpen.Value = false;
 
             if (m_PlayerMoveController != null)
             {
                 m_PlayerMoveController.SetMouseState(false);
             }
 
-            m_PlayerModelView.SetVisible(false);
             Cursor.lockState = CursorLockMode.Locked;
             Cursor.visible = false;
         }
 
-        private void OnPageSelected(int pageIndex)
+        public IReadOnlyList<CassetteSectionRowData> GetSections(int pageIndex)
         {
-            // Пока панель была закрыта, могли найтись новые кассеты - обновляем открытую страницу.
-            RefreshPage(pageIndex);
-            m_View.RebuildLayout();
+            return BuildSectionsData(m_ActivePages[pageIndex]);
         }
 
-        private void RefreshPage(int pageIndex)
-        {
-            if (pageIndex < 0 || pageIndex >= m_ActivePages.Count)
-            {
-                return;
-            }
-
-            m_View.RefreshPage(pageIndex, BuildSectionsData(m_ActivePages[pageIndex]));
-        }
-
-        private List<CassettePageRowData> BuildPagesData()
+        public IReadOnlyList<CassettePageRowData> GetPages()
         {
             var pages = new List<CassettePageRowData>(m_ActivePages.Count);
 
@@ -299,7 +274,7 @@ namespace Game.Scripts.Instructions.Controllers
             return sections;
         }
 
-        private void PlayTape(string tapeId)
+        public void PlayTape(string tapeId)
         {
             var tape = FindTapeById(tapeId);
 
@@ -317,23 +292,22 @@ namespace Game.Scripts.Instructions.Controllers
             }
 
             // Сначала звук нажатия/перемотки, само аудио кассеты - после асинхронной загрузки.
-            m_CurrentTape = tape;
             m_Playback.Play(tape.Clip);
-            RefreshPlaybackView();
+            PublishPlayback();
+            m_CurrentTape.Value = tape;
         }
 
-        private void PausePlayback()
+        public void Pause()
         {
             m_Playback.Pause();
-            RefreshPlaybackView();
+            PublishPlayback();
         }
 
-        /// <summary>
-        /// Кнопка Play: кассета на паузе - продолжает с того же места; доиграла - запускает с начала.
-        /// </summary>
-        private void ResumePlayback()
+        public void Resume()
         {
-            if (m_CurrentTape == null || m_CurrentTape.Clip == null)
+            var tape = m_CurrentTape.Value;
+
+            if (tape == null || tape.Clip == null)
             {
                 return;
             }
@@ -344,41 +318,57 @@ namespace Game.Scripts.Instructions.Controllers
             }
             else if (!m_Playback.IsActive)
             {
-                m_Playback.Play(m_CurrentTape.Clip);
+                m_Playback.Play(tape.Clip);
             }
 
-            RefreshPlaybackView();
+            PublishPlayback();
         }
 
-        private void SeekPlayback(float progress)
+        public void Seek(float progress)
         {
-            m_Playback.Seek(progress);
-            RefreshPlaybackView();
-        }
-
-        private void SkipPlayback(float seconds)
-        {
-            m_Playback.SeekBy(seconds);
-            RefreshPlaybackView();
-        }
-
-        private void RefreshPlaybackView()
-        {
-            if (m_CurrentTape == null || !m_IsOpen)
+            // Сцену выгружают, а ползунок ещё держат: он отпускается, когда плеера уже нет.
+            if (m_Playback == null)
             {
-                m_View.SetPlaybackVisible(false);
                 return;
             }
 
-            m_View.SetTapeTitle(m_CurrentTape.DisplayName);
-            m_View.SetPlaying(m_Playback.IsActive);
-            m_View.SetProgress(m_Playback.Progress);
-            m_View.SetPlaybackVisible(true);
+            m_Playback.Seek(progress);
+            PublishPlayback();
+
+            // Ползунок могли отпустить не там, где встала кассета (самый конец, аудио не загрузилось), - вид вернёт его.
+            m_Progress.ForceNotify();
+        }
+
+        public void SkipBack()
+        {
+            Skip(-m_SkipSeconds);
+        }
+
+        public void SkipForward()
+        {
+            Skip(m_SkipSeconds);
+        }
+
+        private void Skip(float seconds)
+        {
+            m_Playback.SeekBy(seconds);
+            PublishPlayback();
+        }
+
+        private void PublishPlayback()
+        {
+            m_IsPlaying.Value = m_Playback.IsActive;
+            m_Progress.Value = m_Playback.Progress;
         }
 
         private void OnDestroy()
         {
             m_Playback?.Dispose();
+            m_Playback = null;
+            m_IsOpen.Dispose();
+            m_CurrentTape.Dispose();
+            m_IsPlaying.Dispose();
+            m_Progress.Dispose();
         }
 
         private AudioTapeDefinitionSO FindTapeById(string tapeId)

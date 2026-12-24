@@ -241,7 +241,7 @@ namespace JuicyDI
                     ResolveAll(injectedField.Contract, sceneHandle, globalOnly, list);
                     injectedField.Field.SetValue(bean, list);
 
-                    if (list.Count == 0)
+                    if (list.Count == 0 && !injectedField.IsOptional)
                     {
                         Debug.LogWarning($"[JuicyDI] No beans of type '{injectedField.Contract.Name}' " +
                                          $"for field '{injectedField.Field.Name}' in '{bean.GetType().Name}'." +
@@ -254,7 +254,7 @@ namespace JuicyDI
                 var dependency = ResolveSingle(injectedField.Contract, sceneHandle, globalOnly);
                 injectedField.Field.SetValue(bean, dependency);
 
-                if (dependency == null)
+                if (dependency == null && !injectedField.IsOptional)
                 {
                     Debug.LogError($"[JuicyDI] Can not resolve '{injectedField.Contract.Name}' " +
                                    $"for field '{injectedField.Field.Name}' in '{bean.GetType().Name}'." +

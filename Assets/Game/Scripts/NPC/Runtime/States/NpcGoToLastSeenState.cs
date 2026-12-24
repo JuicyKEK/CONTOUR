@@ -5,9 +5,9 @@ using UnityEngine.AI;
 namespace Game.Scripts.NPC.Runtime.States
 {
     /// <summary>
-    /// Идёт (бегом - Pace) туда, где видел игрока последним (NpcBlackboard.LastKnownPlayerPosition; игрок стоял вне NavMesh
-    /// бота - к ближайшему месту NavMesh), как по команде
-    /// MoveTo: двери на пути открывает. Увидел игрока по пути или на месте - всё сначала, как при встрече
+    /// Идёт (бегом - Pace) туда, где видел игрока последним или услышал его (NpcBlackboard.LastKnownPlayerPosition; игрок
+    /// стоял вне NavMesh бота - к ближайшему месту NavMesh), как по команде MoveTo: двери на пути открывает. В пути на новые
+    /// звуки не отвлекается. Увидел игрока по пути или на месте - всё сначала, как при встрече
     /// (INpcPlayerCheck: проходит - спокойное поведение, нет - Notice). Дошёл и не видит - осматривается по сторонам
     /// (NpcController.LookAround) LookAroundSeconds секунд, потом - AfterLookAround (поиск вокруг этого места: центр поиска -
     /// это же место).

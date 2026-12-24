@@ -6,7 +6,7 @@ using UnityEngine.SceneManagement;
 namespace JuicyDI
 {
     // Awake должен отработать раньше всех: успеть запомнить сцену до того, как чей-то
-    // DontDestroyOnLoad (например DontDestroer на корне) унесёт этот объект в DDOL-сцену.
+    // DontDestroyOnLoad (например на корне) унесёт этот объект в DDOL-сцену.
     [DefaultExecutionOrder(-10000)]
     public class MainJDIController : MonoBehaviour
     {

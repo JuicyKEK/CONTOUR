@@ -66,6 +66,16 @@ namespace Game.TestScenes.EnemyShowcase
         private void Start()
         {
             m_Animator = GetComponent<Animator>();
+            // Букет Безликого спрятан в FBX масштабом кости 0, поэтому его импортированные границы нулевые и камера его отсекает:
+            // рендерерам ряда с границами нулевого размера границы считаем по позе каждый кадр.
+            foreach (var skinned in GetComponentsInChildren<SkinnedMeshRenderer>(true))
+            {
+                if (skinned.localBounds.size == Vector3.zero)
+                {
+                    skinned.updateWhenOffscreen = true;
+                }
+            }
+
             Play();
         }
 

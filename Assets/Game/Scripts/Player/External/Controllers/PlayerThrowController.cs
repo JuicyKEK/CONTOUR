@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using AZE.AdvancedFirstPerson;
 using Cysharp.Threading.Tasks;
 using Game.Scripts.InputController;
@@ -19,6 +20,7 @@ namespace Game.Scripts.Player.External.Controllers
     public class PlayerThrowController : MonoBehaviour, IPlayerThrow, IPlayerThrowLanding, ISequence
     {
         [Inject] private IPlayerCapture m_PlayerCapture;
+        [Inject] private List<IPlayerControlHandle> m_ControlHandles;
 
         [SerializeField] private PlayerMovementStateMachine m_Movement;
         [Tooltip("Сколько секунд игрок лежит после падения.")]
@@ -119,17 +121,7 @@ namespace Game.Scripts.Player.External.Controllers
                 m_Movement.SetCanMovement(isEnabled);
             }
 
-            var handles = BinController.GetContext()?.GetBeans<IPlayerControlHandle>();
-
-            if (handles == null)
-            {
-                return;
-            }
-
-            foreach (var handle in handles)
-            {
-                handle?.SetControlEnabled(isEnabled);
-            }
+            m_ControlHandles.SetControlEnabled(isEnabled);
         }
 
         private void OnDestroy()

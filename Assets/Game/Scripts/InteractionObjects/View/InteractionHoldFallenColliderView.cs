@@ -1,5 +1,4 @@
 ﻿using System;
-using Cysharp.Threading.Tasks;
 using Game.Scripts.InteractionObjects.Controllers;
 using R3;
 using UnityEngine;
@@ -8,9 +7,9 @@ namespace Game.Scripts.InteractionObjects.View
 {
     /// <summary>
     /// Коллайдер предмета, который роняют удержанием E (InteractionHold): пока предмет стоит, коллайдер полный - он
-    /// перекрывает проход, и камера толкающего в него не залезает. Когда предмет лёг, коллайдер становится низким (ниже
-    /// шага игрока) - игрок заходит на лежащий предмет и идёт по нему; лишние коллайдеры (полки, вставшие рёбрами)
-    /// выключаются. Выполнено уже на старте или пришло из сохранения - сразу низкий. Снова не выполнено - снова полный.
+    /// перекрывает проход, и камера толкающего в него не залезает. Когда предмет лёг (InteractionHold.IsSettled), коллайдер
+    /// становится низким (ниже шага игрока) - игрок заходит на лежащий предмет и идёт по нему; лишние коллайдеры (полки,
+    /// вставшие рёбрами) выключаются. Снова стоит - снова полный.
     /// </summary>
     public class InteractionHoldFallenColliderView : MonoBehaviour
     {
@@ -25,10 +24,6 @@ namespace Game.Scripts.InteractionObjects.View
 
         [Tooltip("Высота лежащего предмета для коллайдера, м. Меньше шага игрока (0.3) - игрок заходит на него без прыжка.")]
         [SerializeField, Min(0.01f)] private float m_FallenHeight = 0.25f;
-
-        [Tooltip("Через сколько секунд от начала падения коллайдер становится низким - когда предмет ударился об пол " +
-                 "(обычно как время опрокидывания в InteractionHoldFallView).")]
-        [SerializeField, Min(0f)] private float m_Delay = 0.9f;
 
         [Tooltip("Что выключить, когда предмет лёг: например тонкие коллайдеры полок, которые встали бы рёбрами.")]
         [SerializeField] private Collider[] m_DisableWhenFallen = Array.Empty<Collider>();
@@ -70,40 +65,16 @@ namespace Game.Scripts.InteractionObjects.View
                 return;
             }
 
-            // Выполнено с самого начала - предмет уже лежит.
-            if (m_Hold.IsCompleted.CurrentValue)
+            // С самого начала предмет уже лежит.
+            if (m_Hold.IsSettled.CurrentValue)
             {
                 SetFallen(true);
             }
 
-            m_Hold.IsCompleted
+            m_Hold.IsSettled
                 .Skip(1)
-                .Subscribe(OnCompletedChanged)
+                .Subscribe(SetFallen)
                 .AddTo(m_Disposables);
-        }
-
-        private void OnCompletedChanged(bool isCompleted)
-        {
-            // Состояние пришло из сохранения или предмет снова стоит - сразу.
-            if (!isCompleted || m_Hold.IsRestoringState)
-            {
-                SetFallen(isCompleted);
-                return;
-            }
-
-            LayDownAsync().Forget();
-        }
-
-        private async UniTaskVoid LayDownAsync()
-        {
-            bool isCancelled = await UniTask
-                .Delay(TimeSpan.FromSeconds(m_Delay), cancellationToken: destroyCancellationToken)
-                .SuppressCancellationThrow();
-
-            if (!isCancelled && m_Hold.IsCompleted.CurrentValue)
-            {
-                SetFallen(true);
-            }
         }
 
         private void SetFallen(bool isFallen)

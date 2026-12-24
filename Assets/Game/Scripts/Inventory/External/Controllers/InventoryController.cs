@@ -1,24 +1,38 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Game.Scripts.InputController;
 using Game.Scripts.Inventory.Controllers.Interfaces;
 using Game.Scripts.Inventory.External.Controllers.Interfaces;
-using Game.Scripts.Inventory.Runtime.Data;
+using Game.Scripts.Inventory.External.Data;
 using JuicyDI;
 using JuicyDI.Attributes;
+using R3;
 using UnityEngine;
 
 namespace Game.Scripts.Inventory.Controllers
 {
+    /// <summary>
+    /// Инвентарь игрока: предметы по ячейкам и выбранная ячейка (предмет в руках). Первый предмет выбирается сам, дальше
+    /// выбирают цифрами и колёсиком. Состояние отдаёт видам (<see cref="IInventoryState"/>), об использовании сообщает
+    /// через <see cref="IInventoryUseEvents"/>.
+    /// </summary>
     [JDIMonoController]
     [SequenceParticipant(100)]
-    public class InventoryController : MonoBehaviour, IInventoryAdd, IInventoryGetObject, IInventoryContent, ISequence
+    public class InventoryController : MonoBehaviour, IInventoryAdd, IInventoryGetObject, IInventoryContent, IInventoryState,
+        IInventoryUseEvents, ISequence
     {
         [Inject] private IInputSelectionActions m_inputSelectionActions;
-        [Inject] private InventoryViewController m_InventoryViewController;
-        
+
+        private readonly ReactiveProperty<IReadOnlyList<InventoryCellData>> m_Cells = new(Array.Empty<InventoryCellData>());
+        // Без сравнения: повторный выбор той же ячейки - тоже выбор.
+        private readonly ReactiveProperty<int> m_SelectedIndex = new(0, null);
+        private readonly Subject<Unit> m_InventoryUsed = new();
         private IInventoryDataController m_InventoryDataController = new InventoryDataController();
-        private int m_CurrentSellectObject;
-        
+
+        public ReadOnlyReactiveProperty<IReadOnlyList<InventoryCellData>> Cells => m_Cells;
+        public ReadOnlyReactiveProperty<int> SelectedIndex => m_SelectedIndex;
+        public Observable<Unit> InventoryUsed => m_InventoryUsed;
+
         public void MethodInit()
         {
             
@@ -26,18 +40,18 @@ namespace Game.Scripts.Inventory.Controllers
 
         public void MethodStart()
         {
-            m_inputSelectionActions.AddPressKeyboardNumbersAction(TrySelectedInventoryObject);
+            m_inputSelectionActions.AddPressKeyboardNumbersAction(SelectedInventoryObject);
             m_inputSelectionActions.AddScrollMouseAction(TryScrollInventoryObjects);
         }
         
         public void AddItem(IInventoryObject item)
         {
             m_InventoryDataController.AddItemToInventory(item);
-            m_InventoryViewController.UpdateInventoryView(m_InventoryDataController.GetInventoryDataObjects());
+            PublishCells();
 
             if (m_InventoryDataController.GetInventoryDataObjects().InventoryObjects.Count == 1)
             {
-                TrySelectedInventoryObject(0);
+                SelectedInventoryObject(0);
             }
         }
 
@@ -48,7 +62,8 @@ namespace Game.Scripts.Inventory.Controllers
                 return;
             }
 
-            m_InventoryViewController.UpdateInventorySelectedView(selectedIndex);
+            m_SelectedIndex.Value = selectedIndex;
+            m_InventoryUsed.OnNext(Unit.Default);
         }
 
         public IInventoryObject GetInventoryObject(int itemId)
@@ -64,24 +79,24 @@ namespace Game.Scripts.Inventory.Controllers
                 return null;
             }
             
-            return GetInventoryObject(m_CurrentSellectObject);
+            return GetInventoryObject(m_SelectedIndex.Value);
         }
 
         public void DeleteSelectedInventoryObject()
         {
-            m_InventoryDataController.DeleteInventoryObject(m_CurrentSellectObject);
-            m_InventoryViewController.UpdateInventoryView(m_InventoryDataController.GetInventoryDataObjects());
+            m_InventoryDataController.DeleteInventoryObject(m_SelectedIndex.Value);
+            PublishCells();
 
             int count = m_InventoryDataController.GetInventoryDataObjects().InventoryObjects.Count;
 
             if (count == 0)
             {
-                m_CurrentSellectObject = 0;
+                m_SelectedIndex.Value = 0;
                 return;
             }
 
             // Ячейка выбранного предмета осталась - выбор на ней; закончилась и была последней - выбор на новой последней.
-            TrySelectedInventoryObject(Mathf.Min(m_CurrentSellectObject, count - 1));
+            SelectedInventoryObject(Mathf.Min(m_SelectedIndex.Value, count - 1));
         }
 
         public void GetItems(List<KeyValuePair<IInventoryObject, int>> result)
@@ -112,20 +127,24 @@ namespace Game.Scripts.Inventory.Controllers
             }
 
             inventoryData.InventoryObjects.Clear();
-            m_CurrentSellectObject = 0;
-            m_InventoryViewController.UpdateInventoryView(inventoryData);
+            PublishCells();
+            m_SelectedIndex.Value = 0;
         }
 
-        private void TrySelectedInventoryObject(int selectedIndex)
+        private void PublishCells()
         {
-            if (selectedIndex < m_InventoryDataController.GetInventoryDataObjects().InventoryObjects.Count &&
-                m_InventoryDataController.GetInventoryDataObjects().InventoryObjects.Count > 0)
+            var inventoryObjects = m_InventoryDataController.GetInventoryDataObjects().InventoryObjects;
+            var cells = new InventoryCellData[inventoryObjects.Count];
+
+            for (int i = 0; i < cells.Length; i++)
             {
-                m_CurrentSellectObject = selectedIndex;
-                SelectedInventoryObject(m_CurrentSellectObject);
+                cells[i] = new InventoryCellData(inventoryObjects[i].Peek().IconAddress, inventoryObjects[i].Count);
             }
+
+            m_Cells.Value = cells;
+            m_InventoryUsed.OnNext(Unit.Default);
         }
-        
+
         private void TryScrollInventoryObjects(float scroll)
         {
             if (m_InventoryDataController.GetInventoryDataObjects() == null ||
@@ -140,21 +159,29 @@ namespace Game.Scripts.Inventory.Controllers
             }
         }
 
-        private void ChangeCurrentSelectObject(int newSelectObject)
+        private void ChangeCurrentSelectObject(int step)
         {
-            m_CurrentSellectObject += newSelectObject;
+            int count = m_InventoryDataController.GetInventoryDataObjects().InventoryObjects.Count;
+            int selectedIndex = m_SelectedIndex.Value + step;
 
-            if (m_CurrentSellectObject < 0)
+            if (selectedIndex < 0)
             {
-                m_CurrentSellectObject = m_InventoryDataController.GetInventoryDataObjects().InventoryObjects.Count - 1;
+                selectedIndex = count - 1;
             }
-            
-            if (m_CurrentSellectObject >= m_InventoryDataController.GetInventoryDataObjects().InventoryObjects.Count)
+
+            if (selectedIndex >= count)
             {
-                m_CurrentSellectObject = 0;
+                selectedIndex = 0;
             }
-            
-            SelectedInventoryObject(m_CurrentSellectObject);
+
+            SelectedInventoryObject(selectedIndex);
+        }
+
+        private void OnDestroy()
+        {
+            m_Cells.Dispose();
+            m_SelectedIndex.Dispose();
+            m_InventoryUsed.Dispose();
         }
     }
 }

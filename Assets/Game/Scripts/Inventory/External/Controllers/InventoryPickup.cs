@@ -8,8 +8,8 @@ namespace Game.Scripts.Inventory.Controllers
 {
     /// <summary>
     /// Предмет инвентаря на сцене. При подборе в инвентарь кладутся его данные - ключ предмета и ключ
-    /// иконки в Addressables (InventoryItemData), а не сам объект. Убирает объект со сцены и звучит вид на нём
-    /// (PickupHideView, PickupSoundView).
+    /// иконки в Addressables (InventoryItemData), а не сам объект. Прячут объект и звучат виды на нём
+    /// (PickupHideView, PickupSoundView), убирает его со сцены PickupObject.
     /// </summary>
     [JDIMonoController]
     public class InventoryPickup : PickupObject

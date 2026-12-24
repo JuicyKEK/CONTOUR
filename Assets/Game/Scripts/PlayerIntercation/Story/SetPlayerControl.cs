@@ -27,13 +27,7 @@ namespace Game.Scripts.InputController.Story
 
         public override UniTask ExecuteAsync(StoryContext context, CancellationToken token)
         {
-            var handles = context.ResolveAll<IPlayerControlHandle>();
-
-            for (int i = 0; i < handles.Count; i++)
-            {
-                handles[i]?.SetControlEnabled(m_IsEnabled);
-            }
-
+            context.ResolveAll<IPlayerControlHandle>().SetControlEnabled(m_IsEnabled);
             return UniTask.CompletedTask;
         }
     }

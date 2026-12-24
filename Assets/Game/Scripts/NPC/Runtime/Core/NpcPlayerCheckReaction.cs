@@ -3,8 +3,8 @@
 namespace Game.Scripts.NPC.Runtime.Core
 {
     /// <summary>
-    /// Общие решения состояний бота с проверкой игрока (INpcPlayerCheck): что делать, когда бот видит игрока, и как
-    /// начать погоню.
+    /// Общие решения состояний бота с проверкой игрока (INpcPlayerCheck): что делать, когда бот видит игрока или слышит
+    /// его, и как начать погоню.
     /// </summary>
     public static class NpcPlayerCheckReaction
     {
@@ -26,6 +26,23 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             return NpcStateId.Notice;
+        }
+
+        /// <summary>
+        /// Спокойный бот не видит игрока, но услышал его (INpcHearing): идёт на звук (GoToLastSeen), что бы игрок в это
+        /// время ни делал, - проверить его он может, только когда увидит. Не слышал (или слуха нет) - null.
+        /// </summary>
+        public static NpcStateId? OnPlayerHeard(NpcBlackboard blackboard, INpcHearing hearing)
+        {
+            if (hearing == null || blackboard.IsAggressive || blackboard.CanSeePlayer || !hearing.TryHear(out var place))
+            {
+                return null;
+            }
+
+            blackboard.LastKnownPlayerPosition = place;
+            blackboard.HasLastKnownPlayerPosition = true;
+            blackboard.Controller.LogDebug("услышал игрока - идёт на звук");
+            return NpcStateId.GoToLastSeen;
         }
 
         /// <summary>

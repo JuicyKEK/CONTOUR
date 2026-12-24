@@ -2,7 +2,6 @@
 using System.Collections.Generic;
 using Game.Scripts.Inventory;
 using Game.Scripts.Player.Runtime.Interfaces;
-using Game.Scripts.Player.View;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;
@@ -12,8 +11,8 @@ namespace Game.Scripts.InputController
 {
     /// <summary>
     /// Взаимодействие игрока с объектами: каждый кадр пускает короткий луч из камеры и, если он попал
-    /// в коллайдер с <see cref="IInteraction"/>, показывает значок взаимодействия и разрешает
-    /// взаимодействие по кнопке E. После Interact оповещает <see cref="IInteractionListener"/> на том же
+    /// в коллайдер с <see cref="IInteraction"/>, разрешает взаимодействие по кнопке E (значок у прицела
+    /// показывает PlayerInteractiveView). После Interact оповещает <see cref="IInteractionListener"/> на том же
     /// объекте (например StorySignalInteract - сигнал сюжету). Если на объекте есть <see cref="IHoldInteraction"/>,
     /// после нажатия, пока E держат и игрок рядом (объект может уйти из прицела), каждый кадр вызывает HoldTick, а потом
     /// HoldEnd; поворот головы на это время ограничен углами объекта (<see cref="IPlayerYawLimit"/>). Что сейчас держат
@@ -31,7 +30,6 @@ namespace Game.Scripts.InputController
         IPlayerInteractor
     {
         [Inject] private IInputActions m_InputActions;
-        [Inject] private PlayerInteractiveView m_PlayerInteractiveView;
         [Inject] private IPlayerYawLimit m_YawLimit;
 
         [SerializeField] private Camera m_Camera;
@@ -81,7 +79,6 @@ namespace Game.Scripts.InputController
                 m_IsAimingAtInteractable.Value = false;
                 m_AimTarget.Value = null;
                 m_IsAimingAtHold.Value = false;
-                m_PlayerInteractiveView.ShowInteractiveImage(false);
             }
         }
 
@@ -117,7 +114,6 @@ namespace Game.Scripts.InputController
             m_CurrentInteractable = interactable;
             m_IsAimingAtInteractable.Value = m_CurrentInteractable != null;
             m_AimTarget.Value = m_CurrentInteractable;
-            m_PlayerInteractiveView.ShowInteractiveImage(m_CurrentInteractable != null);
         }
 
         private void TryInteraction()

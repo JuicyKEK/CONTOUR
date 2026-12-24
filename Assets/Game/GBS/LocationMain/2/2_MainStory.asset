@@ -26,6 +26,7 @@ MonoBehaviour:
   - rid: 272131855289679971
   - rid: 272131855289679972
   - rid: 272131855289679973
+  - rid: 272131855289680009
   m_Edges:
   - m_FromNodeId: 41432520-3bf9-4c80-901a-bf60e53cef51
     m_FromPortId: out
@@ -74,6 +75,10 @@ MonoBehaviour:
   - m_FromNodeId: c24c65a7-213d-443e-8783-250150a77139
     m_FromPortId: d20ac3fd-259e-4ae0-a9bc-fd75af6d865f
     m_ToNodeId: 5cad04dc-e202-4f6c-83e6-3f0c46d46f8c
+    m_ToPortId: in
+  - m_FromNodeId: 5cad04dc-e202-4f6c-83e6-3f0c46d46f8c
+    m_FromPortId: c3f31aec-f76d-426d-95af-370b45856b41
+    m_ToNodeId: 0a9b50e4-f3c7-409c-a39d-7741fe983d03
     m_ToPortId: in
   references:
     version: 2
@@ -395,3 +400,11 @@ MonoBehaviour:
       data:
         m_Key: 2_Story/Utility/ShelfFallen
         m_Expected: 1
+    - rid: 272131855289680009
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 0a9b50e4-f3c7-409c-a39d-7741fe983d03
+        m_NodeName: End
+        m_Position: {x: 4757, y: 673}
+        m_OutcomeKey: 
+        m_OnCompleteActions: []

@@ -83,6 +83,9 @@ namespace Game.Scripts.InfectionZone.External.View
         [Tooltip("Насколько ниже объекта искать пол, на который он стечёт, метры.")]
         [SerializeField] private float m_FloorSearch = 4f;
 
+        // в сцене без ядра игры прогрева нет
+        [Inject(IsOptional = true)] private IShaderPrewarmService m_ShaderPrewarm;
+
         // материалы плавления, подготовленные заранее под рендерер объекта и его материалы
         private struct PreparedRenderer
         {
@@ -290,9 +293,7 @@ namespace Game.Scripts.InfectionZone.External.View
             }
 
             Prepare();
-
-            // не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка
-            BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+            m_ShaderPrewarm?.Enqueue(this);
         }
 
         public bool TryGetPrewarmBounds(out Bounds bounds)

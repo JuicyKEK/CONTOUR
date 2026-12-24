@@ -11,7 +11,7 @@ namespace GBS.Steps
     /// В отличие от старых SO-каналов сигнал не теряется: он остаётся в состоянии сюжета.
     /// </summary>
     [Serializable, GBSMenu("Story State/Signal Raised"), MovedFrom(false, "GBS.Steps", "Assembly-CSharp")]
-    public class SignalRaised : GBSCondition
+    public class SignalRaised : GBSCondition, IGBSFastForward
     {
         [SerializeField, StoryKey(StoryKeyKind.Signal)] private string m_Key;
 
@@ -38,6 +38,14 @@ namespace GBS.Steps
                 ? state.GetLastChangeSequence(m_Key) > startSequence
                 : state.GetValue(m_Key) > 0, token);
         }
+
+        public void FastForward(IStoryState state)
+        {
+            if (m_OnlyAfterNodeEnter || state.GetValue(m_Key) == 0)
+            {
+                state.RaiseSignal(m_Key);
+            }
+        }
     }
 
     /// <summary>
@@ -45,7 +53,7 @@ namespace GBS.Steps
     /// Основа нелинейности: "если игрок взял задание - одна ветка, иначе другая".
     /// </summary>
     [Serializable, GBSMenu("Story State/Flag Is"), MovedFrom(false, "GBS.Steps", "Assembly-CSharp")]
-    public class FlagIs : GBSCondition
+    public class FlagIs : GBSCondition, IGBSFastForward
     {
         [SerializeField, StoryKey(StoryKeyKind.Flag)] private string m_Key;
         [SerializeField] private bool m_Expected = true;
@@ -65,6 +73,15 @@ namespace GBS.Steps
             var state = context.State;
             return WaitStateAsync(state, () => state.GetFlag(m_Key) == m_Expected, token);
         }
+
+        public void FastForward(IStoryState state)
+        {
+            // Флаг уже такой (в том числе ещё не записанный, когда ждут false) - лишний ключ в состоянии не нужен.
+            if (state.GetFlag(m_Key) != m_Expected)
+            {
+                state.SetFlag(m_Key, m_Expected);
+            }
+        }
     }
 
     public enum StoryComparison
@@ -82,7 +99,7 @@ namespace GBS.Steps
     /// например "игрок нашёл не меньше 3 кассет".
     /// </summary>
     [Serializable, GBSMenu("Story State/Value Compare"), MovedFrom(false, "GBS.Steps", "Assembly-CSharp")]
-    public class ValueCompare : GBSCondition
+    public class ValueCompare : GBSCondition, IGBSFastForward
     {
         [SerializeField, StoryKey] private string m_Key;
         [SerializeField] private StoryComparison m_Comparison = StoryComparison.GreaterOrEqual;
@@ -92,6 +109,26 @@ namespace GBS.Steps
         {
             var state = context.State;
             return WaitStateAsync(state, () => Compare(state.GetValue(m_Key)), token);
+        }
+
+        public void FastForward(IStoryState state)
+        {
+            if (!Compare(state.GetValue(m_Key)))
+            {
+                state.SetValue(m_Key, GetNearestValue());
+            }
+        }
+
+        // Ближайшее к m_Value значение, при котором сравнение выполнено.
+        private int GetNearestValue()
+        {
+            switch (m_Comparison)
+            {
+                case StoryComparison.NotEqual:
+                case StoryComparison.Greater: return m_Value + 1;
+                case StoryComparison.Less: return m_Value - 1;
+                default: return m_Value;
+            }
         }
 
         private bool Compare(int value)

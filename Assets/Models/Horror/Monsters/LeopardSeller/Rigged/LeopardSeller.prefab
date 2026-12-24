@@ -5211,5 +5211,68 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4500688030630915796}
   m_SourcePrefab: {fileID: 100100000, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+--- !u!1 &8038486432097515095 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+  m_PrefabInstance: {fileID: 7155965821124414214}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4500688030630915796
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8038486432097515095}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5ee3abfbe13139e4ea5519b5815dfe69, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Behaviours.LeopardSeller.View.SellerKillBloodView
+  m_DropMaterial: {fileID: 2100000, guid: fb7178368f6674f4d9a607758e8ad0c8, type: 2}
+  m_SplatMaterial: {fileID: 2100000, guid: 09c7b0d2af8f6a0429224425ac8b2e84, type: 2}
+  m_Look:
+    SpurtSeconds: 0.22
+    SpurtRate: 510
+    SpurtSpeed: 3.4
+    SpeedRange: {x: 0.3, y: 1}
+    FanAngle: 24
+    FanThickness: 6
+    Beats: 3
+    BeatPeriod: 0.75
+    BeatSeconds: 0.18
+    BeatFade: 0.72
+    BeatShare: 0.41
+    DripRate: 10
+    DripSpeed: 0.25
+    PieceGush: 0.35
+    ThreadSeconds: 0.9
+    ThreadRate: 90
+    PieceDripRate: 5
+    StrandWidth: {x: 0.001, y: 0.003}
+    Stretch: 0.03
+    MinLength: 3
+    StrandLifetime: {x: 0.08, y: 0.26}
+    BreakDrops: {x: 1, y: 3}
+    SpeckShare: 3.5
+    SpeckSize: {x: 0.001, y: 0.004}
+    SpeckSpread: 1.8
+    ClotChance: 0.04
+    ClotSize: {x: 0.005, y: 0.009}
+    SpeckLifetime: {x: 0.5, y: 1.2}
+    Color: {r: 0.21, g: 0.006, b: 0.006, a: 1}
+    Shade: {x: 0.34, y: 1}
+    InheritMotion: 0.4
+    SplatShare: 0.35
+    SplatSize: {x: 0.02, y: 0.06}
+    SpeckSplatShare: 0.2
+    SpeckSplatSize: {x: 0.006, y: 0.02}
+    BigSplats: 3
+    BigSplatSize: {x: 0.07, y: 0.13}
+    BigSplatDelay: 0.2
+    BigSplatReach: 0.25
+    SplatSeconds: 20

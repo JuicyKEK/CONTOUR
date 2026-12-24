@@ -53,6 +53,8 @@ namespace Game.Scripts.Hazards.External.Controllers
         [SerializeField] private bool m_LogChanges = true;
 
         [Inject] private IPlayerCapture m_PlayerCapture;
+        // В сцене без ядра игры сохранений нет.
+        [Inject(IsOptional = true)] private IPlayerCheckpointService m_CheckpointService;
 
         private readonly CompositeDisposable m_Disposables = new();
         private readonly ReactiveProperty<bool> m_IsLive = new(false);
@@ -198,11 +200,9 @@ namespace Game.Scripts.Hazards.External.Controllers
             await UniTask.Delay(TimeSpan.FromSeconds(m_ShockDuration), cancellationToken: token);
             await NpcScreenFade.FadeOutAsync(m_FadeDuration, token);
 
-            var checkpointService = BinController.GetContext()?.GetBean<IPlayerCheckpointService>();
-
-            if (checkpointService != null)
+            if (m_CheckpointService != null)
             {
-                checkpointService.ReturnToLastSave();
+                m_CheckpointService.ReturnToLastSave();
                 return;
             }
 

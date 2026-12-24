@@ -8,6 +8,8 @@ namespace Game.Scripts.NPC.Runtime.Data
     /// месте удара появляется красный круг с мягким краем и линиями-щупальцами, потом круг с линиями чернеет и
     /// проступает чёрное своей формы (картинка-маска) с мягким краем. Время - секунды от начала анимации.
     /// Потом, как у всех убийств, весь экран темнеет (FadeAt этой анимации в списке убийств профиля).
+    /// Вид удара (Look): прежний круг со щупальцами или кровь в глазу (NpcEyeHitBlood, набор A или Б) - тогда поля круга и
+    /// щупалец (Red, RedSeconds, CircleRadius, CircleSoftness, Tentacles) не используются.
     /// </summary>
     [Serializable]
     public struct NpcKillScreenEffect
@@ -66,7 +68,27 @@ namespace Game.Scripts.NPC.Runtime.Data
         [Tooltip("Ширина мягкого края чёрного в долях ширины экрана: на этой полосе чёрное плавно переходит в прозрачное.")]
         [Range(0f, 0.3f)] public float BlackSoftness;
 
+        [Tooltip("Как выглядит удар в глаз: прежний красный круг со щупальцами или кровь в глазу - вспышка боли, кровь " +
+                 "заливает зону глаза (сцена видна сквозь неё) и чернеет до формы чёрного. A и Б - два набора настроек крови.")]
+        public NpcEyeHitLook Look;
+
+        [Tooltip("Удар в правый глаз (кровь в глазу): «Всё, что осталось» - его кровь во весь экран, слоем ниже чёрного левого " +
+                 "глаза: вспышка, всё, что ещё видно, краснеет от места удара, с сосудами, потом пятнами чернеет до совсем чёрного " +
+                 "экрана. «Своя зона» - прежняя форма (правое чёрное или левое, отражённое).")]
+        public NpcEyeHitRightZone RightHitCovers;
+        [Tooltip("Шейдер крови в глазу: Game/UI/EyeHitBlood. Пусто - прежний круг, какой бы вид ни был выбран.")]
+        public Shader BloodShader;
+
+        [Tooltip("Кровь, набор A - «кровь заливает»: главное плёнка и подтёки.")]
+        public NpcEyeHitBlood BloodA;
+
+        [Tooltip("Кровь, набор Б - «лопнувшие сосуды»: меньше подтёков, больше сосудов, мути и покраснения.")]
+        public NpcEyeHitBlood BloodB;
+
         public bool IsSet => Clip != null;
+        public bool UsesBlood => Look != NpcEyeHitLook.Circle && BloodShader != null;
+        public bool RightCoversRest => UsesBlood && RightHitCovers == NpcEyeHitRightZone.RestOfScreen;
+        public NpcEyeHitBlood Blood => Look == NpcEyeHitLook.BloodA ? BloodA : BloodB;
         public string AnimatorState => NpcClipInfo.StateName(Clip);
     }
 }

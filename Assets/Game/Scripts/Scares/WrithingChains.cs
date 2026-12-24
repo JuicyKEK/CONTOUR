@@ -1,4 +1,6 @@
 ﻿using System.Collections.Generic;
+using JuicyDI;
+using JuicyDI.Attributes;
 using UnityEngine;
 
 namespace Game.Scripts.Scares
@@ -14,7 +16,8 @@ namespace Game.Scripts.Scares
     /// Если задана голова (<see cref="m_Face"/>), цепочки отвечают на её режимы: пока голова кричит - хаотично
     /// и резко машут, пока стучит зубами - тянутся к игроку. В новое поведение и обратно переходят плавно.
     /// </summary>
-    public class WrithingChains : MonoBehaviour
+    [JDIMonoController]
+    public class WrithingChains : MonoBehaviour, IUpdateSequence
     {
         [Tooltip("Первые кости цепочек (основания рук, пальцев, щупалец).")]
         [SerializeField] private List<Transform> m_Roots = new();
@@ -155,8 +158,13 @@ namespace Game.Scripts.Scares
             }
         }
 
-        private void Update()
+        public void CustomUpdate()
         {
+            if (!isActiveAndEnabled)
+            {
+                return;
+            }
+
             float time = Time.time;
             float dt = Time.deltaTime;
             UpdateReactionWeights(dt);

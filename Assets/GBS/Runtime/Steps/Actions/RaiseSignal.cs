@@ -11,7 +11,7 @@ namespace GBS.Steps
     /// (условие "Signal Raised" с тем же ключом).
     /// </summary>
     [Serializable, GBSMenu("Story State/Raise Signal"), MovedFrom(false, "GBS.Steps", "Assembly-CSharp")]
-    public class RaiseSignal : GBSAction
+    public class RaiseSignal : GBSAction, IGBSFastForward
     {
         [SerializeField, StoryKey(StoryKeyKind.Signal)] private string m_Key;
 
@@ -28,6 +28,11 @@ namespace GBS.Steps
         {
             context.State.RaiseSignal(m_Key);
             return UniTask.CompletedTask;
+        }
+
+        public void FastForward(IStoryState state)
+        {
+            state.RaiseSignal(m_Key);
         }
     }
 }

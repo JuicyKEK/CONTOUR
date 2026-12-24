@@ -1,5 +1,7 @@
-﻿using System;
-using AZE.AdvancedFirstPerson;
+﻿using AZE.AdvancedFirstPerson;
+using JuicyDI;
+using JuicyDI.Attributes;
+using R3;
 using UnityEngine;
 
 namespace Game.Scripts.Audio.Footsteps
@@ -11,8 +13,11 @@ namespace Game.Scripts.Audio.Footsteps
     /// Поверхность под ногами определяется только в момент шага: один луч вниз и одно обращение к кешу
     /// <see cref="FootstepSurfaceResolver"/> (поиск метки/материалов для каждого коллайдера - один раз).
     /// Звук - PlayOneShot на одном источнике, без создания объектов: шаги не мешают друг другу и не нагружают кадр.
+    ///
+    /// О каждом прозвучавшем шаге сообщает другим механикам (IPlayerSteps): как он сделан, где и по какой поверхности.
     /// </summary>
-    public class PlayerFootsteps : MonoBehaviour
+    [JDIMonoController]
+    public class PlayerFootsteps : MonoBehaviour, IPlayerSteps, ISequence, IUpdateSequence
     {
         [SerializeField] private PlayerMovementStateMachine m_Movement;
         [Tooltip("Источник звука шагов (2D - шаги самого игрока).")]
@@ -40,6 +45,7 @@ namespace Game.Scripts.Audio.Footsteps
         [Tooltip("Насколько ниже ног ищется пол.")]
         [SerializeField, Min(0.1f)] private float m_GroundProbeDistance = 1f;
 
+        private readonly Subject<PlayerStep> m_Stepped = new();
         private FootstepSurfaceResolver m_Resolver;
         private Vector3 m_LastPosition;
         private float m_DistanceSinceStep;
@@ -54,9 +60,9 @@ namespace Game.Scripts.Audio.Footsteps
         /// <summary>Поверхность последнего шага.</summary>
         public FootstepSurfaceSO LastSurface { get; private set; }
 
-        public event Action<FootstepSurfaceSO> Stepped;
+        public Observable<PlayerStep> Stepped => m_Stepped;
 
-        private void Awake()
+        public void MethodInit()
         {
             if (m_Movement == null)
             {
@@ -64,7 +70,10 @@ namespace Game.Scripts.Audio.Footsteps
             }
 
             m_Resolver = new FootstepSurfaceResolver(m_Library);
-            m_LastPosition = transform.position;
+        }
+
+        public void MethodStart()
+        {
         }
 
         private void OnEnable()
@@ -73,8 +82,13 @@ namespace Game.Scripts.Audio.Footsteps
             m_DistanceSinceStep = 0f;
         }
 
-        private void Update()
+        public void CustomUpdate()
         {
+            if (!isActiveAndEnabled)
+            {
+                return;
+            }
+
             var position = transform.position;
             var moved = position - m_LastPosition;
             moved.y = 0f;
@@ -98,7 +112,7 @@ namespace Game.Scripts.Audio.Footsteps
 
                 if (m_AirTime >= m_MinAirTimeForLanding)
                 {
-                    PlayStep(m_LandingVolume, false);
+                    PlayStep(m_LandingVolume, PlayerGait.Landing);
                     m_DistanceSinceStep = 0f;
                 }
             }
@@ -114,7 +128,7 @@ namespace Game.Scripts.Audio.Footsteps
                 return;
             }
 
-            GetStep(out float stepLength, out float volume, out bool isRunning);
+            GetStep(out float stepLength, out float volume, out var gait);
 
             // Первый шаг после остановки - через полшага, а не через целый: так звук совпадает с началом движения.
             if (!m_WasMoving)
@@ -134,33 +148,35 @@ namespace Game.Scripts.Audio.Footsteps
             if (m_DistanceSinceStep >= stepLength)
             {
                 m_DistanceSinceStep -= stepLength;
-                PlayStep(volume, isRunning);
+                PlayStep(volume, gait);
             }
         }
 
-        private void GetStep(out float stepLength, out float volume, out bool isRunning)
+        private void GetStep(out float stepLength, out float volume, out PlayerGait gait)
         {
             bool isCrouching = m_Movement.TargetHeight < m_Movement.GetStandingHeight() - 0.01f;
-            isRunning = m_Movement.IsSprinting && !isCrouching;
 
             if (isCrouching)
             {
+                gait = PlayerGait.Crouch;
                 stepLength = m_CrouchStepLength;
                 volume = m_CrouchVolume;
             }
-            else if (isRunning)
+            else if (m_Movement.IsSprinting)
             {
+                gait = PlayerGait.Sprint;
                 stepLength = m_SprintStepLength;
                 volume = m_SprintVolume;
             }
             else
             {
+                gait = PlayerGait.Walk;
                 stepLength = m_WalkStepLength;
                 volume = m_WalkVolume;
             }
         }
 
-        private void PlayStep(float volume, bool isRunning)
+        private void PlayStep(float volume, PlayerGait gait)
         {
             var surface = ResolveSurface();
 
@@ -169,7 +185,7 @@ namespace Game.Scripts.Audio.Footsteps
                 return;
             }
 
-            var clip = surface.PickClip(isRunning, m_LastClip);
+            var clip = surface.PickClip(gait == PlayerGait.Sprint, m_LastClip);
 
             if (clip == null)
             {
@@ -181,7 +197,7 @@ namespace Game.Scripts.Audio.Footsteps
             m_AudioSource.PlayOneShot(clip, volume * surface.Volume);
             StepCount++;
             LastSurface = surface;
-            Stepped?.Invoke(surface);
+            m_Stepped.OnNext(new PlayerStep(gait, transform.position, surface));
         }
 
         private FootstepSurfaceSO ResolveSurface()
@@ -194,6 +210,11 @@ namespace Game.Scripts.Audio.Footsteps
             }
 
             return m_Resolver.Default;
+        }
+
+        private void OnDestroy()
+        {
+            m_Stepped.Dispose();
         }
     }
 }

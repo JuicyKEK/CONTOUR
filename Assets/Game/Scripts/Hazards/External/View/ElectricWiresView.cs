@@ -72,6 +72,8 @@ namespace Game.Scripts.Hazards.External.View
         [SerializeField] private Transform m_SoundFloor;
 
         [Inject] private IPlayerLocator m_PlayerLocator;
+        // В сцене без ядра игры прогрева нет.
+        [Inject(IsOptional = true)] private IShaderPrewarmService m_ShaderPrewarm;
 
         private readonly CompositeDisposable m_Disposables = new();
         private readonly Subject<Unit> m_IsPlaySound = new();
@@ -115,8 +117,7 @@ namespace Game.Scripts.Hazards.External.View
                 .Subscribe(OnLiveChanged)
                 .AddTo(m_Disposables);
 
-            // Не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка.
-            BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+            m_ShaderPrewarm?.Enqueue(this);
         }
 
         public void CustomUpdate()

@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using DG.Tweening;
 using Game.Scripts.HandsBouquet.Core;
 using Game.Scripts.Pickup.View;
 using Game.Scripts.Rendering;
@@ -9,22 +10,22 @@ namespace Game.Scripts.HandsBouquet.View
     /// <summary>
     /// Движение букета из рук и глаз игрока в сцене захвата (порядок сцены - HandsBouquetController).
     ///
+    /// В окне осмотра букет подбирается к лицу: из того места, где при осмотре стоят все предметы, - туда, где глаза игрока
+    /// из клипа совпадают с камерой.
+    ///
     /// Клип Strangle сделан в координатах сцены: начало - пол под игроком, вперёд - от игрока; где глаза игрока,
     /// показывает кость Player Eyes. В первом кадре глаза там, где камера игрока, - с её высотой и наклоном, даже если
     /// он сидел. За Settle Duration уходит наклон, за Fall Duration (пока игрок падает) - остальное: вся сцена встаёт на
     /// своё место на полу, выбранное так, чтобы игрок не упал в стену (HandsBouquetSurroundings). Всё это время букет
     /// держится за глаза точно так же, как в клипе.
     ///
-    /// Клип Run - бег на месте, в начале координат: по полу букет везёт этот компонент, обходя препятствия. Начинает он
-    /// оттуда, где букет стоял в конце Strangle.
+    /// Клип Run - бег на месте, в начале координат: по полу букет везёт этот компонент - туда, куда ведёт HandsBouquetRun.
+    /// Начинает он оттуда, где букет стоял в конце Strangle. Тем временем игрок встаёт: его глаза возвращаются к камере.
     /// </summary>
     public class HandsBouquetMotionView : MonoBehaviour
     {
         private const float PathStep = 0.1f;
         private const float MinEyesHeight = 0.15f;
-        private const float RunStartDuration = 0.25f;
-        private const float RunFloorSpeed = 3f;
-        private const float RunStopDistance = 0.15f;
 
         // Модель стоит лицом к игроку (лицо - по её +Z), поэтому "вперёд от игрока" - это её -Z.
         private static readonly Quaternion ModelToScene = Quaternion.Euler(0f, 180f, 0f);
@@ -65,10 +66,16 @@ namespace Game.Scripts.HandsBouquet.View
         private readonly List<Vector3> m_EyesPath = new();
         private readonly List<Vector3> m_BodyPath = new();
         private HandsBouquetClipPlayer m_ClipPlayer;
-        private HandsBouquetSurroundings m_Surroundings;
         private Renderer[] m_Renderers;
         // Поправка на оси кости глаз: с ней взгляд в первом кадре Strangle - ровно вперёд.
         private Quaternion m_EyesAxes = Quaternion.identity;
+
+        // Копия букета в окне осмотра: как стояла до сближения и где при этом глаза игрока.
+        private Transform m_WindowItem;
+        private Transform m_WindowEyes;
+        private Pose m_WindowPose;
+        private float m_WindowScale;
+        private Pose m_WindowView;
 
         private Pose m_Scene;
         // Насколько глаза игрока в начале отличаются от первого кадра клипа.
@@ -76,12 +83,10 @@ namespace Game.Scripts.HandsBouquet.View
         private float m_StartTurn;
         private Quaternion m_StartTilt;
 
-        private float m_RunTime;
-        private float m_RunClipTime;
         private Vector3 m_RunOffset;
-        private Vector3 m_RunPosition;
-        private float m_Heading;
-        private float m_TargetHeading;
+
+        private Pose m_GetUpFrom;
+        private Transform m_PlayerCamera;
 
         /// <summary>
         /// Есть всё, что нужно для сцены. Нет - при старте в консоли написано, чего не хватает.
@@ -90,6 +95,7 @@ namespace Game.Scripts.HandsBouquet.View
 
         public Transform PlayerEyes => m_PlayerEyes;
         public float StrangleDuration => m_StrangleClip.length;
+        public HandsBouquetRunSettings RunSettings => new(m_RunSpeed, m_TurnSpeed, m_LookAhead, m_MinRunDuration, m_MaxRunDuration);
 
         /// <summary>
         /// Глаза игрока, пока идёт сцена: за ними идёт камера.
@@ -116,10 +122,39 @@ namespace Game.Scripts.HandsBouquet.View
         public Quaternion FacingRotation => ModelToScene;
 
         /// <summary>
+        /// Букет в окне осмотра начинает подбираться к лицу: view - где глаза игрока, item - копия букета в окне, eyes - её
+        /// кость глаз игрока.
+        /// </summary>
+        public void BeginApproach(Pose view, Transform item, Transform eyes)
+        {
+            m_WindowView = view;
+            m_WindowItem = item;
+            m_WindowEyes = eyes;
+            m_WindowPose = new Pose(item.position, item.rotation);
+            m_WindowScale = item.localScale.x;
+        }
+
+        /// <summary>
+        /// progress 0 - букет там, где при осмотре стоят все предметы, 1 - у лица, в настоящем размере: глаза игрока из
+        /// клипа совпали с камерой.
+        /// </summary>
+        public void ShowApproach(float progress)
+        {
+            float eased = Mathf.SmoothStep(0f, 1f, progress);
+            float scale = 1f / transform.lossyScale.x;
+            var face = GetRootPose(m_WindowView, GetEyesPose(m_WindowEyes, m_WindowItem), scale);
+
+            m_WindowItem.SetPositionAndRotation(
+                Vector3.Lerp(m_WindowPose.position, face.position, eased),
+                Quaternion.Slerp(m_WindowPose.rotation, face.rotation, eased));
+            m_WindowItem.localScale = Vector3.one * Mathf.Lerp(m_WindowScale, scale, eased);
+        }
+
+        /// <summary>
         /// Где глаза игрока и куда они смотрят - в координатах сцены. Глаза - кость модели или её копии, root - корень
         /// букета или копии.
         /// </summary>
-        public Pose GetEyesPose(Transform eyes, Transform root)
+        private Pose GetEyesPose(Transform eyes, Transform root)
         {
             return new Pose(ModelToScene * root.InverseTransformPoint(eyes.position),
                 ModelToScene * Quaternion.Inverse(root.rotation) * eyes.rotation * m_EyesAxes);
@@ -129,29 +164,29 @@ namespace Game.Scripts.HandsBouquet.View
         /// Куда поставить корень букета (или копии) с масштабом scale, чтобы глаза игрока из клипа (eyes, в координатах
         /// сцены) оказались в view.
         /// </summary>
-        public static Pose GetRootPose(Pose view, Pose eyes, float scale)
+        private static Pose GetRootPose(Pose view, Pose eyes, float scale)
         {
             var scene = view.rotation * Quaternion.Inverse(eyes.rotation);
             return new Pose(view.position - scene * (eyes.position * scale), scene * ModelToScene);
         }
 
         /// <summary>
-        /// Начать сцену: глаза игрока сейчас - view. Букет сразу встаёт в первый кадр.
+        /// Начать сцену: глаза игрока сейчас - view. Букет сразу встаёт в первый кадр. playerHeight - высота ног игрока, на
+        /// случай если пола под ним не нашлось.
         /// </summary>
-        public void Begin(Pose view, Transform player)
+        public void Begin(Pose view, float playerHeight, HandsBouquetSurroundings surroundings)
         {
             PrepareModel();
-            m_Surroundings = new HandsBouquetSurroundings(player, transform);
             m_ClipPlayer = new HandsBouquetClipPlayer(m_Animator);
             Eyes = new GameObject($"{name} Eyes").transform;
 
-            if (!m_Surroundings.TryFindFloor(view.position, 3f, out float floor))
+            if (!surroundings.TryFindFloor(view.position, 3f, out float floor))
             {
-                floor = player.position.y;
+                floor = playerHeight;
             }
 
             var yaw = GetYaw(view.rotation);
-            m_Scene = m_Surroundings.FindPlace(new Vector3(view.position.x, floor, view.position.z), yaw, m_EyesPath, m_BodyPath);
+            m_Scene = surroundings.FindPlace(new Vector3(view.position.x, floor, view.position.z), yaw, m_EyesPath, m_BodyPath);
             m_StartShift = view.position - (m_Scene.position + m_Scene.rotation * m_EyesPath[0]);
             m_StartTurn = Vector3.SignedAngle(m_Scene.rotation * Vector3.forward, yaw * Vector3.forward, Vector3.up);
             m_StartTilt = Quaternion.Inverse(yaw) * view.rotation;
@@ -178,7 +213,10 @@ namespace Game.Scripts.HandsBouquet.View
             Eyes.SetPositionAndRotation(position, rotation);
         }
 
-        public void StartRun()
+        /// <summary>
+        /// Букет встаёт на руки в первый кадр бега. Возвращает, откуда бежать: точку пола под букетом и поворот сцены.
+        /// </summary>
+        public Pose BeginRun()
         {
             var body = m_Body.position;
             m_ClipPlayer.Show(m_RunClip, 0f);
@@ -186,58 +224,40 @@ namespace Game.Scripts.HandsBouquet.View
             // Кость букета стоит не ровно в начале координат: поворачивается букет вокруг неё.
             m_RunOffset = ModelToScene * transform.InverseTransformPoint(m_Body.position);
             m_RunOffset.y = 0f;
-            m_RunPosition = new Vector3(body.x, m_Scene.position.y, body.z);
-            m_Heading = m_Scene.rotation.eulerAngles.y;
-            m_TargetHeading = m_Surroundings.FindHeading(m_RunPosition, m_Heading, m_LookAhead * 3f);
-            m_RunTime = 0f;
-            m_RunClipTime = 0f;
-            PlaceRun();
+            return new Pose(new Vector3(body.x, m_Scene.position.y, body.z), m_Scene.rotation);
         }
 
         /// <summary>
-        /// Бежит дальше. false - убежал: его больше не видно или вышло время.
+        /// Букет бежит: position - точка пола под ним, heading - куда (градусы вокруг вертикали), clipTime - секунды клипа бега.
         /// </summary>
-        public bool UpdateRun(float deltaTime)
+        public void ShowRun(Vector3 position, float heading, float clipTime)
         {
-            m_RunTime += deltaTime;
-            float start = Mathf.Clamp01(m_RunTime / RunStartDuration);
-            m_RunClipTime += deltaTime * start;
-            m_ClipPlayer.Show(m_RunClip, Mathf.Repeat(m_RunClipTime, m_RunClip.length));
+            m_ClipPlayer.Show(m_RunClip, Mathf.Repeat(clipTime, m_RunClip.length));
 
-            if (m_Surroundings.GetFreeDistance(m_RunPosition, m_TargetHeading, m_LookAhead) < m_LookAhead)
-            {
-                m_TargetHeading = m_Surroundings.FindHeading(m_RunPosition, m_TargetHeading, m_LookAhead * 2f);
-            }
-
-            m_Heading = Mathf.MoveTowardsAngle(m_Heading, m_TargetHeading, m_TurnSpeed * deltaTime);
-            var rotation = Quaternion.AngleAxis(m_Heading, Vector3.up);
-            float step = m_RunSpeed * start * deltaTime;
-
-            if (m_Surroundings.GetFreeDistance(m_RunPosition, m_Heading, step + RunStopDistance) >= step + RunStopDistance)
-            {
-                m_RunPosition += rotation * Vector3.forward * step;
-            }
-
-            if (m_Surroundings.TryFindFloor(m_RunPosition + Vector3.up * 0.5f, 1f, out float floor))
-            {
-                m_RunPosition.y = Mathf.MoveTowards(m_RunPosition.y, floor, RunFloorSpeed * deltaTime);
-            }
-
-            PlaceRun();
-
-            if (m_RunTime < m_MinRunDuration)
-            {
-                return true;
-            }
-
-            var playerCamera = Camera.main;
-            return m_RunTime < m_MaxRunDuration && playerCamera != null && m_Surroundings.IsSeen(playerCamera, GetBounds());
+            var rotation = Quaternion.AngleAxis(heading, Vector3.up);
+            transform.SetPositionAndRotation(position - rotation * m_RunOffset, rotation * ModelToScene);
         }
 
-        private void PlaceRun()
+        /// <summary>
+        /// Игрок начинает вставать: тело сразу поворачивается туда, куда он смотрел лёжа.
+        /// </summary>
+        public void BeginGetUp(Transform player, Transform playerCamera)
         {
-            var rotation = Quaternion.AngleAxis(m_Heading, Vector3.up);
-            transform.SetPositionAndRotation(m_RunPosition - rotation * m_RunOffset, rotation * ModelToScene);
+            m_GetUpFrom = new Pose(Eyes.position, Eyes.rotation);
+            m_PlayerCamera = playerCamera;
+            player.rotation = Quaternion.Euler(0f, m_GetUpFrom.rotation.eulerAngles.y, 0f);
+        }
+
+        /// <summary>
+        /// Глаза игрока возвращаются туда, где они у него обычно: к концу (progress 1) его камера там же, и управление
+        /// возвращается без скачка.
+        /// </summary>
+        public void ShowGetUp(float progress)
+        {
+            float eased = DOVirtual.EasedValue(0f, 1f, progress, Ease.InOutSine);
+            Eyes.SetPositionAndRotation(
+                Vector3.Lerp(m_GetUpFrom.position, m_PlayerCamera.position, eased),
+                Quaternion.Slerp(m_GetUpFrom.rotation, m_PlayerCamera.rotation, eased));
         }
 
         public void Hide()
@@ -259,7 +279,7 @@ namespace Game.Scripts.HandsBouquet.View
             }
         }
 
-        private Bounds GetBounds()
+        public Bounds GetBounds()
         {
             var bounds = m_Renderers[0].bounds;
 

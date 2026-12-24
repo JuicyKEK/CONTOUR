@@ -58,6 +58,11 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
                  "По умолчанию используется сам GameObject.")]
         [SerializeField] private GameObject[] m_TargetObjects;
 
+        // В сцене без ядра игры прогрева нет.
+        [Inject(IsOptional = true)] private IShaderPrewarmService m_ShaderPrewarm;
+        // Нужен только зоне по Id.
+        [Inject(IsOptional = true)] private IInfectionZoneRegistry m_Registry;
+
         private readonly CompositeDisposable m_Disposables = new();
         private IInfectionZone m_Zone;
         private IInfectionZoneRegistry m_SubscribedRegistry;
@@ -106,21 +111,16 @@ namespace Game.Scripts.InfectionZone.Runtime.Controllers
 
         public void MethodStart()
         {
-            // Не [Inject]: в сценах без ядра игры прогрева нет, и это не ошибка.
-            BinController.GetContext()?.GetBean<IShaderPrewarmService>()?.Enqueue(this);
+            m_ShaderPrewarm?.Enqueue(this);
 
             // Зона по Id: берём её, если её сцена уже загружена, и следим за реестром - сцена зоны может загрузиться
             // позже или выгрузиться.
-            if (m_UsesZoneId && m_SubscribedRegistry == null)
+            if (m_UsesZoneId && m_SubscribedRegistry == null && m_Registry != null)
             {
-                m_SubscribedRegistry = BinController.GetContext()?.GetBean<IInfectionZoneRegistry>();
-
-                if (m_SubscribedRegistry != null)
-                {
-                    m_SubscribedRegistry.ZoneRegistered += OnZoneRegistered;
-                    m_SubscribedRegistry.ZoneUnregistering += OnZoneUnregistering;
-                    BindZone(m_SubscribedRegistry.GetZone(m_ZoneId));
-                }
+                m_SubscribedRegistry = m_Registry;
+                m_SubscribedRegistry.ZoneRegistered += OnZoneRegistered;
+                m_SubscribedRegistry.ZoneUnregistering += OnZoneUnregistering;
+                BindZone(m_SubscribedRegistry.GetZone(m_ZoneId));
             }
         }
 

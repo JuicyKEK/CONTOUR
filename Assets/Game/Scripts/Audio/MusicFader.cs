@@ -1,6 +1,6 @@
-using UnityEngine;
-using System.Collections;
+using System.Threading;
 using Cysharp.Threading.Tasks;
+using UnityEngine;
 
 [RequireComponent(typeof(AudioSource))]
 public class MusicFader : MonoBehaviour
@@ -11,7 +11,6 @@ public class MusicFader : MonoBehaviour
     [SerializeField] private AnimationCurve fadeCurve =
         AnimationCurve.EaseInOut(0, 1, 1, 0);
 
-    private Coroutine _fadeRoutine;
     private float _initialVolume;
 
     private void Awake()
@@ -22,21 +21,18 @@ public class MusicFader : MonoBehaviour
     // ✅ Запуск музыки
     public void Play(bool loop = true)
     {
-        if (_fadeRoutine != null)
-            StopCoroutine(_fadeRoutine);
-        
         _audioSource.loop = loop;
         _audioSource.volume = _initialVolume;
         _audioSource.Play();
     }
 
     // ✅ Запуск затухания
-    public async void FadeOut()
+    public void FadeOut()
     {
-        await FadeOutAsync();
+        FadeOutAsync(destroyCancellationToken).Forget();
     }
 
-    private async UniTask FadeOutAsync()
+    private async UniTaskVoid FadeOutAsync(CancellationToken token)
     {
         float time = 0f;
         float startVolume = _audioSource.volume;
@@ -50,7 +46,7 @@ public class MusicFader : MonoBehaviour
 
             _audioSource.volume = startVolume * curveValue;
 
-            await UniTask.Yield();
+            await UniTask.Yield(PlayerLoopTiming.Update, token);
         }
 
         _audioSource.volume = 0f;

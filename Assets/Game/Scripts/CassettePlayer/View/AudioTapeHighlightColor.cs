@@ -47,11 +47,16 @@ namespace Game.Scripts.Instructions.View
             RefreshMaterial();
         }
 
-        // ExecuteAlways обновляет корпус и при смене описания в инспекторе.
+#if UNITY_EDITOR
+        // В редакторе вне Play корпус обновляется и при смене описания кассеты в инспекторе. В игре описание не меняется.
         private void Update()
         {
-            RefreshMaterial();
+            if (!Application.isPlaying)
+            {
+                RefreshMaterial();
+            }
         }
+#endif
 
         private void RefreshMaterial()
         {

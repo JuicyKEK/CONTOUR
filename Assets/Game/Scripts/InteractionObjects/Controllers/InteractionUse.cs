@@ -92,18 +92,7 @@ namespace Game.Scripts.InteractionObjects.Controllers
                 m_PlayerMoveController.SetCanMovement(isEnabled);
             }
 
-            if (m_ControlHandles == null)
-            {
-                return;
-            }
-
-            foreach (var handle in m_ControlHandles)
-            {
-                if (IsAlive(handle))
-                {
-                    handle.SetControlEnabled(isEnabled);
-                }
-            }
+            m_ControlHandles.SetControlEnabled(isEnabled);
         }
 
         // Игрок живёт в другой сцене: его могли уже выгрузить.

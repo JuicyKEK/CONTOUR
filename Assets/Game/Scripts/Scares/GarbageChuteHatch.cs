@@ -1,4 +1,7 @@
-﻿using UnityEngine;
+﻿using JuicyDI;
+using JuicyDI.Attributes;
+using R3;
+using UnityEngine;
 using UnityEngine.Events;
 
 namespace Game.Scripts.Scares
@@ -6,11 +9,13 @@ namespace Game.Scripts.Scares
     /// <summary>
     /// Люк мусоропровода, который сам откидывается, когда игрок на него смотрит (центр экрана наведён на крышку
     /// и между камерой и крышкой ничего нет). Крышка поворачивается на петле - объекте <see cref="m_Hatch"/>
-    /// (его точка стоит на нижнем крае крышки): падает вперёд с ускорением и пару раз отскакивает.
+    /// (его точка стоит на нижнем крае крышки).
     /// По умолчанию остаётся открытым; можно закрывать, когда игрок отвёл взгляд.
     /// Open / Close можно звать и по сюжету (UnityEvent, StorySceneReactions).
+    /// Здесь решается, открыт ли люк; крышку двигает и звучит <see cref="GarbageChuteHatchView"/>.
     /// </summary>
-    public class GarbageChuteHatch : MonoBehaviour
+    [JDIMonoController]
+    public class GarbageChuteHatch : MonoBehaviour, ISequence, IUpdateSequence
     {
         [Header("Крышка")]
         [Tooltip("Петля крышки: поворачивается вместе с крышкой вокруг своей точки.")]
@@ -65,25 +70,31 @@ namespace Game.Scripts.Scares
 
         private static readonly RaycastHit[] s_Hits = new RaycastHit[16];
 
-        private Quaternion m_HatchRest;
+        private readonly ReactiveProperty<bool> m_IsOpen = new(false);
+        private GarbageChuteHatchView m_View;
         private Matrix4x4 m_LidZone;      // крышка в закрытом положении, в осях этого объекта
         private Bounds m_LidBounds;
-        private bool m_IsOpen;
-        private float m_Angle, m_Timer, m_FromAngle, m_LookAwayTime;
+        private float m_LookAwayTime;
 
         /// <summary>Люк открыт (или открывается).</summary>
-        public bool IsOpen => m_IsOpen;
+        public bool IsOpen => m_IsOpen.Value;
 
         /// <summary>Текущий угол крышки, градусы (для отладки).</summary>
-        public float Angle => m_Angle;
+        public float Angle => m_View != null ? m_View.Angle : 0f;
 
         /// <summary>Смотрит ли игрок на крышку прямо сейчас (для отладки).</summary>
         public bool IsLookedAt { get; private set; }
 
-        private void Awake()
+        public void MethodInit()
         {
-            if (m_Hatch != null) m_HatchRest = m_Hatch.localRotation;
-            if (m_IgnoreCollidersUnder == null) m_IgnoreCollidersUnder = transform;
+            m_View = new GarbageChuteHatchView(m_IsOpen, m_Hatch, m_HingeAxis, m_OpenAngle, m_OpenTime, m_Bounce, m_CloseTime,
+                m_OpenSound, m_CloseSound);
+
+            if (m_IgnoreCollidersUnder == null)
+            {
+                m_IgnoreCollidersUnder = transform;
+            }
+
             if (m_Lid != null)
             {
                 var filter = m_Lid.GetComponent<MeshFilter>();
@@ -92,32 +103,48 @@ namespace Game.Scripts.Scares
             }
         }
 
-        private void Update()
+        public void MethodStart()
         {
+        }
+
+        public void CustomUpdate()
+        {
+            // Люк выключен (например, вместе с этажом) - стоит как есть.
+            if (!isActiveAndEnabled)
+            {
+                return;
+            }
+
             IsLookedAt = PlayerLooksAtLid();
+
             if (IsLookedAt)
             {
                 m_LookAwayTime = 0f;
-                if (!m_IsOpen) Open();
+                Open();
             }
-            else if (m_IsOpen && !m_StayOpen)
+            else if (m_IsOpen.Value && !m_StayOpen)
             {
                 m_LookAwayTime += Time.deltaTime;
-                if (m_LookAwayTime >= m_CloseDelay) Close();
+
+                if (m_LookAwayTime >= m_CloseDelay)
+                {
+                    Close();
+                }
             }
 
-            Animate(Time.deltaTime);
+            m_View.Animate(Time.deltaTime);
         }
 
         /// <summary>Откинуть крышку.</summary>
         [ContextMenu("Открыть")]
         public void Open()
         {
-            if (m_IsOpen) return;
-            m_IsOpen = true;
-            m_Timer = 0f;
-            m_FromAngle = m_Angle;
-            if (m_OpenSound != null && m_OpenSound.clip != null) m_OpenSound.Play();
+            if (m_IsOpen.Value)
+            {
+                return;
+            }
+
+            m_IsOpen.Value = true;
             m_OnOpened.Invoke();
         }
 
@@ -125,39 +152,7 @@ namespace Game.Scripts.Scares
         [ContextMenu("Закрыть")]
         public void Close()
         {
-            if (!m_IsOpen) return;
-            m_IsOpen = false;
-            m_Timer = 0f;
-            m_FromAngle = m_Angle;
-            if (m_CloseSound != null && m_CloseSound.clip != null) m_CloseSound.Play();
-        }
-
-        private void Animate(float dt)
-        {
-            m_Timer += dt;
-            if (m_IsOpen)
-            {
-                // Падает с ускорением, ударяется и отскакивает с затуханием.
-                float fall = Mathf.Max(0.01f, m_OpenTime);
-                if (m_Timer < fall)
-                {
-                    float u = m_Timer / fall;
-                    m_Angle = Mathf.Lerp(m_FromAngle, m_OpenAngle, u * u);
-                }
-                else
-                {
-                    float b = m_Timer - fall;
-                    float decay = Mathf.Exp(-b * 6f);
-                    m_Angle = m_OpenAngle - m_Bounce * Mathf.Abs(Mathf.Sin(b * Mathf.PI * 3.2f)) * decay;
-                }
-            }
-            else
-            {
-                float u = Mathf.Clamp01(m_Timer / Mathf.Max(0.01f, m_CloseTime));
-                m_Angle = Mathf.Lerp(m_FromAngle, 0f, u * u * (3f - 2f * u));
-            }
-
-            if (m_Hatch != null) m_Hatch.localRotation = m_HatchRest * Quaternion.AngleAxis(m_Angle, m_HingeAxis);
+            m_IsOpen.Value = false;
         }
 
         private bool PlayerLooksAtLid()
@@ -192,6 +187,12 @@ namespace Game.Scripts.Scares
             }
 
             return true;
+        }
+
+        private void OnDestroy()
+        {
+            m_View?.Dispose();
+            m_IsOpen.Dispose();
         }
 
         private void OnDrawGizmosSelected()

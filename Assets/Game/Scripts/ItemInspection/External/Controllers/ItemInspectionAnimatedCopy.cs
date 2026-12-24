@@ -11,7 +11,7 @@ namespace Game.Scripts.ItemInspection.Controllers
     /// <summary>
     /// Часть копии предмета, которая двигается при осмотре (<see cref="IItemInspectionAnimationSource"/>): то же дерево
     /// объектов, что у модели, с теми же мешами, материалами и костями и своим Animator - без скриптов, коллайдеров и
-    /// частиц. Создаёт и двигает её <see cref="ItemInspectionController"/>.
+    /// частиц. Создаёт и двигает её <see cref="View.ItemInspectionCopy"/>.
     ///
     /// Поза копии - смесь позы, в которой сейчас сама модель на сцене (вес 0), и позы клипа (вес 1). Поэтому при
     /// появлении и при возврате на место копия совпадает с предметом, в какой бы момент его ни застали.
@@ -205,7 +205,7 @@ namespace Game.Scripts.ItemInspection.Controllers
         {
             for (int i = 0; i < m_Nodes.Length; i++)
             {
-                // Части из статического батча двигаться не могут - их копирует сам ItemInspectionController.
+                // Части из статического батча двигаться не могут - их рисует ItemInspectionCopy.
                 if (m_Nodes[i] == null || !m_SourceNodes[i].TryGetComponent(out Renderer sourceRenderer) ||
                     !sourceRenderer.enabled || !sourceRenderer.gameObject.activeInHierarchy || sourceRenderer.isPartOfStaticBatch)
                 {

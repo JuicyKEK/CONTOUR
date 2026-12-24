@@ -1,4 +1,7 @@
-﻿using UnityEngine;
+﻿using JuicyDI;
+using JuicyDI.Attributes;
+using R3;
+using UnityEngine;
 
 namespace Game.Scripts.Scares
 {
@@ -11,11 +14,15 @@ namespace Game.Scripts.Scares
     /// StartChatter - стучит зубами, уставившись на игрока (раз в 1-1.5 с широко раскрывает рот и захлопывает его);
     /// StartScream - кричит, широко раскрыв рот;
     /// Calm - возвращается к обычному поведению. Звуки - в AudioSource режимов (клипы задаются в инспекторе).
+    /// Режим и его время держит <see cref="StaringFaceModel"/>, здесь - глаза, челюсть и тряска, звучит
+    /// <see cref="StaringFaceSoundView"/>.
     ///
     /// Углы задаются в осях этого объекта: +Z - куда смотрит лицо, +Y - к макушке, +X - вправо от лица.
     /// Глаза и челюсть поворачиваются относительно положения, в котором были при запуске.
     /// </summary>
-    public class StaringFaceAnimator : MonoBehaviour
+    [JDIMonoController]
+    [SequenceParticipant(401)]
+    public class StaringFaceAnimator : MonoBehaviour, ISequence, IUpdateSequence
     {
         [Header("Глаза")]
         [Tooltip("Опора левого глаза - поворачивается вокруг своей точки (центра глаза).")]
@@ -145,6 +152,11 @@ namespace Game.Scripts.Scares
             Bounce,
         }
 
+        private readonly StaringFaceModel m_Model = new();
+        private readonly Subject<Unit> m_TeethClacked = new();
+        private StaringFaceSoundView m_Sound;
+        private System.IDisposable m_ModeSubscription;
+
         private Quaternion m_LeftRest, m_RightRest, m_JawRest;
         private Vector3 m_ShakeRest;
         private Vector2 m_Gaze, m_Target, m_Aim;
@@ -158,8 +170,7 @@ namespace Game.Scripts.Scares
         private int m_TapsLeft;
         private bool m_SmallTap;
 
-        private FaceMode m_Mode = FaceMode.Idle;
-        private float m_ModeTime, m_TapAmplitude, m_ScreamStartAngle;
+        private float m_TapAmplitude, m_ScreamStartAngle;
         private float m_ChatterTime, m_ChatterPeriod, m_Jolt;
         private bool m_Clacked;
 
@@ -170,9 +181,9 @@ namespace Game.Scripts.Scares
         public Vector2 Gaze => m_Gaze;
 
         /// <summary>Текущий режим лица.</summary>
-        public FaceMode Mode => m_Mode;
+        public FaceMode Mode => m_Model.Mode.CurrentValue;
 
-        private void Awake()
+        public void MethodInit()
         {
             var inverse = Quaternion.Inverse(transform.rotation);
             if (m_LeftEye != null) m_LeftRest = inverse * m_LeftEye.rotation;
@@ -181,38 +192,49 @@ namespace Game.Scripts.Scares
             if (m_ShakeTarget != null) m_ShakeRest = m_ShakeTarget.localPosition;
             m_FixationLeft = Random.Range(m_FixationTime.x, m_FixationTime.y);
             StartJawPause();
+
+            m_ModeSubscription = m_Model.Mode
+                .Skip(1)
+                .Subscribe(OnModeChanged);
+            m_Sound = new StaringFaceSoundView(m_Model.Mode, m_TeethClacked, m_ChatterAudio, m_ScreamAudio);
         }
 
-        private void Update()
+        public void MethodStart()
         {
-            Step(Time.deltaTime);
+        }
+
+        public void CustomUpdate()
+        {
+            // Лицо выключено (например, вместе с этажом) - стоит как есть.
+            if (isActiveAndEnabled)
+            {
+                Step(Time.deltaTime);
+            }
         }
 
         /// <summary>Громко стучит зубами, уставившись на игрока (по сюжету).</summary>
         [ContextMenu("Стучать зубами")]
         public void StartChatter()
         {
-            SetMode(FaceMode.Chatter);
+            m_Model.SetMode(FaceMode.Chatter);
         }
 
         /// <summary>Кричит, широко раскрыв рот (по сюжету).</summary>
         [ContextMenu("Кричать")]
         public void StartScream()
         {
-            SetMode(FaceMode.Scream);
+            m_Model.SetMode(FaceMode.Scream);
         }
 
         /// <summary>Обычное поведение: высматривает, медленно постукивает зубами.</summary>
         [ContextMenu("Успокоиться")]
         public void Calm()
         {
-            SetMode(FaceMode.Idle);
+            m_Model.SetMode(FaceMode.Idle);
         }
 
-        private void SetMode(FaceMode mode)
+        private void OnModeChanged(FaceMode mode)
         {
-            m_Mode = mode;
-            m_ModeTime = 0f;
             m_ChatterTime = 0f;
             m_ChatterPeriod = 0f;
             m_Jolt = 0f;
@@ -222,31 +244,12 @@ namespace Game.Scripts.Scares
                 StartJawPause();
                 if (m_ShakeTarget != null) m_ShakeTarget.localPosition = m_ShakeRest;
             }
-
-            if (m_ChatterAudio != null)
-            {
-                // Звук стука играет на каждом ударе (UpdateChatter); при смене режима - тишина.
-                m_ChatterAudio.loop = false;
-                m_ChatterAudio.Stop();
-            }
-
-            if (m_ScreamAudio != null)
-            {
-                if (mode == FaceMode.Scream && m_ScreamAudio.clip != null)
-                {
-                    m_ScreamAudio.Play();
-                }
-                else if (mode != FaceMode.Scream)
-                {
-                    m_ScreamAudio.Stop();
-                }
-            }
         }
 
         private void Step(float dt)
         {
-            m_ModeTime += dt;
-            if (m_Mode == FaceMode.Idle)
+            m_Model.Tick(dt);
+            if (Mode == FaceMode.Idle)
             {
                 UpdateGaze(dt);
                 UpdateJaw(dt);
@@ -254,13 +257,10 @@ namespace Game.Scripts.Scares
             else
             {
                 UpdatePlayerGaze(dt);
-                if (m_Mode == FaceMode.Chatter) UpdateChatter(dt);
+                if (Mode == FaceMode.Chatter) UpdateChatter(dt);
                 else UpdateScream();
-                Shake(m_Mode == FaceMode.Chatter ? m_ChatterShake * m_Jolt : m_ScreamShake);
-                if (m_Mode == FaceMode.Scream && m_ScreamDuration > 0f && m_ModeTime >= m_ScreamDuration)
-                {
-                    Calm();
-                }
+                Shake(Mode == FaceMode.Chatter ? m_ChatterShake * m_Jolt : m_ScreamShake);
+                m_Model.FinishScream(m_ScreamDuration);
             }
 
             Apply();
@@ -387,7 +387,7 @@ namespace Game.Scripts.Scares
                 {
                     m_Clacked = true;
                     m_Jolt = 1f;
-                    if (m_ChatterAudio != null && m_ChatterAudio.clip != null) m_ChatterAudio.PlayOneShot(m_ChatterAudio.clip);
+                    m_TeethClacked.OnNext(Unit.Default);
                 }
 
                 float b = (t - snapStart - snap) / 0.12f;
@@ -398,9 +398,10 @@ namespace Game.Scripts.Scares
         /// <summary>Крик: рот быстро раскрывается во всю ширину и дрожит.</summary>
         private void UpdateScream()
         {
-            float t = m_ScreamOpenTime > 0f ? Mathf.Clamp01(m_ModeTime / m_ScreamOpenTime) : 1f;
+            float modeTime = m_Model.ModeTime;
+            float t = m_ScreamOpenTime > 0f ? Mathf.Clamp01(modeTime / m_ScreamOpenTime) : 1f;
             float open = Mathf.Lerp(m_ScreamStartAngle, m_ScreamOpen, 1f - (1f - t) * (1f - t));
-            float tremble = m_ScreamTremble * (Mathf.Sin(m_ModeTime * 113f) * 0.6f + Mathf.Sin(m_ModeTime * 71f) * 0.4f) * t;
+            float tremble = m_ScreamTremble * (Mathf.Sin(modeTime * 113f) * 0.6f + Mathf.Sin(modeTime * 71f) * 0.4f) * t;
             m_JawAngle = open + tremble;
         }
 
@@ -411,7 +412,8 @@ namespace Game.Scripts.Scares
                 return;
             }
 
-            var noise = new Vector3(Mathf.PerlinNoise(m_ModeTime * 23f, 0.1f) - 0.5f, Mathf.PerlinNoise(0.3f, m_ModeTime * 19f) - 0.5f, Mathf.PerlinNoise(m_ModeTime * 17f, 0.7f) - 0.5f);
+            float modeTime = m_Model.ModeTime;
+            var noise = new Vector3(Mathf.PerlinNoise(modeTime * 23f, 0.1f) - 0.5f, Mathf.PerlinNoise(0.3f, modeTime * 19f) - 0.5f, Mathf.PerlinNoise(modeTime * 17f, 0.7f) - 0.5f);
             m_ShakeTarget.localPosition = m_ShakeRest + noise * (2f * amount);
         }
 
@@ -485,6 +487,14 @@ namespace Game.Scripts.Scares
 
         /// <summary>Поворот взгляда: x - вправо, y - вверх, градусы.</summary>
         private static Quaternion Look(Vector2 angles) => Quaternion.Euler(-angles.y, angles.x, 0f);
+
+        private void OnDestroy()
+        {
+            m_ModeSubscription?.Dispose();
+            m_Sound?.Dispose();
+            m_TeethClacked.Dispose();
+            m_Model.Dispose();
+        }
 
         private void OnDrawGizmosSelected()
         {

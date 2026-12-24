@@ -371,7 +371,7 @@ TookTask = true`) и `After Delay` (проигнорировал). Позже, �
 | Ошибка DI у `StorySignalEmitter` / `StoryTriggerZone` | На сцене нет `GBSStarter` |
 | У поля ключа видна кнопка `+` | Ключа нет в каталоге — опечатка или новый ключ (нажми `+`) |
 | Условие «залипло» истинным | Ноды `Condition` защёлкиваются по дизайну; `Clear Saves` |
-| `Show Hint`: «нет IStoryHintView» / ошибки JuicyDI `Can not resolve` | Префаб `StoryHintView` должен лежать под Canvas сцены. Если корень с `JDI` уходит в `DontDestroyOnLoad` (`DontDestroer`), нужна актуальная версия `MainJDIController` — она регистрирует и объекты исходной сцены |
+| `Show Hint`: «нет IStoryHintView» / ошибки JuicyDI `Can not resolve` | Префаб `StoryHintView` должен лежать под Canvas сцены. Если корень с `JDI` уходит в `DontDestroyOnLoad`, нужна актуальная версия `MainJDIController` — она регистрирует и объекты исходной сцены |
 | Подсказка не видна, в Console «не назначены Root или Text» | В `StoryHintView` не заполнены поля — возьми префаб `Prefabs/Story/StoryHintView` |
 | `Blend Camera`: «нет камеры с ключом» | Добавь камеру с этим ключом в `CameraDirector` (и камеру игрока — чтобы вернуться на неё) |
 
