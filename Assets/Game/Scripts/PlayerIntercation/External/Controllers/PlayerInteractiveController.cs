@@ -15,7 +15,9 @@ namespace Game.Scripts.InputController
     /// показывает PlayerInteractiveView). После Interact оповещает <see cref="IInteractionListener"/> на том же
     /// объекте (например StorySignalInteract - сигнал сюжету). Если на объекте есть <see cref="IHoldInteraction"/>,
     /// после нажатия, пока E держат и игрок рядом (объект может уйти из прицела), каждый кадр вызывает HoldTick, а потом
-    /// HoldEnd; поворот головы на это время ограничен углами объекта (<see cref="IPlayerYawLimit"/>). Что сейчас держат
+    /// HoldEnd; поворот головы на это время ограничен углами объекта (<see cref="IPlayerYawLimit"/>). Если это
+    /// <see cref="IGrabInteraction"/> и он взялся, луч не пускается, пока объект держат, а следующее E его отпускает
+    /// (<see cref="IPlayerGrabState"/>). Что сейчас держат
     /// и сколько сделано - <see cref="IPlayerHoldState"/>, наведён ли прицел на объект - <see cref="IPlayerAimState"/> (на
     /// это подписаны виды игрока).
     ///
@@ -27,7 +29,7 @@ namespace Game.Scripts.InputController
     [JDIMonoController]
     [SequenceParticipant(110)]
     public class PlayerInteractiveController : MonoBehaviour, ISequence, IUpdateSequence, IPlayerControlHandle, IPlayerHoldState, IPlayerAimState,
-        IPlayerInteractor
+        IPlayerInteractor, IPlayerGrabState
     {
         [Inject] private IInputActions m_InputActions;
         [Inject] private IPlayerYawLimit m_YawLimit;
@@ -43,6 +45,8 @@ namespace Game.Scripts.InputController
         private IHoldInteraction m_HoldInteraction;
         private Collider m_HoldCollider;
         private IDisposable m_HoldProgressSubscription;
+        private IGrabInteraction m_GrabInteraction;
+        private IDisposable m_GrabSubscription;
         private bool m_IsControlEnabled = true;
         private readonly List<IInteractionInterceptor> m_Interceptors = new();
         private readonly ReactiveProperty<bool> m_IsAimingAtInteractable = new(false);
@@ -50,12 +54,14 @@ namespace Game.Scripts.InputController
         private readonly ReactiveProperty<bool> m_IsAimingAtHold = new(false);
         private readonly ReactiveProperty<bool> m_IsHolding = new(false);
         private readonly ReactiveProperty<float> m_HoldProgress = new(0f);
+        private readonly ReactiveProperty<bool> m_IsGrabbing = new(false);
 
         public ReadOnlyReactiveProperty<bool> IsAimingAtInteractable => m_IsAimingAtInteractable;
         public ReadOnlyReactiveProperty<IInteraction> AimTarget => m_AimTarget;
         public ReadOnlyReactiveProperty<bool> IsAimingAtHold => m_IsAimingAtHold;
         public ReadOnlyReactiveProperty<bool> IsHolding => m_IsHolding;
         public ReadOnlyReactiveProperty<float> HoldProgress => m_HoldProgress;
+        public ReadOnlyReactiveProperty<bool> IsGrabbing => m_IsGrabbing;
 
         public void MethodInit()
         {
@@ -75,16 +81,14 @@ namespace Game.Scripts.InputController
             if (!m_IsControlEnabled)
             {
                 EndHold();
-                m_CurrentInteractable = null;
-                m_IsAimingAtInteractable.Value = false;
-                m_AimTarget.Value = null;
-                m_IsAimingAtHold.Value = false;
+                ClearTarget();
             }
         }
 
         public void CustomUpdate()
         {
-            if (!m_IsControlEnabled)
+            // Пока объект в руках, взаимодействовать больше не с чем.
+            if (!m_IsControlEnabled || m_GrabInteraction != null)
             {
                 return;
             }
@@ -116,9 +120,26 @@ namespace Game.Scripts.InputController
             m_AimTarget.Value = m_CurrentInteractable;
         }
 
+        private void ClearTarget()
+        {
+            SetCurrentInteractable(null);
+            m_IsAimingAtHold.Value = false;
+        }
+
         private void TryInteraction()
         {
-            if (!m_IsControlEnabled || m_CurrentInteractable == null)
+            if (!m_IsControlEnabled)
+            {
+                return;
+            }
+
+            if (m_GrabInteraction != null)
+            {
+                m_GrabInteraction.Release();
+                return;
+            }
+
+            if (m_CurrentInteractable == null)
             {
                 return;
             }
@@ -128,6 +149,7 @@ namespace Game.Scripts.InputController
             if (RunInteraction(interactable))
             {
                 StartHold(interactable);
+                StartGrab(interactable);
             }
         }
 
@@ -228,6 +250,12 @@ namespace Game.Scripts.InputController
 
         private void EndHold()
         {
+            // Удержания не было - ограничение поворота поставил кто-то другой, его не снимаем.
+            if (m_HoldInteraction == null)
+            {
+                return;
+            }
+
             var hold = m_HoldInteraction;
             m_HoldInteraction = null;
             m_HoldCollider = null;
@@ -237,12 +265,38 @@ namespace Game.Scripts.InputController
             m_IsHolding.Value = false;
 
             // Объект могли удалить (выгрузка сцены) - сообщать некому.
-            if (hold == null || (hold is Component component && component == null))
+            if (hold is Component component && component == null)
             {
                 return;
             }
 
             hold.HoldEnd();
+        }
+
+        /// <summary>
+        /// Объект взялся: до следующего E или пока он не отпустит сам (или его не удалят - тогда IsGrabbed закрывается).
+        /// </summary>
+        private void StartGrab(IInteraction interactable)
+        {
+            if (interactable is not IGrabInteraction grab || !grab.IsGrabbed.CurrentValue)
+            {
+                return;
+            }
+
+            m_GrabInteraction = grab;
+            ClearTarget();
+            m_IsGrabbing.Value = true;
+            m_GrabSubscription = grab.IsGrabbed
+                .Where(isGrabbed => !isGrabbed)
+                .Subscribe(_ => EndGrab(), _ => EndGrab());
+        }
+
+        private void EndGrab()
+        {
+            m_GrabSubscription?.Dispose();
+            m_GrabSubscription = null;
+            m_GrabInteraction = null;
+            m_IsGrabbing.Value = false;
         }
 
         private static void Interact(IInteraction interactable)
@@ -282,11 +336,13 @@ namespace Game.Scripts.InputController
         private void OnDestroy()
         {
             m_HoldProgressSubscription?.Dispose();
+            m_GrabSubscription?.Dispose();
             m_IsAimingAtInteractable.Dispose();
             m_AimTarget.Dispose();
             m_IsAimingAtHold.Dispose();
             m_IsHolding.Dispose();
             m_HoldProgress.Dispose();
+            m_IsGrabbing.Dispose();
         }
     }
 }

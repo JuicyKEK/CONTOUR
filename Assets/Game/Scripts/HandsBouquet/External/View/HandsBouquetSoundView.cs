@@ -1,27 +1,20 @@
-using System;
-using System.Threading;
-using Cysharp.Threading.Tasks;
-using Game.Scripts.Audio.Interfaces;
+using Game.Scripts.Audio;
 using R3;
 using UnityEngine;
 
 namespace Game.Scripts.HandsBouquet.View
 {
     /// <summary>
-    /// Один звук сцены захвата: в какой фазе и на каких секундах её клипа он играет (IsPlaySound, на него подписан
+    /// Один звук сцены захвата: в какой фазе и на каких секундах её клипа он играет (TimedSoundView, на IsPlaySound подписан
     /// SoundPlayer на этом же объекте). Лежит на дочернем объекте букета; звуков столько, сколько таких объектов.
     /// </summary>
-    public class HandsBouquetSoundView : MonoBehaviour, ISoundPlay
+    public class HandsBouquetSoundView : TimedSoundView
     {
         // Запас на загрузку записи.
         private const float DestroyDelay = 1f;
 
         [Tooltip("Во время чего звучит: Grab - окно осмотра, Strangle - удушье, Run - побег.")]
         [SerializeField] private HandsBouquetPhase m_PlayPhase = HandsBouquetPhase.Strangle;
-        [Tooltip("На каких секундах клипа этой фазы.")]
-        [SerializeField] private float[] m_Times = Array.Empty<float>();
-        [Tooltip("Через сколько секунд всё повторяется, пока идёт фаза (у бега - длина его клипа). 0 - не повторяется.")]
-        [SerializeField, Min(0f)] private float m_RepeatEvery;
 
         [Header("Звук дольше сцены")]
         [Tooltip("Включено - звучит один раз и доигрывает до конца, даже если букет уже исчез (игрок ещё откашливается).")]
@@ -31,10 +24,10 @@ namespace Game.Scripts.HandsBouquet.View
         [SerializeField] private AudioSource m_AudioSource;
 
         private readonly CompositeDisposable m_Disposables = new();
-        private readonly Subject<Unit> m_IsPlaySound = new();
         private IHandsBouquetScene m_Scene;
 
-        public Subject<Unit> IsPlaySound => m_IsPlaySound;
+        protected override bool IsClipPlaying => m_Scene.Phase.CurrentValue == m_PlayPhase;
+        protected override float ClipTime => m_Scene.PhaseTime;
 
         private void Start()
         {
@@ -58,35 +51,15 @@ namespace Game.Scripts.HandsBouquet.View
                 .AddTo(m_Disposables);
         }
 
-        private async UniTaskVoid PlayAsync(CancellationToken token)
+        protected override bool OnPlayed()
         {
-            float previousTime = -1f;
-
-            while (m_Scene.Phase.CurrentValue == m_PlayPhase)
+            if (!m_PlayToEnd || m_AudioSource == null)
             {
-                float time = m_Scene.PhaseTime;
-
-                foreach (float playTime in m_Times)
-                {
-                    if (GetPlayCount(playTime, time) > GetPlayCount(playTime, previousTime))
-                    {
-                        m_IsPlaySound.OnNext(Unit.Default);
-
-                        if (m_PlayToEnd && m_AudioSource != null)
-                        {
-                            Detach();
-                            return;
-                        }
-                    }
-                }
-
-                previousTime = time;
-
-                if (await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow())
-                {
-                    return;
-                }
+                return true;
             }
+
+            Detach();
+            return false;
         }
 
         /// <summary>
@@ -99,21 +72,10 @@ namespace Game.Scripts.HandsBouquet.View
             Destroy(gameObject, length + DestroyDelay);
         }
 
-        // Сколько раз звук с секунды playTime должен был прозвучать к секунде time.
-        private int GetPlayCount(float playTime, float time)
-        {
-            if (time < playTime)
-            {
-                return 0;
-            }
-
-            return m_RepeatEvery > 0f ? 1 + Mathf.FloorToInt((time - playTime) / m_RepeatEvery) : 1;
-        }
-
-        private void OnDestroy()
+        protected override void OnDestroy()
         {
             m_Disposables.Dispose();
-            m_IsPlaySound.Dispose();
+            base.OnDestroy();
         }
     }
 }

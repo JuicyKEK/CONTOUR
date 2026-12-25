@@ -13,6 +13,7 @@ namespace AZE.AdvancedFirstPerson
         public PlayerBaseState Air { get; private set; }
         public PlayerBaseState Mouse { get; private set; }
         public PlayerBaseState Stop { get; private set; }
+        public PlayerBaseState Push { get; private set; }
 
         public PlayerStateFactory(PlayerMovementStateMachine currentContext)
         {
@@ -26,6 +27,7 @@ namespace AZE.AdvancedFirstPerson
             Air = new PlayerAirState(_context, this);
             Mouse = new PlayerMouseState(_context, this);
             Stop = new PlayerStopState(_context, this);
+            Push = new PlayerPushState(_context, this);
         }
     }
 }

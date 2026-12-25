@@ -5,9 +5,10 @@ using UnityEngine.InputSystem;
 
 namespace AZE.AdvancedFirstPerson
 {
-    // Бин JuicyDI ради IPlayerYawLimit: пока держат E на объекте с удержанием, поворот влево-вправо ограничен.
+    // Бин JuicyDI ради IPlayerYawLimit: пока держат E на объекте с удержанием, поворот влево-вправо ограничен -
+    // и ради IPlayerLookControl: взглядом управляет объект, который игрок катит.
     [JDIMonoController]
-    public class PlayerCameraController : MonoBehaviour, IPlayerYawLimit
+    public class PlayerCameraController : MonoBehaviour, IPlayerYawLimit, IPlayerLookControl
     {
         [Header("Settings")]
         [Range(0f, 100f)] public float SensitivityX = 20f;
@@ -26,6 +27,10 @@ namespace AZE.AdvancedFirstPerson
         private float _yawLimitCenter;
         private float _yawLimitLeft;
         private float _yawLimitRight;
+
+        private bool _isPitchLimited;
+        private float _pitchLimitUp;
+        private float _pitchLimitDown;
 
         private void Awake()
         {
@@ -71,7 +76,15 @@ namespace AZE.AdvancedFirstPerson
 
             float pitch = lookInput.y * SensitivityY * multiplier;
             _cameraPitch -= pitch;
-            _cameraPitch = Mathf.Clamp(_cameraPitch, TopClamp, BottomClamp);
+            ApplyPitch();
+        }
+
+        private void ApplyPitch()
+        {
+            // Вверх наклон меньше нуля, вниз - больше.
+            float top = _isPitchLimited ? Mathf.Max(TopClamp, -_pitchLimitUp) : TopClamp;
+            float bottom = _isPitchLimited ? Mathf.Min(BottomClamp, _pitchLimitDown) : BottomClamp;
+            _cameraPitch = Mathf.Clamp(_cameraPitch, top, bottom);
 
             CameraTransform.localRotation = Quaternion.Euler(_cameraPitch, 0f, 0f);
         }
@@ -92,6 +105,30 @@ namespace AZE.AdvancedFirstPerson
         public void ClearYawLimit()
         {
             _isYawLimited = false;
+        }
+
+        public void SetPitch(float pitch)
+        {
+            _cameraPitch = pitch;
+            ApplyPitch();
+        }
+
+        public void SetPitchLimit(float up, float down)
+        {
+            _isPitchLimited = true;
+            _pitchLimitUp = Mathf.Max(0f, up);
+            _pitchLimitDown = Mathf.Max(0f, down);
+        }
+
+        public void ClearPitchLimit()
+        {
+            _isPitchLimited = false;
+        }
+
+        public void TurnBody(float yaw)
+        {
+            transform.Rotate(Vector3.up * yaw);
+            _yawLimitCenter = Mathf.Repeat(_yawLimitCenter + yaw, 360f);
         }
 
         // Повернулся дальше разрешённого - возвращаем на границу (вправо угол растёт, влево - уменьшается).

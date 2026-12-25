@@ -35,6 +35,13 @@ namespace AZE.AdvancedFirstPerson
                 ctx.SwitchState(factory.Mouse);
                 return;
             }
+
+            // Объект всё ещё в руках (катание прерывали открытая панель или запрет движения) - катит дальше.
+            if (ctx.IsPushing)
+            {
+                ctx.SwitchState(factory.Push);
+                return;
+            }
             
             if (!ctx.IsGrounded)
             {

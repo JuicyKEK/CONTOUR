@@ -63,6 +63,8 @@ namespace AZE.AdvancedFirstPerson
 
         public void UseDodge() => DodgeTriggered = false;
 
+        public void ResetCrouch() => CrouchTriggered = false;
+
         private void HandleDodgeInput(InputAction.CallbackContext context)
         {
             if (context.started)

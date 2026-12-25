@@ -1,3 +1,4 @@
+using Game.Scripts.Player.Runtime.Interfaces;
 using JuicyDI.Attributes;
 using UnityEngine;
 
@@ -6,7 +7,7 @@ namespace AZE.AdvancedFirstPerson
     [JDIMonoController]
     [RequireComponent(typeof(CharacterController))]
     [RequireComponent(typeof(PlayerInputHandler))]
-    public class PlayerMovementStateMachine : MonoBehaviour, IPlayerMoveController
+    public class PlayerMovementStateMachine : MonoBehaviour, IPlayerMoveController, IPlayerPush
     {
         [Header("Speed Settings")]
         [Range(1f, 10f)] public float WalkSpeed = 4.5f;
@@ -52,6 +53,7 @@ namespace AZE.AdvancedFirstPerson
         private bool _isSprintDepleted;
         private bool _isUseMouse = false;
         private bool _isCanMove = true;
+        private IPlayerPushTarget _pushTarget;
 
         public bool IsSprinting { get; set; }
         public float SprintRemaining => _sprintRemaining;
@@ -59,6 +61,7 @@ namespace AZE.AdvancedFirstPerson
         public bool IsSprintDepleted => _isSprintDepleted;
         public bool IsUseMouse => _isUseMouse;
         public bool IsCanMove => _isCanMove;
+        public bool IsPushing => _pushTarget != null;
         public bool CanSprint => _sprintRemaining > 0f && !_isSprintDepleted;
 
 
@@ -202,6 +205,29 @@ namespace AZE.AdvancedFirstPerson
             CurrentMoveVelocity = Vector3.Lerp(CurrentMoveVelocity, targetVel, MovementSmoothing * Time.deltaTime);
         }
 
+        /// <summary>
+        /// Тело идёт туда, куда его ведёт объект в руках: скорость - ровно до этого места за кадр.
+        /// </summary>
+        public void HandlePush()
+        {
+            // На паузе и без управления объект не двигается.
+            if (_pushTarget == null || _isUseMouse || !_isCanMove || Time.deltaTime <= 0f)
+            {
+                CurrentMoveVelocity = Vector3.zero;
+                return;
+            }
+
+            Vector3 step = _pushTarget.PushStep(InputHandler.MoveInput, Time.deltaTime) - transform.position;
+            step.y = 0f;
+            CurrentMoveVelocity = step / Time.deltaTime;
+        }
+
+        public void StopPush()
+        {
+            _pushTarget?.PushStopped();
+            CurrentMoveVelocity = Vector3.zero;
+        }
+
         private void ApplyFinalMovement()
         {
             Vector3 finalMove = CurrentMoveVelocity;
@@ -282,6 +308,28 @@ namespace AZE.AdvancedFirstPerson
         {
             _isCanMove = canMovement;
             _cameraController.SetCameraActive(_isCanMove);
+        }
+
+        public void BeginPush(IPlayerPushTarget target)
+        {
+            _pushTarget = target;
+            // Сидел - встаёт: катят стоя.
+            InputHandler.ResetCrouch();
+
+            if (_isCanMove && !_isUseMouse)
+            {
+                SwitchState(_states.Push);
+            }
+        }
+
+        public void EndPush()
+        {
+            if (_currentState == _states.Push)
+            {
+                SwitchState(_states.Idle);
+            }
+
+            _pushTarget = null;
         }
     }
 }
