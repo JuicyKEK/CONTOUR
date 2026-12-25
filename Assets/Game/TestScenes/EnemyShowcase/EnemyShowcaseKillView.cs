@@ -12,11 +12,12 @@ namespace Game.TestScenes.EnemyShowcase
     /// <summary>
     /// Единый список анимаций сцены, включая выключенные группы.
     /// Ряды с EnemyShowcaseKillStandIn открываются глазами игрока, остальные — со стороны.
-    /// Кнопки панели и клавиши меняют один и тот же выбранный ряд.
+    /// Кнопки панели и клавиши меняют один и тот же выбранный ряд. Пока ряд выбран, остальные ряды того же монстра выключены,
+    /// и звучит только он (EnemyShowcaseSound).
     /// </summary>
     public class EnemyShowcaseKillView : MonoBehaviour
     {
-        private const string Hint = "     Tab / Shift+Tab - клип, PgUp/PgDn - монстр, R - заново, F - затемнение, Esc - общий вид, H - спрятать";
+        private const string Hint = "     Tab / Shift+Tab - клип, PgUp/PgDn - монстр, R - заново, F - затемнение, B - звук, Esc - общий вид, H - спрятать";
 
         [Tooltip("Камера сцены, которую ставим в глаза игрока.")]
         [SerializeField] private Camera m_Camera;
@@ -40,6 +41,9 @@ namespace Game.TestScenes.EnemyShowcase
         [SerializeField] private TMP_Text m_PlayButtonLabel;
         [SerializeField] private UnityEngine.UI.Button m_FadeButton;
         [SerializeField] private TMP_Text m_FadeButtonLabel;
+        [Tooltip("Звук ряда: как в игре или предложенный вариант (B). Без вариантов у ряда кнопка неактивна.")]
+        [SerializeField] private UnityEngine.UI.Button m_SoundButton;
+        [SerializeField] private TMP_Text m_SoundButtonLabel;
         [SerializeField] private UnityEngine.UI.Button m_BackButton;
         [SerializeField] private TMP_Text m_Status;
         [Tooltip("Чёрный экран во весь кадр - затемнение, как в игре.")]
@@ -59,7 +63,9 @@ namespace Game.TestScenes.EnemyShowcase
         private float m_Zoom;
         private Bounds m_ModelBounds;
         private readonly List<string> m_Monsters = new();
-        private readonly List<GameObject> m_Activated = new();
+        // Объекты, включённые и выключенные ради выбранного ряда, и какими они были.
+        private readonly List<(GameObject Target, bool WasActive)> m_Switched = new();
+        private EnemyShowcaseSound m_Sound; // звук выбранного ряда (null - звука у ряда нет)
         private int m_Cursor;              // выбранный ряд (показан в строке)
         private bool m_IsViewing;          // камера показывает выбранный ряд
         private bool m_IsFadeOn = true;
@@ -127,6 +133,12 @@ namespace Game.TestScenes.EnemyShowcase
             m_PlayButton.onClick.AddListener(Play);
             m_FadeButton.onClick.AddListener(ToggleFade);
             m_BackButton.onClick.AddListener(Back);
+
+            if (m_SoundButton != null)
+            {
+                m_SoundButton.onClick.AddListener(ToggleSound);
+            }
+
             m_Vignette = CreateVignette();
             SetFadeAlpha(0f);
             Refresh();
@@ -160,6 +172,10 @@ namespace Game.TestScenes.EnemyShowcase
             else if (keyboard.fKey.wasPressedThisFrame)
             {
                 ToggleFade();
+            }
+            else if (keyboard.bKey.wasPressedThisFrame)
+            {
+                ToggleSound();
             }
             else if (keyboard.vKey.wasPressedThisFrame && m_IsViewing && m_Partner != null)
             {
@@ -209,7 +225,9 @@ namespace Game.TestScenes.EnemyShowcase
             NpcScreenFade.SetVignette(m_Vignette, m_FirstPerson && m_IsFadeOn && m_HasKill ? vignette : 0f);
             UpdateScreenEffect(info.IsName(row.State), time);
             string cameraHint = m_Partner != null ? "   V - ракурс" : "";
-            m_Status.text = $"{time:F1} / {length:F1} c" + (m_HasKill ? $",  затемнение с {m_Kill.FadeAt:F1} c" : "") + cameraHint + Hint;
+            string sound = m_Sound != null ? m_Sound.Status : "звука нет";
+            m_Status.text = $"{time:F1} / {length:F1} c" + (m_HasKill ? $",  затемнение с {m_Kill.FadeAt:F1} c" : "") + $",  {sound}" +
+                            cameraHint + Hint;
         }
 
         /// <summary>Показать ряд и начать его анимацию сначала.</summary>
@@ -233,12 +251,15 @@ namespace Game.TestScenes.EnemyShowcase
                 m_Partner?.SetVisible(true);
             }
 
-            RestoreActivated();
+            m_Sound?.Stop();
+            RestoreSwitched();
             m_Cursor = index;
             m_IsViewing = true;
             var row = m_Rows[index];
+            m_Kills.TryGetValue(row, out m_Partner);
+            HideOtherRows(row);
             Activate(row.transform);
-            if (m_Kills.TryGetValue(row, out m_Partner))
+            if (m_Partner != null)
             {
                 Activate(m_Partner.transform);
             }
@@ -250,7 +271,8 @@ namespace Game.TestScenes.EnemyShowcase
             m_Zoom = 1f;
             m_ModelBounds = default;
             SetView(m_Partner != null);
-            row.Replay();
+            row.TryGetComponent(out m_Sound);
+            Play();
             Refresh();
         }
 
@@ -297,6 +319,7 @@ namespace Game.TestScenes.EnemyShowcase
         {
             if (m_IsViewing)
             {
+                m_Sound?.Begin();
                 m_Rows[m_Cursor].Replay();
             }
             else if (m_Rows.Count > 0)
@@ -311,6 +334,19 @@ namespace Game.TestScenes.EnemyShowcase
             Refresh();
         }
 
+        /// <summary>Звук ряда по кругу: как в игре, предложенные варианты. Ряд запускается заново.</summary>
+        private void ToggleSound()
+        {
+            if (!m_IsViewing || m_Sound == null || !m_Sound.HasVariants)
+            {
+                return;
+            }
+
+            m_Sound.NextVariant();
+            Play();
+            Refresh();
+        }
+
         private void Back()
         {
             if (!m_IsViewing)
@@ -319,7 +355,9 @@ namespace Game.TestScenes.EnemyShowcase
             }
 
             m_Partner?.SetVisible(true);
-            RestoreActivated();
+            m_Sound?.Stop();
+            m_Sound = null;
+            RestoreSwitched();
             m_IsViewing = false;
             SetScreenEffectRow(null);
             m_Camera.transform.SetPositionAndRotation(m_HomePosition, m_HomeRotation);
@@ -362,10 +400,27 @@ namespace Game.TestScenes.EnemyShowcase
             m_KillLabel.text = $"{row.State}  {number}/{count}";
             m_PlayButtonLabel.text = m_IsViewing ? "Заново (R)" : "Смотреть (R)";
             m_FadeButtonLabel.text = m_IsFadeOn ? "Затемнение: вкл (F)" : "Затемнение: выкл (F)";
+            RefreshSoundButton();
 
             if (!m_IsViewing)
             {
                 m_Status.text = "Выберите анимацию." + Hint;
+            }
+        }
+
+        private void RefreshSoundButton()
+        {
+            if (m_SoundButton == null)
+            {
+                return;
+            }
+
+            bool hasVariants = m_Sound != null && m_Sound.HasVariants;
+            m_SoundButton.interactable = hasVariants;
+
+            if (m_SoundButtonLabel != null)
+            {
+                m_SoundButtonLabel.text = hasVariants ? $"Звук: {m_Sound.Source} (B)" : "Звук: вариантов нет";
             }
         }
 
@@ -374,28 +429,71 @@ namespace Game.TestScenes.EnemyShowcase
         {
             for (var t = row; t != null; t = t.parent)
             {
-                if (!t.gameObject.activeSelf)
+                Switch(t.gameObject, true);
+            }
+        }
+
+        /// <summary>
+        /// Выключить остальные ряды того же монстра, запомнив их: их анимации и звук не мешают выбранному. Общие предметы
+        /// группы (цель взгляда, вещи вокруг) - не ряды, они остаются.
+        /// </summary>
+        private void HideOtherRows(EnemyShowcaseClip selected)
+        {
+            var group = Group(selected);
+
+            foreach (var row in m_Rows)
+            {
+                if (row == selected || Group(row) != group || row.transform == group)
                 {
-                    t.gameObject.SetActive(true);
-                    m_Activated.Add(t.gameObject);
+                    continue;
+                }
+
+                // Ряд целиком - объект в группе: монстр вместе со своим игроком, дверью, столом и подписью.
+                var root = row.transform;
+
+                while (root.parent != group)
+                {
+                    root = root.parent;
+                }
+
+                bool isShared = selected.transform.IsChildOf(root) || (m_Partner != null && m_Partner.transform.IsChildOf(root));
+
+                if (!isShared)
+                {
+                    Switch(root.gameObject, false);
                 }
             }
         }
 
-        private void RestoreActivated()
+        private void Switch(GameObject target, bool isActive)
         {
-            foreach (var go in m_Activated)
+            if (target.activeSelf != isActive)
             {
-                if (go != null)
+                m_Switched.Add((target, target.activeSelf));
+                target.SetActive(isActive);
+            }
+        }
+
+        // В обратном порядке: сначала гаснет группа, потом возвращаются её ряды - выключенной группе они не мелькают.
+        private void RestoreSwitched()
+        {
+            for (int i = m_Switched.Count - 1; i >= 0; i--)
+            {
+                if (m_Switched[i].Target != null)
                 {
-                    go.SetActive(false);
+                    m_Switched[i].Target.SetActive(m_Switched[i].WasActive);
                 }
             }
 
-            m_Activated.Clear();
+            m_Switched.Clear();
         }
 
         private static string Monster(EnemyShowcaseClip row)
+        {
+            return Group(row).name;
+        }
+
+        private static Transform Group(EnemyShowcaseClip row)
         {
             // В сцене названия моделей иногда содержат суффикс клипа. Группа у них общая.
             var group = row.transform;
@@ -404,7 +502,7 @@ namespace Game.TestScenes.EnemyShowcase
                 group = group.parent;
             }
 
-            return group.name;
+            return group;
         }
 
         private void SetView(bool firstPerson)

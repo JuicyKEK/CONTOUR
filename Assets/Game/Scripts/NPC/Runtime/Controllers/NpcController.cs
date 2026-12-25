@@ -307,6 +307,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_Blackboard.AngerMeter = m_Aggression.Meter;
             m_Perception = new NpcPerception(transform, m_Definition);
             m_Audio = new NpcAudioPlayer(m_AudioSource, EnsureSource(ref m_FootstepSource, "Footsteps"), EnsureSource(ref m_VoiceSource, "Voice"));
+            m_AnimatorDriver.TransitionStarted += state => PlayActionSound(state);
             m_PlayerTracker = new NpcPlayerTracker(m_Blackboard, m_Perception);
             m_Passages = new NpcPassages(m_Blackboard, m_AnimatorDriver, m_Doorway, m_Climb, m_LinkWalk);
             m_Pose = new NpcPose(transform, m_Agent);
@@ -1299,7 +1300,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         }
 
         /// <summary>
-        /// Только звук по ключу из профиля звуков, без аниматора: анимацию вызывающий уже запустил сам (проход проёма, перелаз).
+        /// Только звук по ключу из профиля звуков, без аниматора: анимацию вызывающий уже запустил сам (проход проёма, перелаз,
+        /// промежуточная анимация, охота поверху).
         /// startTime - с какой секунды клипа анимация началась, звук сдвигается на столько же. Ключа в профиле нет - тишина.
         /// </summary>
         public void PlayActionSound(string key, float startTime = 0f)
@@ -1310,6 +1312,18 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             {
                 m_Audio?.PlayAction(action, startTime);
             }
+        }
+
+        /// <summary>Зацикленный звук действия стихает сразу, не дожидаясь другого зацикленного (клип, под который он звучал, сменился).</summary>
+        public void StopActionLoops()
+        {
+            m_Audio?.StopLoops();
+        }
+
+        /// <summary>Голос состояния стихает и молчит до смены состояния (анимация со своим звуком идёт, а состояние прежнее).</summary>
+        public void StopVoice()
+        {
+            m_Audio?.StopVoice();
         }
 
         /// <summary>Шаг (событие анимации, NpcAnimationEventRelay).</summary>

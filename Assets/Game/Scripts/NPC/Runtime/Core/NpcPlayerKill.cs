@@ -13,7 +13,8 @@ namespace Game.Scripts.NPC.Runtime.Core
     /// </summary>
     public sealed class NpcPlayerKill
     {
-        private const string EatKey = "Kill";
+        /// <summary>Общее действие убийства: поедание и звук анимации убийства, у которой нет своих дорожек.</summary>
+        public const string EatKey = "Kill";
 
         /// <summary>
         /// Начатое убийство: где бот стоял, когда схватил игрока, и какой анимацией убивает.

@@ -1,4 +1,5 @@
 ﻿using Game.Scripts.NPC.Behaviours.Fearful.Controllers;
+using Game.Scripts.Contracts;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;
@@ -12,7 +13,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.View
     /// убраны.
     /// </summary>
     [JDIMonoController]
-    public class PlayerHandsTearView : MonoBehaviour, ISequence
+    public class PlayerHandsTearView : MonoBehaviour, ISequence, INpcTearHands
     {
         [Tooltip("Разрыв (NpcTearApartBehaviour) на объекте монстра.")]
         [SerializeField] private NpcTearApartBehaviour m_Tear;
@@ -27,6 +28,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.View
         [SerializeField] private string m_AnimatorState = "Tear_Death";
 
         private readonly CompositeDisposable m_Disposables = new();
+
+        /// <summary>Модель рук разрыва (Hands) - только для чтения, для видов в префабе модели.</summary>
+        public GameObject TearHands => m_Hands;
 
         public void MethodInit()
         {

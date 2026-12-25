@@ -433,6 +433,7 @@ namespace Game.Scripts.NPC.Runtime.States
         public override void Exit(NpcBlackboard blackboard)
         {
             m_IsWatching = false;
+            blackboard.Controller.StopActionLoops();
         }
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
@@ -2152,6 +2153,7 @@ namespace Game.Scripts.NPC.Runtime.States
 
             m_PlayingState = clip.AnimatorState;
             animator.CrossFadeInFixedTime(clip.AnimatorState, fade, 0, 0f);
+            PlaySound(clip);
         }
 
         private void PlayNow(NpcShelfMoveClip clip)
@@ -2163,8 +2165,23 @@ namespace Game.Scripts.NPC.Runtime.States
                 return;
             }
 
+            // Тот же зацикленный клип просто продолжается (бег после клипа бега) - его звук не начинается заново.
+            bool isContinuing = m_PlayingState == clip.AnimatorState && clip.Clip.isLooping;
             m_PlayingState = clip.AnimatorState;
             animator.Play(clip.AnimatorState, 0, 0f);
+
+            if (!isContinuing)
+            {
+                PlaySound(clip);
+            }
+        }
+
+        // Звук клипа - по имени его состояния. Зацикленный звук прошлого клипа (бег, тяга) стихает вместе с ним, даже если у
+        // нового звук разовый или его нет.
+        private void PlaySound(NpcShelfMoveClip clip)
+        {
+            m_Blackboard.Controller.StopActionLoops();
+            m_Blackboard.Controller.PlayActionSound(clip.AnimatorState);
         }
 
         private static float YawOf(Vector3 direction)

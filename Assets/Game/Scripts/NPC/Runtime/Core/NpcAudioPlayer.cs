@@ -171,14 +171,14 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
         }
 
-        private void StopLoops()
+        /// <summary>Зацикленные дорожки действия стихают (и те, что ещё не начались), разовые доигрывают.</summary>
+        public void StopLoops()
         {
+            m_PendingSounds.RemoveAll(pending => pending.Sound.Loop);
+
             foreach (var source in m_LoopSources)
             {
-                if (source != null)
-                {
-                    source.Stop();
-                }
+                StopSource(source);
             }
         }
 
@@ -273,22 +273,28 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_VoiceTimer = 0f;
         }
 
+        /// <summary>Голос текущего состояния стихает и молчит, пока состояние не сменится (или не начнётся заново).</summary>
+        public void StopVoice()
+        {
+            m_HasVoice = false;
+            StopSource(m_VoiceSource);
+        }
+
         public void StopAll()
         {
             m_PendingSounds.Clear();
             StopLoops();
-
-            if (m_VoiceSource != null)
-            {
-                m_VoiceSource.Stop();
-            }
-
-            if (m_FootstepSource != null)
-            {
-                m_FootstepSource.Stop();
-            }
-
+            StopSource(m_VoiceSource);
+            StopSource(m_FootstepSource);
             m_HasLastPosition = false;
+        }
+
+        private static void StopSource(AudioSource source)
+        {
+            if (source != null)
+            {
+                source.Stop();
+            }
         }
 
         public void Tick(Vector3 position, float speed, float deltaTime)

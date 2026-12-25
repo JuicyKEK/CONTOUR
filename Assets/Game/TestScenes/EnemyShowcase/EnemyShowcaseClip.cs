@@ -32,9 +32,13 @@ namespace Game.TestScenes.EnemyShowcase
 
         private Animator m_Animator;
         private float m_Next;
+        private bool m_IsReturned; // ряд выключали: аниматор сброшен, в ближайшем обновлении состояние запускается заново
 
         /// <summary>Состояние контроллера, которое держит этот объект.</summary>
         public string State => m_State;
+
+        /// <summary>Скорость ходьбы или бега в этом состоянии (м/с), 0 - стоит.</summary>
+        public float Speed => m_Speed;
 
         public Animator Animator => m_Animator != null ? m_Animator : (m_Animator = GetComponent<Animator>());
 
@@ -90,6 +94,11 @@ namespace Game.TestScenes.EnemyShowcase
             Play();
         }
 
+        private void OnEnable()
+        {
+            m_IsReturned = m_Animator != null;
+        }
+
         private void Start()
         {
             m_Animator = GetComponent<Animator>();
@@ -108,7 +117,7 @@ namespace Game.TestScenes.EnemyShowcase
 
         private void Update()
         {
-            if (m_Repeat > 0f && Time.time >= m_Next)
+            if (m_IsReturned || (m_Repeat > 0f && Time.time >= m_Next))
             {
                 Play();
             }
@@ -151,6 +160,7 @@ namespace Game.TestScenes.EnemyShowcase
                 m_Player.Play(m_State, 0, 0f);
             }
 
+            m_IsReturned = false;
             m_Next = Time.time + m_Repeat;
             Replayed?.Invoke();
         }

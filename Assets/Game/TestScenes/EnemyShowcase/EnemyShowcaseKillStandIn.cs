@@ -99,17 +99,30 @@ namespace Game.TestScenes.EnemyShowcase
                 return m_KillWithoutProfile.AnimatorState == clip.State;
             }
 
+            return TryFindKill(m_Profile, clip.State, out kill);
+        }
+
+        /// <summary>Анимация убийства с состоянием аниматора state из профиля монстра. False - такого убийства в профиле нет.</summary>
+        public static bool TryFindKill(NpcAnimationProfileSO profile, string state, out NpcKillClip kill)
+        {
+            kill = default;
+
+            if (profile == null)
+            {
+                return false;
+            }
+
             // Убийство из позы "тянет руки" (например Kill_Drown_Bath) - не в общем списке убийств.
-            if (m_Profile is INpcReachKillAnimation animations && animations.ReachKill.AnimatorState == clip.State)
+            if (profile is INpcReachKillAnimation animations && animations.ReachKill.AnimatorState == state)
             {
                 kill = animations.ReachKill;
                 return true;
             }
 
             // На витрине видно и то, что в игре выключено (Use).
-            foreach (var candidate in m_Profile.KillClips)
+            foreach (var candidate in profile.KillClips)
             {
-                if (candidate.AnimatorState == clip.State)
+                if (candidate.AnimatorState == state)
                 {
                     kill = candidate;
                     return true;

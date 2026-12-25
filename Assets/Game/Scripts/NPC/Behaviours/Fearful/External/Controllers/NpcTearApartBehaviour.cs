@@ -39,7 +39,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
     /// Вешается на объект монстра; точка взаимодействия (NpcInteractionPoint) указывает сюда.
     /// </summary>
     [JDIMonoController]
-    public class NpcTearApartBehaviour : MonoBehaviour, INpcInteractionBehaviour, ISequence
+    public class NpcTearApartBehaviour : MonoBehaviour, INpcInteractionBehaviour, ISequence, INpcTearKey
     {
         private const string DefaultEyeBone = "PlayerEye";
         private const string DefaultKeyFinger = "Index3.R";
@@ -142,6 +142,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
         /// <summary>Сколько секунд идёт разрыв.</summary>
         public float TearTime { get; private set; }
 
+        /// <summary>Ключ разрыва (Key) - только для чтения, для видов в префабе модели.</summary>
+        public GameObject TearKey => m_Key;
+
         private INpcTearTarget Target => m_TearTarget ??= m_Target as INpcTearTarget ?? GetComponent<INpcTearTarget>();
 
         private PlayerMovementStateMachine PlayerMovement => m_PlayerMoveController as PlayerMovementStateMachine;
@@ -183,6 +186,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
                     m_PlayerCapture.AttachView(eye, m_ViewBlendSeconds);
                 }
 
+                // Скулёж из угла не звучит поверх разрыва: состояние поведения при нём не меняется, голос стихает здесь.
+                npc.StopVoice();
                 npc.PlayAnimationSound(m_TearKey);
                 TearTime = 0f;
                 m_Phase.Value = NpcTearPhase.Tearing;

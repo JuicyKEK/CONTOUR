@@ -1,4 +1,5 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using Game.Scripts.NPC.Runtime.Data;
 using UnityEngine;
 
@@ -61,6 +62,9 @@ namespace Game.Scripts.NPC.Runtime.Core
         private float m_NextStateOffset;
         private float m_NextStateFade;
         private bool m_IsJustStarted = true; // аниматор включился, бот ещё не ходил и ничего не играл
+
+        /// <summary>Началась промежуточная анимация (имя её состояния) - у неё может быть свой звук.</summary>
+        public event Action<string> TransitionStarted;
 
         public Animator Animator => m_Animator;
 
@@ -290,19 +294,28 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             m_NextStateHash = 0;
 
+            string transitionState = null;
+
             if (!m_IsJustStarted && TryGetTransitionClip(current, stateHash, out var clip))
             {
                 m_NextStateHash = stateHash;
                 m_NextStateTime = clip.Duration;
                 m_NextStateOffset = fixedTimeOffset;
                 m_NextStateFade = fadeSeconds;
-                stateHash = Animator.StringToHash(clip.AnimatorState);
+                transitionState = clip.AnimatorState;
+                stateHash = Animator.StringToHash(transitionState);
                 fixedTimeOffset = 0f;
                 fadeSeconds = StateFadeSeconds;
             }
 
             m_IsJustStarted = false;
             m_Animator.CrossFadeInFixedTime(stateHash, fadeSeconds, 0, fixedTimeOffset);
+
+            if (transitionState != null)
+            {
+                TransitionStarted?.Invoke(transitionState);
+            }
+
             return true;
         }
 

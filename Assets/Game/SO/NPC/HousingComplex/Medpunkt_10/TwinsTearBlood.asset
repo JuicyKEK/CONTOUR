@@ -1,0 +1,597 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 69556f9cb4e158f48a36f7010c93f0e3, type: 3}
+  m_Name: TwinsTearBlood
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Behaviours.Fearful.TwinsTearBloodSO
+  m_Wounds:
+  - Name: tear_top_L
+    Kind: 0
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0022, y: 0.2337, z: 0.0696}
+    Direction: {x: 0.8573, y: 0.5144, z: -0.0212}
+    FromSeconds: 2
+    ToSeconds: 6
+    Strength: 1
+  - Name: tear_mid_L
+    Kind: 0
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: -0.0022, y: 0.1052, z: -0.0039}
+    Direction: {x: 0.9152, y: 0.3727, z: 0.1531}
+    FromSeconds: 2.5
+    ToSeconds: 6.5
+    Strength: 0.9
+  - Name: tear_low_L
+    Kind: 0
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: -0.0026, y: 0.0102, z: -0.0167}
+    Direction: {x: 0.98, y: 0.1988, z: 0.0109}
+    FromSeconds: 3.333
+    ToSeconds: 7.333
+    Strength: 0.75
+  - Name: tear_top_R
+    Kind: 0
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: 0.0022, y: 0.2337, z: 0.0696}
+    Direction: {x: -0.8572, y: 0.5146, z: 0.0212}
+    FromSeconds: 2
+    ToSeconds: 6
+    Strength: 1
+  - Name: tear_mid_R
+    Kind: 0
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: 0.0002, y: 0.1059, z: 0.0016}
+    Direction: {x: -0.783, y: 0.612, z: -0.1114}
+    FromSeconds: 2.5
+    ToSeconds: 6.5
+    Strength: 0.9
+  - Name: tear_low_R
+    Kind: 0
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: -0.0056, y: 0.0497, z: 0.0313}
+    Direction: {x: -0.8316, y: 0.5417, z: -0.1221}
+    FromSeconds: 3.333
+    ToSeconds: 7.333
+    Strength: 0.75
+  - Name: shove1_L
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: 0.0068, y: 0.0444, z: -0.0113}
+    Direction: {x: 0.7153, y: 0.6984, z: 0.0246}
+    FromSeconds: 5.18
+    ToSeconds: 5.88
+    Strength: 0.55
+  - Name: shove1_R
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: -0.0066, y: 0.0409, z: -0.0095}
+    Direction: {x: -0.8112, y: 0.5845, z: 0.0186}
+    FromSeconds: 5.18
+    ToSeconds: 5.88
+    Strength: 0.55
+  - Name: shove2_L
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: 0.0068, y: 0.0444, z: -0.0113}
+    Direction: {x: 0.7153, y: 0.6984, z: 0.0246}
+    FromSeconds: 5.6
+    ToSeconds: 6.3
+    Strength: 0.55
+  - Name: shove2_R
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: -0.0066, y: 0.0409, z: -0.0095}
+    Direction: {x: -0.8112, y: 0.5845, z: 0.0186}
+    FromSeconds: 5.6
+    ToSeconds: 6.3
+    Strength: 0.55
+  - Name: shove3_L
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: 0.0068, y: 0.0444, z: -0.0113}
+    Direction: {x: 0.7153, y: 0.6984, z: 0.0246}
+    FromSeconds: 6
+    ToSeconds: 6.7
+    Strength: 0.55
+  - Name: shove3_R
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: -0.0066, y: 0.0409, z: -0.0095}
+    Direction: {x: -0.8112, y: 0.5845, z: 0.0186}
+    FromSeconds: 6
+    ToSeconds: 6.7
+    Strength: 0.55
+  - Name: strand01_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: -0.0069, y: 0.0928, z: -0.0546}
+    Direction: {x: 0.7855, y: 0.284, z: -0.5499}
+    FromSeconds: 5.6
+    ToSeconds: 6.1
+    Strength: 0.45
+  - Name: strand01_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: 0.0019, y: 0.0941, z: -0.0547}
+    Direction: {x: -0.8804, y: 0.4626, z: 0.1048}
+    FromSeconds: 5.6
+    ToSeconds: 6.1
+    Strength: 0.45
+  - Name: strand02_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: 0.0069, y: 0.1156, z: -0.0016}
+    Direction: {x: 0.4802, y: 0.3225, z: 0.8157}
+    FromSeconds: 6
+    ToSeconds: 6.5
+    Strength: 0.45
+  - Name: strand02_drip_L
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand02_L_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 6.3
+    ToSeconds: 9
+    Strength: 0.22
+  - Name: strand02_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: -0.0017, y: 0.1163, z: -0.003}
+    Direction: {x: -0.9073, y: 0.0093, z: -0.4204}
+    FromSeconds: 6
+    ToSeconds: 6.5
+    Strength: 0.45
+  - Name: strand02_drip_R
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand02_R_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 6.3
+    ToSeconds: 9
+    Strength: 0.22
+  - Name: strand04_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0138, y: 0.1199, z: 0.065}
+    Direction: {x: 0.6205, y: 0.7447, z: -0.2456}
+    FromSeconds: 4.367
+    ToSeconds: 4.867
+    Strength: 0.45
+  - Name: strand04_drip_L
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand04_L_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 4.667
+    ToSeconds: 7.367
+    Strength: 0.22
+  - Name: strand04_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: -0.0149, y: 0.1192, z: 0.0665}
+    Direction: {x: -0.8135, y: 0.0795, z: -0.5761}
+    FromSeconds: 4.367
+    ToSeconds: 4.867
+    Strength: 0.45
+  - Name: strand04_drip_R
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand04_R_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 4.667
+    ToSeconds: 7.367
+    Strength: 0.22
+  - Name: strand06_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0187, y: 0.0338, z: -0.0254}
+    Direction: {x: 0.8905, y: 0.1615, z: 0.4254}
+    FromSeconds: 4.267
+    ToSeconds: 4.767
+    Strength: 0.45
+  - Name: strand06_drip_L
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand06_L_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 4.567
+    ToSeconds: 7.267
+    Strength: 0.22
+  - Name: strand06_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: -0.0119, y: 0.0377, z: -0.0262}
+    Direction: {x: -0.6168, y: 0.6382, z: -0.4607}
+    FromSeconds: 4.267
+    ToSeconds: 4.767
+    Strength: 0.45
+  - Name: strand06_drip_R
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand06_R_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 4.567
+    ToSeconds: 7.267
+    Strength: 0.22
+  - Name: strand07_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0106, y: 0.0597, z: -0.08}
+    Direction: {x: 0.9571, y: 0.2135, z: 0.1959}
+    FromSeconds: 3.3
+    ToSeconds: 3.8
+    Strength: 0.45
+  - Name: strand07_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: -0.0166, y: 0.0596, z: -0.0806}
+    Direction: {x: -0.9557, y: 0.2791, z: 0.0937}
+    FromSeconds: 3.3
+    ToSeconds: 3.8
+    Strength: 0.45
+  - Name: strand09_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0177, y: 0.2275, z: 0.0029}
+    Direction: {x: 0.4239, y: 0.4059, z: -0.8096}
+    FromSeconds: 2.5
+    ToSeconds: 3
+    Strength: 0.45
+  - Name: strand09_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: -0.0096, y: 0.2236, z: 0.0051}
+    Direction: {x: -0.7228, y: 0.6747, z: 0.1495}
+    FromSeconds: 2.5
+    ToSeconds: 3
+    Strength: 0.45
+  - Name: strand11_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0142, y: 0.1471, z: 0.0332}
+    Direction: {x: 0.7349, y: 0.5801, z: -0.3512}
+    FromSeconds: 3.033
+    ToSeconds: 3.533
+    Strength: 0.45
+  - Name: strand11_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: -0.0136, y: 0.1426, z: 0.0322}
+    Direction: {x: -0.8366, y: 0.5373, z: -0.1066}
+    FromSeconds: 3.033
+    ToSeconds: 3.533
+    Strength: 0.45
+  - Name: strand12_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: 0.0145, y: 0.1433, z: 0.0199}
+    Direction: {x: 0.7241, y: -0.343, z: -0.5983}
+    FromSeconds: 3.3
+    ToSeconds: 3.8
+    Strength: 0.45
+  - Name: strand12_drip_L
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand12_L_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 3.6
+    ToSeconds: 6.3
+    Strength: 0.22
+  - Name: strand12_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: -0.0026, y: 0.1466, z: 0.0201}
+    Direction: {x: -0.8197, y: 0.3625, z: 0.4435}
+    FromSeconds: 3.3
+    ToSeconds: 3.8
+    Strength: 0.45
+  - Name: strand12_drip_R
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand12_R_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 3.6
+    ToSeconds: 6.3
+    Strength: 0.22
+  - Name: strand14_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0022, y: 0.1461, z: -0.09}
+    Direction: {x: 0.5897, y: 0.7385, z: 0.3269}
+    FromSeconds: 2.5
+    ToSeconds: 3
+    Strength: 0.45
+  - Name: strand14_drip_L
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand14_L_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 2.8
+    ToSeconds: 5.5
+    Strength: 0.22
+  - Name: strand14_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: -0.0165, y: 0.1462, z: -0.0897}
+    Direction: {x: -0.6405, y: 0.6309, z: 0.4378}
+    FromSeconds: 2.5
+    ToSeconds: 3
+    Strength: 0.45
+  - Name: strand14_drip_R
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand14_R_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 2.8
+    ToSeconds: 5.5
+    Strength: 0.22
+  - Name: strand16_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0167, y: 0.1008, z: 0.0124}
+    Direction: {x: 0.549, y: -0.3268, z: -0.7692}
+    FromSeconds: 3.3
+    ToSeconds: 3.8
+    Strength: 0.45
+  - Name: strand16_drip_L
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand16_L_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 3.6
+    ToSeconds: 6.3
+    Strength: 0.22
+  - Name: strand16_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: -0.0198, y: 0.1021, z: 0.0149}
+    Direction: {x: -0.6274, y: 0.7049, z: 0.3308}
+    FromSeconds: 3.3
+    ToSeconds: 3.8
+    Strength: 0.45
+  - Name: strand16_drip_R
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand16_R_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 3.6
+    ToSeconds: 6.3
+    Strength: 0.22
+  - Name: strand18_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0166, y: 0.2315, z: -0.0281}
+    Direction: {x: 0.5238, y: 0.4272, z: 0.737}
+    FromSeconds: 2.4
+    ToSeconds: 2.9
+    Strength: 0.45
+  - Name: strand18_drip_L
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand18_L_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 2.7
+    ToSeconds: 5.4
+    Strength: 0.22
+  - Name: strand18_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: -0.002, y: 0.2331, z: -0.0302}
+    Direction: {x: -0.4973, y: 0.3961, z: -0.7719}
+    FromSeconds: 2.4
+    ToSeconds: 2.9
+    Strength: 0.45
+  - Name: strand18_drip_R
+    Kind: 1
+    Owner: 1
+    Bone: Gore_Strand18_R_tip
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0, y: 1, z: 0}
+    FromSeconds: 2.7
+    ToSeconds: 5.4
+    Strength: 0.22
+  - Name: strand19_snap_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0102, y: 0.2148, z: 0.04}
+    Direction: {x: 0.9546, y: 0.2735, z: -0.1183}
+    FromSeconds: 2.433
+    ToSeconds: 2.933
+    Strength: 0.45
+  - Name: strand19_snap_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: -0.0066, y: 0.2154, z: 0.0405}
+    Direction: {x: -0.6063, y: 0.3612, z: -0.7085}
+    FromSeconds: 2.433
+    ToSeconds: 2.933
+    Strength: 0.45
+  - Name: hand_Hand.R
+    Kind: 1
+    Owner: 0
+    Bone: Hand.R
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0.0278, y: 0.9981, z: -0.0554}
+    FromSeconds: 6.92
+    ToSeconds: 9.8
+    Strength: 0.35
+  - Name: hand_Middle2.R
+    Kind: 1
+    Owner: 0
+    Bone: Middle2.R
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0.0175, y: 0.9998, z: 0}
+    FromSeconds: 6.92
+    ToSeconds: 9.8
+    Strength: 0.25
+  - Name: hand_Index3.R
+    Kind: 1
+    Owner: 0
+    Bone: Index3.R
+    Offset: {x: 0, y: 0, z: 0}
+    Direction: {x: 0.0174, y: 0.9998, z: 0}
+    FromSeconds: 6.92
+    ToSeconds: 9.8
+    Strength: 0.2
+  - Name: edge_top_L
+    Kind: 1
+    Owner: 1
+    Bone: Chest.L
+    Offset: {x: 0.0022, y: 0.2037, z: 0.0696}
+    Direction: {x: 0.8573, y: 0.5144, z: -0.0212}
+    FromSeconds: 3
+    ToSeconds: 6.9
+    Strength: 0.4
+  - Name: edge_mid_L
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: -0.0022, y: 0.0852, z: -0.0039}
+    Direction: {x: 0.9152, y: 0.3727, z: 0.1531}
+    FromSeconds: 3.4
+    ToSeconds: 6.9
+    Strength: 0.4
+  - Name: edge_low_L
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.L
+    Offset: {x: -0.0026, y: -0.009799999, z: -0.0167}
+    Direction: {x: 0.98, y: 0.1988, z: 0.0109}
+    FromSeconds: 3.8
+    ToSeconds: 6.9
+    Strength: 0.35
+  - Name: edge_top_R
+    Kind: 1
+    Owner: 1
+    Bone: Chest.R
+    Offset: {x: 0.0022, y: 0.2037, z: 0.0696}
+    Direction: {x: -0.8572, y: 0.5146, z: 0.0212}
+    FromSeconds: 3
+    ToSeconds: 6.9
+    Strength: 0.4
+  - Name: edge_mid_R
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: 0.0002, y: 0.085899994, z: 0.0016}
+    Direction: {x: -0.783, y: 0.612, z: -0.1114}
+    FromSeconds: 3.4
+    ToSeconds: 6.9
+    Strength: 0.4
+  - Name: edge_low_R
+    Kind: 1
+    Owner: 1
+    Bone: Spine2.R
+    Offset: {x: -0.0056, y: 0.0297, z: 0.0313}
+    Direction: {x: -0.8316, y: 0.5417, z: -0.1221}
+    FromSeconds: 3.8
+    ToSeconds: 6.9
+    Strength: 0.35
+  m_Look:
+    SpurtSeconds: 0.4
+    SpurtRate: 850
+    SpurtSpeed: 3.6
+    SpeedRange: {x: 0.3, y: 1}
+    FanAngle: 30
+    FanThickness: 9
+    Beats: 4
+    BeatPeriod: 0.75
+    BeatSeconds: 0.18
+    BeatFade: 0.78
+    BeatShare: 0.55
+    DripRate: 18
+    DripSpeed: 0.25
+    PieceGush: 0.5
+    ThreadSeconds: 1.3
+    ThreadRate: 150
+    PieceDripRate: 9
+    StrandWidth: {x: 0.0015, y: 0.0045}
+    Stretch: 0.03
+    MinLength: 3
+    StrandLifetime: {x: 0.08, y: 0.26}
+    BreakDrops: {x: 2, y: 4}
+    SpeckShare: 4
+    SpeckSize: {x: 0.0015, y: 0.005}
+    SpeckSpread: 2.2
+    ClotChance: 0.12
+    ClotSize: {x: 0.007, y: 0.016}
+    SpeckLifetime: {x: 0.5, y: 1.2}
+    Color: {r: 0.62, g: 0.03, b: 0.025, a: 1}
+    Shade: {x: 0.6, y: 1}
+    InheritMotion: 0.4
+    SplatShare: 0.55
+    SplatSize: {x: 0.03, y: 0.09}
+    SpeckSplatShare: 0.35
+    SpeckSplatSize: {x: 0.01, y: 0.035}
+    BigSplats: 12
+    BigSplatSize: {x: 0.08, y: 0.16}
+    BigSplatDelay: 0.15
+    BigSplatReach: 0.85
+    SplatSeconds: 120
+  m_PoolCentre: {x: -0.0096, y: 0.002, z: 0.17}
+  m_PoolRadius:
+  - {x: 3, y: 0}
+  - {x: 4.5, y: 0.14}
+  - {x: 6, y: 0.28}
+  - {x: 7.5, y: 0.42}
+  - {x: 9, y: 0.55}
+  - {x: 10, y: 0.65}
+  m_GloveFromSeconds: 5.6
+  m_GloveFadeSeconds: 0.25

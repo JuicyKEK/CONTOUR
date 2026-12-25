@@ -3939,6 +3939,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 7d6513c208c0efd478afffcddec14c68, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8996985048556282011}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 7d6513c208c0efd478afffcddec14c68, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3228867961528209830}
   m_SourcePrefab: {fileID: 100100000, guid: 7d6513c208c0efd478afffcddec14c68, type: 3}
 --- !u!1 &7912225575552931033 stripped
 GameObject:
@@ -3965,3 +3968,32 @@ MonoBehaviour:
   m_BodyMaterialName: Medpunkt_10_Body
   m_FadeStartSeconds: 3.6
   m_FadeSeconds: 0.6
+--- !u!114 &3228867961528209830
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7912225575552931033}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 504b276dfff14b24ba27b1ea4f649c32, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Behaviours.Fearful.View.TwinsTearBloodView
+  m_Blood: {fileID: 11400000, guid: 38d3485a3dc4ea04aaa05a60a18d3198, type: 2}
+  m_DropMaterial: {fileID: 2100000, guid: f126ea6966037b44cadb44c1f46115a2, type: 2}
+  m_SplatMaterial: {fileID: 2100000, guid: ea789da9ae9d4d34a8c46f8cf2152bba, type: 2}
+  m_Amount: 1
+  m_MaxStrands: 1200
+  m_MaxSpecks: 3800
+  m_EyeClearRadius: 0.2
+  m_PoolMesh: {fileID: 4300000, guid: 8749a7a21e5a2bc40b1c7299b5d597c0, type: 2}
+  m_PoolMaterial: {fileID: 2100000, guid: 3195ff20938e8b44db7f3e5637f541db, type: 2}
+  m_PoolLift: 0.004
+  m_PoolMinRadius: 0.05
+  m_PoolMinFloorUp: 0.8
+  m_PoolKeyGap: 0.03
+  m_ArmsRendererName: Arms
+  m_GloveMesh: {fileID: 4300000, guid: b8da52f058900a74797b08ced54eb57c, type: 2}
+  m_GloveMaterial: {fileID: 2100000, guid: ac4b880b07b4e174eb75f2e76beb797c, type: 2}
+  m_GloveSurfaceLift: 0
