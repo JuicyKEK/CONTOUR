@@ -1,6 +1,8 @@
 ﻿using System.Collections.Generic;
+using Game.Scripts.NPC.Behaviours.HoleFace.View;
 using Game.Scripts.NPC.Runtime.Core;
 using Game.Scripts.NPC.Runtime.Data;
+using Game.Scripts.NPC.Runtime.Interfaces;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -43,6 +45,11 @@ namespace Game.TestScenes.EnemyShowcase
         [Tooltip("Чёрный экран во весь кадр - затемнение, как в игре.")]
         [SerializeField] private UnityEngine.UI.Image m_Fade;
 
+        [Tooltip("Экран удара в глаза - игровой EyeStabScreenView без бота (его слой ниже строки и затемнения, как в игре ниже " +
+                 "затемнения смерти). Данные - из профиля монстра ряда (INpcKillScreenEffect), только глазами игрока и при " +
+                 "включённом затемнении. Пусто - экран не меняется.")]
+        [SerializeField] private EyeStabScreenView m_EyeStab;
+
         private readonly List<EnemyShowcaseClip> m_Rows = new();
         private readonly Dictionary<EnemyShowcaseClip, EnemyShowcaseKillStandIn> m_Kills = new();
         private EnemyShowcaseKillStandIn m_Partner;
@@ -64,6 +71,10 @@ namespace Game.TestScenes.EnemyShowcase
         private float m_HomeFieldOfView;
         private float m_HomeNearClipPlane;
         private float m_HomeFarClipPlane;
+        private EnemyShowcaseClip m_ReplayRow;      // ряд, на чьи запуски сначала подписан экран удара
+        private NpcKillScreenEffect m_ScreenEffect;
+        private bool m_HasScreenEffect;
+        private bool m_IsScreenEffectOn;
 
         private void Start()
         {
@@ -196,6 +207,7 @@ namespace Game.TestScenes.EnemyShowcase
                 ? m_Kill.Vignette.Evaluate(Mathf.Min(time, m_Kill.FadeAt))
                 : 0f;
             NpcScreenFade.SetVignette(m_Vignette, m_FirstPerson && m_IsFadeOn && m_HasKill ? vignette : 0f);
+            UpdateScreenEffect(info.IsName(row.State), time);
             string cameraHint = m_Partner != null ? "   V - ракурс" : "";
             m_Status.text = $"{time:F1} / {length:F1} c" + (m_HasKill ? $",  затемнение с {m_Kill.FadeAt:F1} c" : "") + cameraHint + Hint;
         }
@@ -232,6 +244,7 @@ namespace Game.TestScenes.EnemyShowcase
             }
             m_Kill = default;
             m_HasKill = m_Partner != null && m_Partner.TryGetKill(out m_Kill);
+            SetScreenEffectRow(row);
             m_Yaw = m_Partner == null ? 18f : 70f;
             m_Pitch = 9f;
             m_Zoom = 1f;
@@ -308,6 +321,7 @@ namespace Game.TestScenes.EnemyShowcase
             m_Partner?.SetVisible(true);
             RestoreActivated();
             m_IsViewing = false;
+            SetScreenEffectRow(null);
             m_Camera.transform.SetPositionAndRotation(m_HomePosition, m_HomeRotation);
             m_Camera.fieldOfView = m_HomeFieldOfView;
             m_Camera.nearClipPlane = m_HomeNearClipPlane;
@@ -453,6 +467,66 @@ namespace Game.TestScenes.EnemyShowcase
                 }
             }
             return bounds.size.sqrMagnitude > 0.01f ? bounds : new Bounds(Vector3.up, Vector3.one * 2f);
+        }
+
+        // Экран удара ряда row (null - нет ряда): данные из профиля его монстра; каждый запуск ряда сначала убирает экран, его
+        // заново запускает UpdateScreenEffect с текущей секунды анимации.
+        private void SetScreenEffectRow(EnemyShowcaseClip row)
+        {
+            if (m_ReplayRow != null)
+            {
+                m_ReplayRow.Replayed -= HideScreenEffect;
+            }
+
+            m_ReplayRow = row;
+            m_ScreenEffect = default;
+            m_HasScreenEffect = false;
+
+            if (row != null && m_EyeStab != null && m_Partner != null && m_Partner.Profile is INpcKillScreenEffect screen &&
+                screen.KillScreenEffect.IsSet && screen.KillScreenEffect.AnimatorState == row.State)
+            {
+                m_ScreenEffect = screen.KillScreenEffect;
+                m_HasScreenEffect = true;
+            }
+
+            if (m_ReplayRow != null)
+            {
+                m_ReplayRow.Replayed += HideScreenEffect;
+            }
+
+            HideScreenEffect();
+        }
+
+        // Как в игре: эффект с секунды анимации; виден только глазами игрока при включённом затемнении (F, V, Esc его убирают).
+        private void UpdateScreenEffect(bool isInState, float time)
+        {
+            bool isWanted = m_HasScreenEffect && m_FirstPerson && m_IsFadeOn && isInState;
+
+            if (isWanted && !m_IsScreenEffectOn)
+            {
+                m_EyeStab.Play(m_ScreenEffect, time);
+                m_IsScreenEffectOn = true;
+            }
+            else if (!isWanted && m_IsScreenEffectOn)
+            {
+                HideScreenEffect();
+            }
+
+            // В игре слой ведёт цикл обновления JuicyDI, здесь его нет.
+            if (m_IsScreenEffectOn)
+            {
+                m_EyeStab.CustomUpdate();
+            }
+        }
+
+        private void HideScreenEffect()
+        {
+            m_IsScreenEffectOn = false;
+
+            if (m_EyeStab != null)
+            {
+                m_EyeStab.Hide();
+            }
         }
 
         private void SetFadeAlpha(float alpha)

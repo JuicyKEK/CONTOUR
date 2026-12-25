@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System;
+using UnityEngine;
 
 namespace Game.TestScenes.EnemyShowcase
 {
@@ -36,6 +37,32 @@ namespace Game.TestScenes.EnemyShowcase
         public string State => m_State;
 
         public Animator Animator => m_Animator != null ? m_Animator : (m_Animator = GetComponent<Animator>());
+
+        /// <summary>Аниматор участника парной анимации (манекен или руки игрока) или null.</summary>
+        public Animator Player => m_Player;
+
+        /// <summary>Предмет, который появляется с секунды PickupTime (ключ в руке), или null.</summary>
+        public GameObject Pickup => m_Pickup;
+
+        /// <summary>Состояние запущено с начала (старт сцены, повтор через m_Repeat, R, выбор ряда): всё, что ряд добавляет
+        /// к анимации (кровь, куски, экран, ключ в пальцах), начинается заново.</summary>
+        public event Action Replayed;
+
+        /// <summary>Секунда состояния m_State (идёт переход в него - секунда следующего состояния). false - аниматор не в нём.</summary>
+        public bool TryGetTime(out float time)
+        {
+            var animator = Animator;
+            var info = animator.GetCurrentAnimatorStateInfo(0);
+
+            if (!info.IsName(m_State) && animator.IsInTransition(0))
+            {
+                info = animator.GetNextAnimatorStateInfo(0);
+            }
+
+            bool isInState = info.IsName(m_State);
+            time = isInState ? info.normalizedTime * info.length : 0f;
+            return isInState;
+        }
 
         // Для движущихся пар границы измерены вдоль клипа. У старых рядов их даёт сама модель.
         public Bounds Frame(float progress)
@@ -125,6 +152,7 @@ namespace Game.TestScenes.EnemyShowcase
             }
 
             m_Next = Time.time + m_Repeat;
+            Replayed?.Invoke();
         }
     }
 }

@@ -66,6 +66,9 @@ namespace Game.TestScenes.EnemyShowcase
         /// <summary>Глаза игрока в анимации (камера вида глазами игрока).</summary>
         public Transform Eye => m_Eye;
 
+        /// <summary>Профиль анимаций монстра (или null, если у него ещё нет профиля).</summary>
+        public NpcAnimationProfileSO Profile => m_Profile;
+
         /// <summary>Аниматор монстра этого ряда.</summary>
         public Animator Animator => m_Animator;
 
