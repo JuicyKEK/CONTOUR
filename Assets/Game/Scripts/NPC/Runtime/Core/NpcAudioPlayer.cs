@@ -13,7 +13,7 @@ namespace Game.Scripts.NPC.Runtime.Core
     ///  - шаги: по пройденному пути (спокойный шаг и бег звучат разными звуками и с разной частотой)
     ///    или из событий анимации (Footstep);
     ///  - голос: свой для каждого состояния поведения (сопение в покое, рык в погоне...).
-    /// Источники шагов и голоса бот создаёт сам (3D-звук), если они не заданы в NpcController.
+    /// Источники шагов и голоса бот создаёт сам (3D-звук, <see cref="CreateSource"/>), если они не заданы в NpcController.
     /// </summary>
     public class NpcAudioPlayer
     {
@@ -43,6 +43,24 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_ActionSource = actionSource;
             m_FootstepSource = footstepSource;
             m_VoiceSource = voiceSource;
+        }
+
+        /// <summary>
+        /// Источник 3D-звука на боте: расстояния - из профиля звуков, группа микшера - как у источника действий.
+        /// </summary>
+        public static AudioSource CreateSource(Transform self, string objectName, AudioSource actionSource, NpcSoundProfileSO profile)
+        {
+            var holder = new GameObject(objectName);
+            holder.transform.SetParent(self, false);
+            holder.transform.localPosition = Vector3.up * 1f;
+            var source = holder.AddComponent<AudioSource>();
+            source.playOnAwake = false;
+            source.spatialBlend = 1f;
+            source.rolloffMode = AudioRolloffMode.Linear;
+            source.minDistance = profile != null ? profile.MinDistance : 1f;
+            source.maxDistance = profile != null ? profile.MaxDistance : 20f;
+            source.outputAudioMixerGroup = actionSource != null ? actionSource.outputAudioMixerGroup : null;
+            return source;
         }
 
         public NpcSoundProfileSO Profile => m_Profile;

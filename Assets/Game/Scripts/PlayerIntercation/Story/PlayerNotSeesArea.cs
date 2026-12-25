@@ -1,8 +1,8 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Game.Scripts.Contracts;
 using Game.Scripts.NPC.Behaviours.Common;
-using Game.Scripts.NPC.Runtime.Interfaces;
 using GBS;
 using GBS.Steps;
 using UnityEngine;

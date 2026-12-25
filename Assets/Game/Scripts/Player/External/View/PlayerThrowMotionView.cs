@@ -1,5 +1,5 @@
 ﻿using AZE.AdvancedFirstPerson;
-using Game.Scripts.Player.External.Controllers;
+using Game.Scripts.Contracts;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;

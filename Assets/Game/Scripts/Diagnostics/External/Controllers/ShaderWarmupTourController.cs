@@ -7,17 +7,16 @@ using AZE.AdvancedFirstPerson;
 using Cysharp.Threading.Tasks;
 using GBS;
 using GBS.Save;
+using Game.Scripts.Contracts;
 using Game.Scripts.InfectionZone.External.View;
 using Game.Scripts.InfectionZone.Runtime.Controllers;
 using Game.Scripts.InfectionZone.Runtime.Interfaces;
 using Game.Scripts.Lantern;
-using Game.Scripts.LocationFloors.Runtime.Interfaces;
 using Game.Scripts.LocationScene.External.Controllers;
 using Game.Scripts.LocationScene.Runtime.Controllers;
 using Game.Scripts.LocationScene.Runtime.Data;
 using Game.Scripts.LocationScene.Runtime.Interfaces;
 using Game.Scripts.NPC.Runtime.Controllers;
-using Game.Scripts.NPC.Runtime.Interfaces;
 using Game.Scripts.Utilities.Save;
 using JuicyDI;
 using JuicyDI.Attributes;
@@ -111,7 +110,6 @@ namespace Game.Scripts.Diagnostics.External.Controllers
         [Inject] private ILocationSceneService m_LocationService;
         [Inject] private IPlayerLocator m_PlayerLocator;
 
-        private static bool s_IsRequested;
         private static bool s_IsTourStarted;
 
         // Точки обзора загруженных сцен локаций и переходов (ключ - путь сцены).
@@ -151,11 +149,6 @@ namespace Game.Scripts.Diagnostics.External.Controllers
         private int m_MeltCount;
         private int m_GrowCount;
 
-        /// <summary>
-        /// Обход запрошен на этот запуск игры: аргумент -warmupTour или меню редактора.
-        /// </summary>
-        public static bool IsRequested => s_IsRequested;
-
         private static string TourSavesFolder => Path.Combine(Application.persistentDataPath, "ShaderWarmup", "TourSaves");
 
         /// <summary>
@@ -166,20 +159,22 @@ namespace Game.Scripts.Diagnostics.External.Controllers
         private static void InitializeRun()
         {
             s_IsTourStarted = false;
-            s_IsRequested = Array.IndexOf(Environment.GetCommandLineArgs(), TourArgument) >= 0;
+            bool isRequested = Array.IndexOf(Environment.GetCommandLineArgs(), TourArgument) >= 0;
 
 #if UNITY_EDITOR
             // Запрос из меню редактора действует на один запуск Play.
-            s_IsRequested |= UnityEditor.SessionState.GetBool(EditorRequestKey, false);
+            isRequested |= UnityEditor.SessionState.GetBool(EditorRequestKey, false);
             UnityEditor.SessionState.EraseBool(EditorRequestKey);
 #endif
 
-            string savesFolder = s_IsRequested ? TourSavesFolder : null;
+            ShaderWarmupTourRequest.SetRequested(isRequested);
+
+            string savesFolder = isRequested ? TourSavesFolder : null;
             JsonSaveFile.SetFolderOverride(savesFolder);
             GBSSaveSystem.FolderOverride = savesFolder;
             Application.quitting -= DeleteTourSaves;
 
-            if (!s_IsRequested)
+            if (!isRequested)
             {
                 return;
             }
@@ -196,7 +191,7 @@ namespace Game.Scripts.Diagnostics.External.Controllers
 
         public void MethodStart()
         {
-            if (!s_IsRequested || s_IsTourStarted)
+            if (!ShaderWarmupTourRequest.IsRequested || s_IsTourStarted)
             {
                 return;
             }

@@ -4,7 +4,7 @@ using System.Diagnostics;
 using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Game.Scripts.InfectionZone.External.View;
+using Game.Scripts.ShaderPrewarm.Runtime.Core;
 using Game.Scripts.ShaderPrewarm.Runtime.Interfaces;
 using JuicyDI;
 using JuicyDI.Attributes;

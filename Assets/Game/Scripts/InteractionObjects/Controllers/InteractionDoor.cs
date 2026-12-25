@@ -1,5 +1,5 @@
+using Game.Scripts.Contracts;
 using Game.Scripts.InteractionObjects.Interfaces;
-using Game.Scripts.Inventory;
 using JuicyDI;
 using R3;
 using UnityEngine;

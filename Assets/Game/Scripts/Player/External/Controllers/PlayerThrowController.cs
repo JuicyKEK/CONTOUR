@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using AZE.AdvancedFirstPerson;
 using Cysharp.Threading.Tasks;
-using Game.Scripts.InputController;
+using Game.Scripts.Contracts;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;

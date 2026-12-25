@@ -1,4 +1,4 @@
-﻿using Game.Scripts.Inventory;
+﻿using Game.Scripts.Contracts;
 using Game.Scripts.NPC.Runtime.Interfaces;
 using UnityEngine;
 

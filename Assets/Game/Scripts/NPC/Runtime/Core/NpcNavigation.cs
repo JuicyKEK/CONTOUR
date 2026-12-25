@@ -11,6 +11,8 @@ namespace Game.Scripts.NPC.Runtime.Core
     public static class NpcNavigation
     {
         private const int RandomPointAttempts = 12;
+        // Лицом по ходу: медленнее этого (м/с) бот стоит - направление скорости не берётся.
+        private const float FaceMinSpeed = 0.1f;
 
         private static readonly NavMeshPath s_Path = new();
 
@@ -148,6 +150,29 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             var targetRotation = Quaternion.LookRotation(direction.normalized);
             self.rotation = Quaternion.RotateTowards(self.rotation, targetRotation, degreesPerSecond * deltaTime);
+        }
+
+        /// <summary>
+        /// Поворачивает бота лицом по ходу - к скорости агента, не быстрее его Angular Speed. Сам агент тело больше не
+        /// поворачивает.
+        /// </summary>
+        public static void FaceVelocity(Transform self, NavMeshAgent agent, float deltaTime)
+        {
+            if (!IsReady(agent))
+            {
+                return;
+            }
+
+            agent.updateRotation = false;
+            var velocity = agent.velocity;
+            velocity.y = 0f;
+
+            if (velocity.sqrMagnitude < FaceMinSpeed * FaceMinSpeed)
+            {
+                return;
+            }
+
+            self.rotation = Quaternion.RotateTowards(self.rotation, Quaternion.LookRotation(velocity), agent.angularSpeed * deltaTime);
         }
     }
 }

@@ -1,15 +1,13 @@
 ﻿using System;
 using Cysharp.Threading.Tasks;
-using Game.Scripts.Enemies;
+using Game.Scripts.Contracts;
 using Game.Scripts.InfectionZone.Runtime.Interfaces;
 using Game.Scripts.InteractionObjects.Interfaces;
-using Game.Scripts.LocationScene.Runtime.Interfaces;
-using Game.Scripts.NPC.Runtime.AggressionSources;
+using Game.Scripts.NPC.External.View;
 using Game.Scripts.NPC.Runtime.Core;
 using Game.Scripts.NPC.Runtime.Data;
 using Game.Scripts.NPC.Runtime.Interfaces;
 using Game.Scripts.NPC.Runtime.States;
-using Game.Scripts.Player.External.Controllers;
 using GBS;
 using JuicyDI;
 using JuicyDI.Attributes;
@@ -43,10 +41,17 @@ namespace Game.Scripts.NPC.Runtime.Controllers
     ///
     /// Удар и убийство бот только сообщает (сигналы сюжета, события ниже); последствия решает сюжет.
     /// Исключение - галочка "вернуть к последнему сохранению" при убийстве.
+    ///
+    /// Здесь - запуск бота, порядок кадра, команды и события. Остальное делают: что бот знает об игроке - <see cref="NpcPlayerTracker"/>,
+    /// агрессию - <see cref="NpcAggression"/>, проходы (проём, перелезание, связь) - <see cref="NpcPassages"/>, позу на точке -
+    /// <see cref="NpcPose"/>, осмотр по сторонам - <see cref="NpcLookAround"/>, двери - <see cref="NpcDoorActions"/>, игрока в
+    /// руках - <see cref="NpcPlayerHold"/>, бросок - <see cref="NpcGrabThrow"/>, убийство - <see cref="NpcPlayerKill"/>, возврат к
+    /// сохранению - <see cref="NpcDeathReturn"/>, звук - <see cref="NpcAudioPlayer"/>, поворот головы и рук к игроку -
+    /// <see cref="NpcBodyAimView"/>, отладку в окне сцены - <see cref="NpcGizmosView"/>.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(150)]
-    public class NpcController : MonoBehaviour, ISequence, IUpdateSequence
+    public class NpcController : MonoBehaviour, ISequence, IUpdateSequence, INpcStartReadiness
     {
         [Header("Конфигурация типа бота")]
         [SerializeField] private NpcTypeDefinitionSO m_Definition;
@@ -154,6 +159,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         [SerializeField] private bool m_DebugLog;
 
         [Inject] private IPlayerLocator m_PlayerLocator;
+        // Игрока и ядра с сохранениями в сцене может не быть (меню, тестовая сцена).
+        [Inject(IsOptional = true)] private IPlayerCapture m_PlayerCapture;
+        [Inject(IsOptional = true)] private IPlayerThrow m_PlayerThrow;
+        [Inject(IsOptional = true)] private IPlayerCheckpointService m_CheckpointService;
 
         private readonly NpcAnimatorDriver m_AnimatorDriver = new();
         private readonly NpcDoorwayTraversal m_Doorway = new();
@@ -163,51 +172,20 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         private NpcBlackboard m_Blackboard;
         private NpcStateMachine m_StateMachine;
         private NpcPerception m_Perception;
+        private NpcPlayerTracker m_PlayerTracker;
+        private NpcAggression m_Aggression;
+        private NpcPassages m_Passages;
+        private NpcPose m_Pose;
+        private NpcLookAround m_LookAround;
+        private NpcDoorActions m_Doors;
+        private NpcPlayerHold m_PlayerHold;
+        private NpcGrabThrow m_GrabThrow;
+        private NpcPlayerKill m_PlayerKill;
+        private NpcDeathReturn m_DeathReturn;
         private NpcAudioPlayer m_Audio;
-        private IPlayerCapture m_PlayerCapture;
-        private ManualAggressionSource m_ManualAggressionSource; // валиден только при AggressionMode = Manual
-        private AngerMeterAggressionSource m_AngerMeter;          // валиден только при AggressionMode = AngerMeter
+        private NpcBodyAimView m_BodyAim;
         private float m_CurrentSpeed;
-        private MonsterHeadLook m_HeadLook;                       // поворот головы к игроку (если есть на модели)
-        private bool m_WasHeadLookEnabled;                        // был ли он включён до анимации убийства
-        private MonsterReachAim m_ReachAim;                       // верх тела к игроку, когда тянет руки не вставая (если есть на модели)
-
-        // Поза на точке (SnapToPoint): модель стоит точно в точке вне NavMesh, агент - на ближайшем месте NavMesh.
-        private const float PoseBlendSeconds = 0.35f;
-        // Бот уже почти в начале анимации (дошёл до точки перед дверью): не дальше этого (м) и не больше этого (градусов).
-        private const float NearPoseDistance = 0.3f;
-        private const float NearPoseDegrees = 20f;
-        // Проверка места под анимацию убийства: шар такого радиуса на этих высотах (м над полом) и запас по длине.
-        private const float KillSpaceRadius = 0.25f;
-        private const float KillSpaceMargin = 0.3f;
-        // Лицом по ходу: медленнее этого (м/с) бот стоит - направление скорости не берётся.
-        private const float FaceMinSpeed = 0.1f;
-        // Грудь бота для луча "между ботом и игроком нет препятствий" - доля высоты агента.
-        private const float ChestHeightFraction = 0.75f;
-        private static readonly RaycastHit[] s_LineHits = new RaycastHit[16];
-        private Transform m_LinePlayer;
-        private CharacterController m_LinePlayerBody;
-        private static readonly float[] s_KillSpaceHeights = { 0.4f, 1.1f };
-        // Проверка места под бросок: тело игрока ниже этого над полом не проверяется (порожки, мусор на полу).
-        private const float ThrowFloorClearance = 0.05f;
-        private float m_PoseBlendSeconds = PoseBlendSeconds;
-        private bool m_IsPosed;
-        private bool m_IsPoseReturning;
-        private float m_PoseBlend = 1f;
-        private Vector3 m_PoseFromPosition;
-        private Quaternion m_PoseFromRotation;
-        private Vector3 m_PoseToPosition;
-        private Quaternion m_PoseToRotation;
-        private bool m_IsKilling;                                 // играет анимацию убийства от первого лица
         private bool m_IsAwaitingReload;                          // убил игрока, дальше загрузка сохранения: команд не выполняет
-        private bool m_IsGrabbingOnSlope;                         // хватает посреди перелезания на другой этаж: пол наклонный
-        private IPlayerThrow m_PlayerThrow;
-        // Осмотреться (LookAround): пока идёт это действие, корпус поворачивается влево-вправо от исходного поворота.
-        private int m_LookAroundSerial;
-        private Quaternion m_LookAroundRotation;
-        private float m_LookAroundAngle;
-        private float m_LookAroundPeriod;
-        private float m_LookAroundTime;
 
         /// <summary>Смена состояния (from, to).</summary>
         public event Action<NpcStateId, NpcStateId> StateChanged;
@@ -215,6 +193,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         public event Action PlayerKilled;
 
         public bool IsInitialized => m_StateMachine != null;
+        public bool IsReadyToStart =>
+            IsInitialized && (m_Agent == null || !m_Agent.isActiveAndEnabled || m_Agent.isOnNavMesh);
         public NpcTypeDefinitionSO Definition => m_Definition;
         public NpcStateId CurrentState => m_StateMachine?.CurrentStateId ?? m_InitialState;
         public bool IsAggressive => m_Blackboard != null && m_Blackboard.IsAggressive;
@@ -228,17 +208,13 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         public NavMeshAgent Agent => m_Agent;
 
         /// <summary>Игрока уже схватили (этот или другой бот) - новых атак нет.</summary>
-        public bool IsPlayerCaptured => PlayerCapture != null && PlayerCapture.IsCaptured;
+        public bool IsPlayerCaptured => m_PlayerCapture != null && m_PlayerCapture.IsCaptured;
 
         /// <summary>Галочка "Хватать сразу" (m_GrabAtOnce).</summary>
         public bool GrabAtOnce => m_GrabAtOnce;
 
         /// <summary>Галочка "Обычные связи NavMesh своим ходом" (m_WalkNavMeshLinks).</summary>
         public bool WalkNavMeshLinks => m_WalkNavMeshLinks;
-
-        private IPlayerCapture PlayerCapture => m_PlayerCapture ??= BinController.GetContext()?.GetBean<IPlayerCapture>();
-
-        private IPlayerThrow PlayerThrow => m_PlayerThrow ??= BinController.GetContext()?.GetBean<IPlayerThrow>();
 
         /// <summary>Сколько секунд бот не видит игрока (0 - видит сейчас).</summary>
         public float TimeSincePlayerSeen => m_Blackboard?.TimeSincePlayerLastSeen ?? float.MaxValue;
@@ -247,13 +223,13 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         public int FootstepCount => m_Audio?.FootstepCount ?? 0;
 
         /// <summary>Шкала злости 0..1 (только для режима "Шкала злости", иначе 0).</summary>
-        public float Anger => m_AngerMeter?.Anger.CurrentValue ?? 0f;
+        public float Anger => m_Aggression?.Meter?.Anger.CurrentValue ?? 0f;
 
         /// <summary>Шкала злости заполнилась и бот шипит перед погоней.</summary>
-        public bool IsThreatening => m_AngerMeter != null && m_AngerMeter.IsThreatening.CurrentValue;
+        public bool IsThreatening => m_Aggression?.Meter != null && m_Aggression.Meter.IsThreatening.CurrentValue;
 
         /// <summary>Бот стоит в позе на точке (SnapToPoint) или плавно в неё входит/из неё выходит.</summary>
-        public bool IsPosed => m_IsPosed;
+        public bool IsPosed => m_Pose != null && m_Pose.IsPosed;
 
         /// <summary>Бот проходит дверной проём своей анимацией (NpcDoorway).</summary>
         public bool IsInDoorway => m_Doorway.IsActive;
@@ -269,12 +245,12 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         // Счётчики событий - по ним условия графа бота ждут "ударил", "дошёл" и т.п. после входа в ноду.
         public int HitCount { get; private set; }
-        public int KillCount { get; private set; }
+        public int KillCount => m_PlayerKill?.Count ?? 0;
         public int ArrivedCount { get; private set; }
         public int InteractedCount { get; private set; }
         public int ActionFinishedCount { get; private set; }
-        public int DoorBreakCount { get; private set; }
-        public int ThrowCount { get; private set; }
+        public int DoorBreakCount => m_Doors?.BreakCount ?? 0;
+        public int ThrowCount => m_GrabThrow?.Count ?? 0;
 
         /// <summary>Номер последнего начатого действия на месте (PlayAction) и последнего доигравшего до конца.</summary>
         public int ActionSerial { get; private set; }
@@ -326,10 +302,17 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             };
 
             m_Blackboard.Zone = ResolveZone();
-            m_Blackboard.AggressionSource = CreateAggressionSource();
-            m_Blackboard.AngerMeter = m_AngerMeter;
+            m_Aggression = new NpcAggression(m_Definition, m_Blackboard.Zone, this);
+            m_Blackboard.AggressionSource = m_Aggression.Source;
+            m_Blackboard.AngerMeter = m_Aggression.Meter;
             m_Perception = new NpcPerception(transform, m_Definition);
             m_Audio = new NpcAudioPlayer(m_AudioSource, EnsureSource(ref m_FootstepSource, "Footsteps"), EnsureSource(ref m_VoiceSource, "Voice"));
+            m_PlayerTracker = new NpcPlayerTracker(m_Blackboard, m_Perception);
+            m_Passages = new NpcPassages(m_Blackboard, m_AnimatorDriver, m_Doorway, m_Climb, m_LinkWalk);
+            m_Pose = new NpcPose(transform, m_Agent);
+            m_LookAround = new NpcLookAround(this);
+            m_PlayerHold = new NpcPlayerHold(this, m_Blackboard, m_Pose, m_PlayerCapture, m_Animator);
+            m_BodyAim = new NpcBodyAimView(m_Blackboard, m_PlayerHold.IsClipPlaying);
 
             if (m_Appearance == null)
             {
@@ -344,6 +327,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             BindForm();
 
             m_StateMachine = new NpcStateMachine(m_Blackboard);
+            CreateClipActions();
             m_StateMachine.Register(new NpcIdleState());
             m_StateMachine.Register(new NpcObserveState());
             m_StateMachine.Register(new NpcPatrolState());
@@ -368,6 +352,18 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_StateMachine.Start(m_InitialState);
         }
 
+        // Всё, что бот играет одной анимацией от начала до конца: двери, бросок, убийство.
+        private void CreateClipActions()
+        {
+            var clipAction = new NpcClipAction(this, m_StateMachine, m_AnimatorDriver, m_Pose, m_Animator);
+            var stepPlanner = new NpcGrabStepPlanner(transform, m_Blackboard);
+            var clipPicker = new NpcKillClipPicker(this, m_Blackboard, m_PlayerHold, m_Animator);
+            m_Doors = new NpcDoorActions(this, m_Blackboard, m_StateMachine, m_Pose, clipAction);
+            m_GrabThrow = new NpcGrabThrow(this, m_Blackboard, m_PlayerHold, m_Pose, clipAction, stepPlanner, m_PlayerThrow);
+            m_PlayerKill = new NpcPlayerKill(this, m_Blackboard, m_PlayerHold, m_Pose, clipAction, clipPicker, m_Audio);
+            m_DeathReturn = new NpcDeathReturn(this, m_CheckpointService);
+        }
+
         private void OnEnable()
         {
             // Бот, выключенный на старте сцены (появляется по ходу сюжета), включился: заново выставить
@@ -382,7 +378,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 m_Blackboard.Zone = ResolveZone();
             }
 
-            m_AngerMeter?.SetStoryState(StorySignals.Current);
+            m_Aggression.Meter?.SetStoryState(StorySignals.Current);
             m_AnimatorDriver.Restart();
             m_StateMachine.Reenter();
         }
@@ -400,6 +396,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
 
             (m_Blackboard?.AggressionSource as IDisposable)?.Dispose();
+            m_BodyAim?.Dispose();
         }
 
         private IInfectionZone ResolveZone()
@@ -417,51 +414,13 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             return NpcZoneUtility.FindZoneAt(transform.position);
         }
 
-        private INpcAggressionSource CreateAggressionSource()
-        {
-            switch (m_Definition.AggressionMode)
-            {
-                case NpcAggressionMode.Manual:
-                    m_ManualAggressionSource = new ManualAggressionSource(m_Definition.StartsAggressive);
-                    return m_ManualAggressionSource;
-
-                case NpcAggressionMode.InfectionZoneLinked:
-                    if (m_Blackboard.Zone == null)
-                    {
-                        Debug.LogWarning($"{nameof(NpcController)} on '{name}': AggressionMode = InfectionZoneLinked, но зона бота не найдена " +
-                                         "(не задан m_InfectionZoneSource и бот не стоит в триггере зоны). Использую Fixed.", this);
-                        return new FixedAggressionSource(m_Definition.StartsAggressive);
-                    }
-
-                    return new InfectionZoneAggressionSource(m_Blackboard.Zone, m_Definition.InfectionAggressionThreshold);
-
-                case NpcAggressionMode.AngerMeter:
-                    m_AngerMeter = new AngerMeterAggressionSource(m_Definition, StorySignals.Current);
-                    return m_AngerMeter;
-
-                default:
-                    return new FixedAggressionSource(m_Definition.StartsAggressive);
-            }
-        }
-
         private AudioSource EnsureSource(ref AudioSource source, string objectName)
         {
-            if (source != null)
+            if (source == null)
             {
-                return source;
+                source = NpcAudioPlayer.CreateSource(transform, objectName, m_AudioSource, CurrentSounds);
             }
 
-            var profile = CurrentSounds;
-            var holder = new GameObject(objectName);
-            holder.transform.SetParent(transform, false);
-            holder.transform.localPosition = Vector3.up * 1f;
-            source = holder.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            source.spatialBlend = 1f;
-            source.rolloffMode = AudioRolloffMode.Linear;
-            source.minDistance = profile != null ? profile.MinDistance : 1f;
-            source.maxDistance = profile != null ? profile.MaxDistance : 20f;
-            source.outputAudioMixerGroup = m_AudioSource != null ? m_AudioSource.outputAudioMixerGroup : null;
             return source;
         }
 
@@ -479,14 +438,14 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 m_Blackboard.PlayerTransform = m_PlayerLocator?.PlayerTransform;
             }
 
-            UpdatePerception(deltaTime);
+            m_PlayerTracker.Tick(deltaTime);
 
             if (m_Blackboard.AttackCooldownTimer > 0f)
             {
                 m_Blackboard.AttackCooldownTimer -= deltaTime;
             }
 
-            m_AngerMeter?.Tick(m_Blackboard.CanSeePlayer, m_Blackboard.ZoneInfectionLevel, deltaTime);
+            m_Aggression.Meter?.Tick(m_Blackboard.CanSeePlayer, m_Blackboard.ZoneInfectionLevel, deltaTime);
 
             // В проёме бота ведёт анимация прохода, на связи перелезания - анимация перелезания, на обычной связи
             // (m_WalkNavMeshLinks) - он идёт сам; состояние поведения ждёт. С галочкой "Хватать сразу" игрок рядом и
@@ -498,99 +457,38 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
             else if (m_GrabAtOnce && CanGrabRightAway())
             {
-                FinishPassesToGrab();
+                m_Passages.FinishToGrab();
                 m_StateMachine.Tick(deltaTime);
             }
-            else if (m_Doorway.IsActive || m_UseDoorwayAnimations && m_Doorway.TryStart(m_Blackboard, CurrentAnimations, m_AnimatorDriver))
-            {
-                m_Doorway.Tick(m_Blackboard, deltaTime);
-            }
-            else if (m_Climb.IsActive || m_Climb.TryStart(m_Blackboard, CurrentAnimations as INpcClimbAnimations, m_AnimatorDriver))
-            {
-                m_Climb.Tick(m_Blackboard, m_AnimatorDriver, deltaTime);
-            }
-            else if (m_LinkWalk.IsActive || m_WalkNavMeshLinks && m_LinkWalk.TryStart(m_Blackboard))
-            {
-                m_LinkWalk.Tick(m_Blackboard, deltaTime);
-            }
-            else
+            else if (!m_Passages.TryTick(CurrentAnimations, m_UseDoorwayAnimations, m_WalkNavMeshLinks, deltaTime))
             {
                 m_StateMachine.Tick(deltaTime);
             }
 
-            UpdateLookAround(deltaTime);
+            m_LookAround.Tick(deltaTime);
 
-            if (m_FaceMoveDirection)
+            // В позе и в проёме бота ведут они сами.
+            if (m_FaceMoveDirection && !IsPosed && !m_Doorway.IsActive && !m_Climb.IsActive)
             {
-                FaceMoveDirection(deltaTime);
+                NpcNavigation.FaceVelocity(transform, m_Agent, deltaTime);
             }
 
-            m_CurrentSpeed = 0f;
-
-            // In a doorway the bot is moved by the doorway clip, not by the agent: no speed for the animator (steps: FootstepSpeed).
-            if (NpcNavigation.IsReady(m_Agent) && !m_Doorway.IsActive)
-            {
-                var velocity = m_Agent.velocity;
-                velocity.y = 0f;
-                m_CurrentSpeed = velocity.magnitude;
-            }
-
-            // Перед перелезанием агент стоит, бот сам доходит до начала связи: скорость для аниматора - его.
-            if (m_Climb.IsActive)
-            {
-                m_CurrentSpeed = m_Climb.MoveSpeed;
-            }
-            else if (m_LinkWalk.IsMoving)
-            {
-                m_CurrentSpeed = m_LinkWalk.MoveSpeed;
-            }
-            else
-            {
-                m_CurrentSpeed = m_Climb.SpeedAfterClimb(m_Agent, m_CurrentSpeed, deltaTime);
-            }
-
+            m_CurrentSpeed = m_Passages.GetSpeed(deltaTime);
             m_AnimatorDriver.Update(m_CurrentSpeed, m_StateMachine.CurrentStateId, m_Blackboard.IsAggressive, Anger);
             m_Audio.Tick(transform.position, FootstepSpeed, deltaTime);
-            UpdatePose(deltaTime);
-            UpdateHeadLook();
+            m_Pose.Tick(deltaTime);
+            m_BodyAim.UpdateHeadLook(m_StateMachine.CurrentStateId);
         }
 
         /// <summary>
-        /// Встать точно в точку (поза вне NavMesh: в ванне, на стуле, вплотную к раковине) - плавно, за PoseBlendSeconds.
+        /// Встать точно в точку (поза вне NavMesh: в ванне, на стуле, вплотную к раковине) - плавно, за NpcPose.BlendSeconds.
         /// Агент остаётся на ближайшем месте NavMesh и модель не двигает, пока поза не снята (<see cref="ClearPose"/>).
         /// </summary>
         public void SetPose(Transform point)
         {
-            if (point == null)
+            if (point != null)
             {
-                return;
-            }
-
-            SetPose(point.position, Quaternion.Euler(0f, point.eulerAngles.y, 0f), PoseBlendSeconds);
-        }
-
-        private void SetPose(Vector3 position, Quaternion rotation, float blendSeconds)
-        {
-            if (m_Agent != null)
-            {
-                m_Agent.updatePosition = false;
-                m_Agent.updateRotation = false;
-            }
-
-            m_IsPosed = true;
-            m_IsPoseReturning = false;
-            m_PoseFromPosition = transform.position;
-            m_PoseFromRotation = transform.rotation;
-            m_PoseToPosition = position;
-            m_PoseToRotation = rotation;
-            m_PoseBlendSeconds = blendSeconds;
-            m_PoseBlend = 0f;
-
-            // Без перехода - бот сразу стоит в точке.
-            if (blendSeconds <= 0f)
-            {
-                transform.SetPositionAndRotation(position, rotation);
-                m_PoseBlend = 1f;
+                m_Pose?.Set(point);
             }
         }
 
@@ -599,112 +497,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// </summary>
         public void ClearPose()
         {
-            if (!m_IsPosed || m_IsPoseReturning)
-            {
-                return;
-            }
-
-            // Агент всё это время стоял на ближайшем к точке месте NavMesh (а не за стеной) - туда и возвращаемся.
-            var target = transform.position;
-
-            if (m_Agent != null && NpcNavigation.IsReady(m_Agent))
-            {
-                target = m_Agent.nextPosition;
-            }
-            else if (NavMesh.SamplePosition(transform.position, out var hit, 2f, NavMesh.AllAreas))
-            {
-                target = hit.position;
-            }
-
-            m_IsPoseReturning = true;
-            m_PoseFromPosition = transform.position;
-            m_PoseFromRotation = transform.rotation;
-            m_PoseToPosition = target;
-            m_PoseToRotation = transform.rotation;
-            m_PoseBlendSeconds = PoseBlendSeconds;
-            m_PoseBlend = 0f;
-        }
-
-        /// <summary>
-        /// Лицом по ходу: тело поворачивается к скорости агента не быстрее его Angular Speed.
-        /// В позе и в проёме бота ведут они сами.
-        /// </summary>
-        private void FaceMoveDirection(float deltaTime)
-        {
-            if (!NpcNavigation.IsReady(m_Agent) || m_IsPosed || m_Doorway.IsActive || m_Climb.IsActive)
-            {
-                return;
-            }
-
-            m_Agent.updateRotation = false;
-            var velocity = m_Agent.velocity;
-            velocity.y = 0f;
-
-            if (velocity.sqrMagnitude < FaceMinSpeed * FaceMinSpeed)
-            {
-                return;
-            }
-
-            transform.rotation = Quaternion.RotateTowards(transform.rotation, Quaternion.LookRotation(velocity),
-                m_Agent.angularSpeed * deltaTime);
-        }
-
-        private void UpdatePose(float deltaTime)
-        {
-            if (!m_IsPosed || m_PoseBlend >= 1f && !m_IsPoseReturning)
-            {
-                return;
-            }
-
-            m_PoseBlend = Mathf.Min(1f, m_PoseBlend + deltaTime / Mathf.Max(0.01f, m_PoseBlendSeconds));
-            float t = Mathf.SmoothStep(0f, 1f, m_PoseBlend);
-            transform.SetPositionAndRotation(Vector3.Lerp(m_PoseFromPosition, m_PoseToPosition, t),
-                Quaternion.Slerp(m_PoseFromRotation, m_PoseToRotation, t));
-
-            if (!m_IsPoseReturning || m_PoseBlend < 1f)
-            {
-                return;
-            }
-
-            m_IsPosed = false;
-            m_IsPoseReturning = false;
-
-            if (m_Agent != null)
-            {
-                // Warp drops the agent's path: the bot may already have a new goal (MoveTo, search point) - keep it.
-                bool hadPath = m_Agent.isOnNavMesh && (m_Agent.hasPath || m_Agent.pathPending);
-                var destination = m_Agent.destination;
-
-                if (m_Agent.isOnNavMesh || NavMesh.SamplePosition(m_PoseToPosition, out _, 0.5f, m_Agent.areaMask))
-                {
-                    m_Agent.Warp(m_PoseToPosition);
-                }
-
-                m_Agent.updatePosition = true;
-                m_Agent.updateRotation = true;
-
-                if (hadPath && m_Agent.isOnNavMesh)
-                {
-                    m_Agent.SetDestination(destination);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Голова к игроку (MonsterHeadLook на модели), когда бот видит игрока и злость не ниже порога типа, а также
-        /// при шипении и рыке. Только для режима "Шкала злости" - у остальных ботов голову не трогаем.
-        /// </summary>
-        private void UpdateHeadLook()
-        {
-            if (m_HeadLook == null || m_AngerMeter == null)
-            {
-                return;
-            }
-
-            var state = m_StateMachine.CurrentStateId;
-            bool look = !m_IsKilling && (m_Blackboard.CanSeePlayer && Anger >= m_Definition.HeadLookAngerThreshold ||
-                                         state == NpcStateId.Threaten || state == NpcStateId.Roar);
-            m_HeadLook.Weight = look ? 1f : 0f;
+            m_Pose?.Clear();
         }
 
         /// <summary>
@@ -713,47 +506,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// </summary>
         public bool HasClearLineToPlayer()
         {
-            var player = m_Blackboard?.PlayerTransform;
-
-            if (player == null)
-            {
-                return false;
-            }
-
-            if (m_LinePlayer != player)
-            {
-                m_LinePlayer = player;
-                m_LinePlayerBody = player.GetComponent<CharacterController>();
-            }
-
-            Vector3 target = m_LinePlayerBody != null && m_LinePlayerBody.enabled
-                ? m_LinePlayerBody.bounds.center
-                : player.position + Vector3.up;
-            Vector3 chest = BodyPosition + Vector3.up * ((m_Agent != null ? m_Agent.height : 1.8f) * ChestHeightFraction);
-            Vector3 toTarget = target - chest;
-            float length = toTarget.magnitude;
-
-            if (length < 0.01f)
-            {
-                return true;
-            }
-
-            int count = Physics.RaycastNonAlloc(chest, toTarget / length, s_LineHits, length, Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore);
-
-            for (int i = 0; i < count; i++)
-            {
-                var hitTransform = s_LineHits[i].transform;
-
-                if (hitTransform.IsChildOf(transform) || hitTransform == player || hitTransform.IsChildOf(player))
-                {
-                    continue;
-                }
-
-                return false;
-            }
-
-            return true;
+            return m_PlayerTracker != null && m_PlayerTracker.HasClearLine();
         }
 
         // Галочка "Хватать сразу": бот в погоне, знает, где игрок, и может напасть (в досягаемости, по высоте, луч чист).
@@ -764,68 +517,18 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                    && NpcChaseState.CanAttack(m_Blackboard);
         }
 
-        private void FinishPassesToGrab()
-        {
-            if (!m_Doorway.IsActive && !m_Climb.IsActive && !m_LinkWalk.IsActive)
-            {
-                return;
-            }
-
-            LogDebug("игрок рядом - проход прерван, хватает");
-            m_Doorway.Finish(m_Blackboard);
-            m_Climb.Finish(m_Blackboard);
-            m_LinkWalk.Finish(m_Blackboard);
-        }
-
         // Игрок рядом с телом посреди перелезания: оно кончается там, где тело, и бот сразу нападает. NavMesh там нет - на время
         // атаки бот стоит в позе; атака кончилась (удар, промах) - поза снимается, и он возвращается к агенту, на ближний
         // конец связи.
         private void GrabFromClimb(float deltaTime)
         {
-            m_IsGrabbingOnSlope = m_Climb.IsToOtherFloor;
+            m_PlayerHold.IsOnSlope = m_Climb.IsToOtherFloor;
             m_Climb.FinishAtBody(m_Blackboard, m_AnimatorDriver);
             ChangeState(NpcStateId.Attack);
-            SetPose(transform.position, transform.rotation, 0f);
+            m_Pose.Set(transform.position, transform.rotation, 0f);
             // Убийство - в этом же кадре: иначе кадр бот стоял бы у игрока в позе после перелезания.
             m_StateMachine.Tick(deltaTime);
-            m_IsGrabbingOnSlope = false;
-        }
-
-        private void UpdatePerception(float deltaTime)
-        {
-            var player = m_Blackboard.PlayerTransform;
-
-            if (player == null)
-            {
-                m_Blackboard.CanSeePlayer = false;
-                m_Blackboard.DistanceToPlayer = float.MaxValue;
-                return;
-            }
-
-            bool canSee = m_Perception.CanSee(player, out float distance);
-            m_Blackboard.DistanceToPlayer = m_Climb.IsActive ? Vector3.Distance(BodyPosition, player.position) : distance;
-
-            if (canSee && !m_Blackboard.CanSeePlayer)
-            {
-                LogDebug("видит игрока");
-            }
-            else if (!canSee && m_Blackboard.CanSeePlayer)
-            {
-                LogDebug("потерял игрока из виду");
-            }
-
-            m_Blackboard.CanSeePlayer = canSee;
-
-            if (canSee)
-            {
-                m_Blackboard.LastKnownPlayerPosition = player.position;
-                m_Blackboard.HasLastKnownPlayerPosition = true;
-                m_Blackboard.TimeSincePlayerLastSeen = 0f;
-            }
-            else
-            {
-                m_Blackboard.TimeSincePlayerLastSeen += deltaTime;
-            }
+            m_PlayerHold.IsOnSlope = false;
         }
 
         private void OnStateChanged(NpcStateId from, NpcStateId to)
@@ -844,8 +547,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             // Команда пришла, пока бот проходил проём или перелезал: проход заканчивается сразу, там, где он стоит.
             if (from != to)
             {
-                m_Doorway.Finish(m_Blackboard);
-                m_Climb.Finish(m_Blackboard);
+                m_Passages.FinishClips();
             }
 
             // Связь перелезания "обратно только спокойным" - спокойному снова открыта.
@@ -854,10 +556,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 m_Climb.OpenWayBack(m_Blackboard);
             }
 
-            // Анимация убийства идёт, пока бот в действии (Perform); другая команда её заканчивает.
-            if (m_IsKilling && from == NpcStateId.Perform && to != NpcStateId.Perform)
+            // Анимация убийства и броска идёт, пока бот в действии (Perform); другая команда её заканчивает.
+            if (from == NpcStateId.Perform && to != NpcStateId.Perform)
             {
-                SetKilling(false);
+                m_PlayerHold.SetClipPlaying(false);
             }
 
             m_Audio?.OnStateChanged(to);
@@ -879,8 +581,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_AnimatorDriver.SetRunClipSpeed(animations is INpcRunAnimationSpeed run ? run.RunClipSpeed : 0f);
             m_AnimatorDriver.SetTransitionClips(animations is INpcTransitionAnimations transitions ? transitions.TransitionClips : null);
             m_Climb.Bind(m_Agent, animations as INpcClimbAnimations);
-            m_HeadLook = animator != null ? animator.GetComponentInChildren<MonsterHeadLook>(true) : null;
-            m_ReachAim = animator != null ? animator.GetComponentInChildren<MonsterReachAim>(true) : null;
+            m_BodyAim.Bind(animator);
             m_Audio?.SetProfile(CurrentSounds);
 
             if (m_StateMachine != null)
@@ -1018,27 +719,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return;
             }
 
-            if (m_ManualAggressionSource != null)
+            if (m_Aggression == null || !m_Aggression.TrySetAggressive(value))
             {
-                m_ManualAggressionSource.SetAggressive(value);
-                return;
+                Debug.LogWarning($"{nameof(NpcController)} on '{name}': SetAggressive вызван, но AggressionMode не Manual и не AngerMeter.", this);
             }
-
-            if (m_AngerMeter != null)
-            {
-                if (value)
-                {
-                    m_AngerMeter.Enrage();
-                }
-                else
-                {
-                    m_AngerMeter.CalmDown(false);
-                }
-
-                return;
-            }
-
-            Debug.LogWarning($"{nameof(NpcController)} on '{name}': SetAggressive вызван, но AggressionMode не Manual и не AngerMeter.", this);
         }
 
         public void SetAggressiveOn() => SetAggressive(true);
@@ -1055,13 +739,10 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return;
             }
 
-            if (m_AngerMeter == null)
+            if (m_Aggression == null || !m_Aggression.TryAddAnger(delta))
             {
                 Debug.LogWarning($"{nameof(NpcController)} on '{name}': AddAnger вызван, но AggressionMode не 'Шкала злости'.", this);
-                return;
             }
-
-            m_AngerMeter.AddAnger(delta);
         }
 
         /// <summary>
@@ -1140,14 +821,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return;
             }
 
-            if (m_Blackboard != null)
-            {
-                m_Doorway.Finish(m_Blackboard);
-                m_Climb.Finish(m_Blackboard);
-            }
-
-            m_IsPosed = false;
-            m_IsPoseReturning = false;
+            m_Passages?.FinishClips();
+            m_Pose?.Drop();
 
             if (m_Agent != null && m_Agent.isActiveAndEnabled)
             {
@@ -1222,31 +897,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
 
             PlayAction(actionKey, seconds, nextState);
-            m_LookAroundSerial = ActionSerial;
-            m_LookAroundRotation = Quaternion.Euler(0f, transform.eulerAngles.y, 0f);
-            m_LookAroundAngle = angle;
-            m_LookAroundPeriod = Mathf.Max(0.5f, period);
-            m_LookAroundTime = 0f;
+            m_LookAround.Start(angle, period);
             LogDebug($"осматривается {seconds:0.#} с");
-        }
-
-        private void UpdateLookAround(float deltaTime)
-        {
-            if (m_LookAroundSerial == 0)
-            {
-                return;
-            }
-
-            // Осмотр кончился или его перебила другая команда.
-            if (ActionSerial != m_LookAroundSerial || CurrentState != NpcStateId.Perform)
-            {
-                m_LookAroundSerial = 0;
-                return;
-            }
-
-            m_LookAroundTime += deltaTime;
-            float yaw = m_LookAroundAngle * Mathf.Sin(m_LookAroundTime * 2f * Mathf.PI / m_LookAroundPeriod);
-            transform.rotation = m_LookAroundRotation * Quaternion.Euler(0f, yaw, 0f);
         }
 
         /// <summary>
@@ -1265,79 +917,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
             var clip = CurrentAnimations is INpcDoorBreakAnimation animations ? animations.DoorBreak : default;
 
-            if (!clip.IsSet)
-            {
-                Debug.LogWarning($"[NPC] {name}: в профиле нет анимации 'Выбить дверь с разбега' - дверь '{door.name}' не выбить.", this);
-                return false;
-            }
-
-            var breakable = door.GetComponentInChildren<IBreakableDoor>(true) ?? door.GetComponentInParent<IBreakableDoor>(true);
-
-            if (breakable == null)
-            {
-                Debug.LogWarning($"[NPC] {name}: у '{door.name}' нет выбиваемой двери (IBreakableDoor) - анимация без двери.", this);
-            }
-            else if (breakable.IsBroken.CurrentValue)
-            {
-                ActionSerial++;
-                NotifyActionFinished();
-                LogDebug($"дверь '{door.name}' уже выбита - не выбивает");
-                return true;
-            }
-
-            var direction = door.position - transform.position;
-            direction.y = 0f;
-            direction = direction.sqrMagnitude > 0.0001f ? direction.normalized : transform.forward;
-            var start = door.position - direction * clip.StartDistance;
-            start.y = transform.position.y;
-            var startRotation = Quaternion.LookRotation(direction);
-
-            // Бот уже стоит почти в начале (дошёл до точки перед дверью): доезжает до него плавно, без скачка в первом кадре.
-            float startBlend = IsNearPose(start, startRotation) ? PoseBlendSeconds : 0f;
-
-            PlayAction(clip.AnimatorState, 0f, NpcStateId.Perform);
-            SetPose(start, startRotation, startBlend);
-            PlayClipFromStart(clip.AnimatorState);
-            LogDebug($"выбивает дверь '{door.name}' с разбега {clip.StartDistance:0.##} м");
-            BreakDoorAsync(clip, breakable, ActionSerial).Forget();
-            return true;
-        }
-
-        private async UniTaskVoid BreakDoorAsync(NpcDoorBreakClip clip, IBreakableDoor door, int serial)
-        {
-            var timer = KillClipTimer(clip.AnimatorState);
-            var token = destroyCancellationToken;
-            await UniTask.WaitUntil(() => IsClipInterrupted(serial) || timer() >= clip.BreakTime, cancellationToken: token);
-
-            if (IsClipInterrupted(serial))
-            {
-                return;
-            }
-
-            if (door != null && !(door is UnityEngine.Object doorObject && doorObject == null) && !door.IsBroken.CurrentValue)
-            {
-                door.Break();
-            }
-
-            DoorBreakCount++;
-            LogDebug("дверь выбита");
-            await UniTask.WaitUntil(() => IsClipInterrupted(serial) || timer() >= clip.Duration, cancellationToken: token);
-
-            if (!IsClipInterrupted(serial))
-            {
-                FinishClip(clip.EndOffset, clip.ExitState);
-            }
-        }
-
-        /// <summary>
-        /// Бот стоит не дальше NearPoseDistance и повёрнут не больше чем на NearPoseDegrees от этой позы.
-        /// </summary>
-        private bool IsNearPose(Vector3 position, Quaternion rotation)
-        {
-            var offset = position - transform.position;
-            offset.y = 0f;
-            float yaw = Mathf.Abs(Mathf.DeltaAngle(transform.eulerAngles.y, rotation.eulerAngles.y));
-            return offset.magnitude <= NearPoseDistance && yaw <= NearPoseDegrees;
+            return m_Doors.Break(door, clip);
         }
 
         /// <summary>
@@ -1362,58 +942,15 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
 
             var clip = CurrentAnimations is INpcDoorSlamAnimation animations ? animations.DoorSlam : default;
-            bool isSeated = m_Blackboard != null && CurrentState == NpcStateId.Patrol && m_IsPosed && !m_IsPoseReturning;
 
-            if (!isSeated || !clip.IsSet || !door.IsOpen.CurrentValue ||
-                IsCommandLocked(nameof(SlamDoorShut)))
+            if (m_Doors == null || !m_Doors.CanSlam(door, clip) || IsCommandLocked(nameof(SlamDoorShut)))
             {
                 door.SlamShutAndLock();
                 LogDebug($"дверь '{door.name}' захлопнута сразу");
                 return;
             }
 
-            var position = transform.position;
-            var rotation = transform.rotation;
-
-            // Анимация - с первого кадра, переходом из той, что сейчас (он ест или пьёт, руки где угодно), как у других
-            // действий: без рывка рук и головы. Корень и место те же - сидит.
-            PlayAction(clip.AnimatorState, 0f, NpcStateId.Perform);
-            SetPose(position, rotation, 0f);
-            LogDebug($"тянется захлопнуть дверь '{door.name}'");
-            SlamDoorAsync(clip, door, ActionSerial).Forget();
-        }
-
-        private async UniTaskVoid SlamDoorAsync(NpcDoorSlamClip clip, InteractionDoor door, int serial)
-        {
-            var timer = KillClipTimer(clip.AnimatorState);
-            var token = destroyCancellationToken;
-            await UniTask.WaitUntil(() => IsClipInterrupted(serial) || timer() >= clip.SlamTime, cancellationToken: token);
-
-            // Дверь захлопывается и тогда, когда анимацию перебили: сюжет ждёт закрытую дверь.
-            if (door != null)
-            {
-                door.SlamShutAndLock();
-            }
-
-            LogDebug("дверь захлопнута");
-
-            if (IsClipInterrupted(serial))
-            {
-                return;
-            }
-
-            await UniTask.WaitUntil(() => IsClipInterrupted(serial) || timer() >= clip.Duration, cancellationToken: token);
-
-            if (IsClipInterrupted(serial))
-            {
-                return;
-            }
-
-            // Анимация кончилась в позе, с которой началась: бот снова занят своими делами на ближайшей точке маршрута,
-            // злость не сбрасывается.
-            NotifyActionFinished();
-            m_Blackboard.PatrolResumeNearest = true;
-            ChangeState(m_Blackboard.CalmState);
+            m_Doors.Slam(door, clip);
         }
 
         /// <summary>
@@ -1425,7 +962,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// throwPoint задан - бот хватает игрока с места, без переноса. Точка задаёт только направление броска (её синяя
         /// ось) и полосу, на которую бот, если нужно, шагает. Бот сразу поворачивается по направлению броска (в начале
         /// анимации тело стоит к игроку спиной и само разворачивается, поэтому поворот опоры не виден) и в шагах
-        /// разворота делает не больше одного шага (<see cref="PlanGrabStep"/>). Вид и тело игрока плавно переезжают от
+        /// разворота делает не больше одного шага (<see cref="NpcGrabStepPlanner"/>). Вид и тело игрока плавно переезжают от
         /// того места, где он стоял, к месту игрока в анимации (кость глаз в кадре 0) и приходят туда к GrabTime, когда
         /// руки берут его. Пока бот шагает, держит и бросает, его коллайдеры не толкают тело игрока.
         /// </summary>
@@ -1436,289 +973,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return false;
             }
 
-            var profile = CurrentAnimations;
-            var clip = profile is INpcThrowAnimation animations ? animations.Throw : default;
-            var eye = profile != null && m_Animator != null ? FindChild(m_Animator.transform, profile.KillEyeBone) : null;
-
-            if (!clip.IsSet || eye == null || m_Blackboard.PlayerTransform == null || PlayerCapture == null || PlayerThrow == null ||
-                IsPlayerCaptured)
-            {
-                Debug.LogWarning($"[NPC] {name}: схватить и бросить нельзя (анимация в профиле: {clip.IsSet}, кость глаз: {eye != null}, " +
-                                 $"поимка: {PlayerCapture != null}, бросок игрока: {PlayerThrow != null}, игрок уже схвачен: {IsPlayerCaptured}).", this);
-                return false;
-            }
-
-            PlayerCapture.Capture(transform);
-            PlayAction(clip.AnimatorState, 0f, NpcStateId.Perform);
-            SetKilling(true);
-
-            if (throwPoint == null)
-            {
-                SnapToPlayer(clip.Distance);
-                PlayClipFromStart(clip.AnimatorState);
-                PlayerCapture.AttachView(eye);
-                LogDebug($"схватил игрока '{clip.AnimatorState}'");
-                ThrowAsync(clip, eye, Vector3.zero, ActionSerial).Forget();
-                return true;
-            }
-
-            // С места: опора сразу по направлению броска, положение - прежнее (шаг - позже, в шагах разворота).
-            SetPose(transform.position, Quaternion.Euler(0f, throwPoint.eulerAngles.y, 0f), 0f);
-            PlayClipFromStart(clip.AnimatorState);
-            var step = PlanGrabStep(clip, eye, throwPoint, out string stepReport);
-            SetPlayerCollisionIgnored(true);
-            PlayerCapture.AttachView(eye, clip.GrabTime);
-            LogDebug($"схватил игрока '{clip.AnimatorState}' с места, бросает по точке '{throwPoint.name}': {stepReport}");
-            ThrowAsync(clip, eye, step, ActionSerial).Forget();
-            return true;
-        }
-
-        /// <summary>
-        /// Единственный шаг бота, когда он хватает игрока с места (м, в мире; ноль - не шагает). Не длиннее
-        /// clip.StepLength и не уходит с NavMesh:
-        ///  - вбок, на полосу броска (линия через throwPoint по её направлению) - только если бросок с места упрётся в стену
-        ///    или мебель (<see cref="HasRoomForThrow"/>);
-        ///  - вперёд, к игроку - только если иначе игрока пришлось бы подтягивать дальше clip.StepFromDistance; на сколько
-        ///    хватит остатка шага.
-        /// Анимация уже стоит в кадре 0 (по кости глаз - где игрок в анимации).
-        /// </summary>
-        private Vector3 PlanGrabStep(NpcThrowClip clip, Transform eye, Transform throwPoint, out string report)
-        {
-            var position = transform.position;
-            var rotation = transform.rotation;
-            var forward = rotation * Vector3.forward;
-            var eyeOffset = Quaternion.Inverse(rotation) * (eye.position - position);
-            var step = Vector3.zero;
-
-            bool hasRoom = HasRoomForThrow(position, rotation, clip, eyeOffset.y, out float free);
-            report = hasRoom ? "бросок с места свободен" : $"бросок с места упрётся через {free:F2} м";
-
-            if (clip.StepLength <= 0f)
-            {
-                report += ", шаг выключен (StepLength 0)";
-                return step;
-            }
-
-            if (!hasRoom)
-            {
-                var lane = throwPoint.position + forward * Vector3.Dot(position - throwPoint.position, forward);
-                var side = lane - position;
-                side.y = 0f;
-                step = Vector3.ClampMagnitude(side, clip.StepLength);
-            }
-
-            var player = m_Blackboard.PlayerTransform;
-            var pull = player.position - (position + step + rotation * eyeOffset);
-            pull.y = 0f;
-            float along = Vector3.Dot(pull, forward);
-
-            if (pull.magnitude > clip.StepFromDistance && along > 0f)
-            {
-                float rest = Mathf.Sqrt(Mathf.Max(0f, clip.StepLength * clip.StepLength - step.sqrMagnitude));
-                step += forward * Mathf.Min(along, rest);
-            }
-
-            if (step.sqrMagnitude > 0.0001f && m_Agent != null)
-            {
-                var filter = new NavMeshQueryFilter { agentTypeID = m_Agent.agentTypeID, areaMask = m_Agent.areaMask };
-
-                if (NavMesh.SamplePosition(position, out var from, 0.5f, filter) &&
-                    NavMesh.Raycast(from.position, from.position + step, out var hit, filter))
-                {
-                    step = hit.position - from.position;
-                    report += ", шаг укорочен краем NavMesh";
-                }
-            }
-
-            step.y = 0f;
-            pull = player.position - (position + step + rotation * eyeOffset);
-            pull.y = 0f;
-            report += $", шаг {step.magnitude:F2} м, игрока подтягивает на {pull.magnitude:F2} м";
-            return step;
-        }
-
-        /// <summary>
-        /// Хватит ли места броску из этой позиции: тело игрока (капсула радиуса его CharacterController от пола до глаз,
-        /// eyeHeight - высота глаз игрока в анимации) от места, где его отпускают (clip.ReleaseEye), летит по направлению
-        /// броска столько, сколько длится полёт до пола (по ReleaseEye, ReleaseVelocity и тяготению). Мешает любая стена или
-        /// мебель, кроме самого бота и игрока. free - сколько метров по полу свободно.
-        /// </summary>
-        private bool HasRoomForThrow(Vector3 position, Quaternion rotation, NpcThrowClip clip, float eyeHeight, out float free)
-        {
-            var player = m_Blackboard.PlayerTransform;
-            var body = player.GetComponent<CharacterController>();
-            float radius = body != null ? body.radius : KillSpaceRadius;
-            float gravity = Physics.gravity.y < -0.01f ? -Physics.gravity.y : 9.81f;
-            float feet = Mathf.Max(0f, clip.ReleaseEye.y - eyeHeight);
-            float lift = clip.ReleaseVelocity.y;
-            float time = (lift + Mathf.Sqrt(lift * lift + 2f * gravity * feet)) / gravity;
-            var velocity = rotation * clip.ReleaseVelocity;
-            velocity.y = 0f;
-            float length = velocity.magnitude * time;
-            free = length;
-
-            if (length <= 0.01f)
-            {
-                return true;
-            }
-
-            var start = position + rotation * new Vector3(clip.ReleaseEye.x, 0f, clip.ReleaseEye.z);
-            var bottom = start + Vector3.up * (radius + ThrowFloorClearance);
-            var top = start + Vector3.up * Mathf.Max(radius + ThrowFloorClearance, eyeHeight);
-            var hits = Physics.CapsuleCastAll(bottom, top, radius, velocity.normalized, length, Physics.DefaultRaycastLayers,
-                QueryTriggerInteraction.Ignore);
-            bool hasRoom = true;
-
-            foreach (var hit in hits)
-            {
-                if (hit.collider.transform.IsChildOf(transform) || hit.collider.transform.IsChildOf(player))
-                {
-                    continue;
-                }
-
-                hasRoom = false;
-                free = Mathf.Min(free, hit.distance);
-            }
-
-            return hasRoom;
-        }
-
-        /// <summary>
-        /// Коллайдеры бота и тело игрока (CharacterController) не сталкиваются: пока бот шагает, держит и бросает игрока,
-        /// его капсула не выталкивает игрока (например, сквозь стену). Возвращается в момент броска или если бросок прервали.
-        /// </summary>
-        private void SetPlayerCollisionIgnored(bool isIgnored)
-        {
-            var player = m_Blackboard?.PlayerTransform;
-            var body = player != null ? player.GetComponent<CharacterController>() : null;
-
-            if (body == null)
-            {
-                return;
-            }
-
-            foreach (var own in GetComponentsInChildren<Collider>(true))
-            {
-                if (own != null && own != body)
-                {
-                    Physics.IgnoreCollision(body, own, isIgnored);
-                }
-            }
-        }
-
-        private async UniTaskVoid ThrowAsync(NpcThrowClip clip, Transform eye, Vector3 step, int serial)
-        {
-            var timer = KillClipTimer(clip.AnimatorState);
-            var token = destroyCancellationToken;
-
-            // Свой единственный шаг бот делает в шагах разворота анимации - плавно, без скачка.
-            if (step.sqrMagnitude > 0f)
-            {
-                await UniTask.WaitUntil(() => IsClipInterrupted(serial) || timer() >= clip.StepTime.x, cancellationToken: token);
-
-                if (!IsClipInterrupted(serial))
-                {
-                    SetPose(transform.position + step, transform.rotation, Mathf.Max(0.01f, clip.StepTime.y - clip.StepTime.x));
-                }
-            }
-
-            await UniTask.WaitUntil(() => IsClipInterrupted(serial) || timer() >= clip.ReleaseTime, cancellationToken: token);
-
-            if (IsClipInterrupted(serial))
-            {
-                // Другая команда перебила бросок - игрока отпускаем, иначе он так и остался бы без управления.
-                SetKilling(false);
-                SetPlayerCollisionIgnored(false);
-                PlayerCapture?.Release();
-                LogDebug("бросок прерван другой командой - игрок отпущен");
-                return;
-            }
-
-            // Анимация есть в аниматоре - глаза игрока там, где их держит кость; нет - по данным профиля.
-            var animator = m_AnimatorDriver.Animator;
-            bool isClipPlaying = animator != null && animator.isActiveAndEnabled && animator.GetCurrentAnimatorStateInfo(0).IsName(clip.AnimatorState);
-            var eyePosition = isClipPlaying ? eye.position : transform.position + transform.rotation * clip.ReleaseEye;
-            var eyeRotation = isClipPlaying ? eye.rotation : Quaternion.LookRotation(transform.position + Vector3.up * m_Definition.EyeHeight - eyePosition);
-            var velocity = transform.rotation * clip.ReleaseVelocity;
-
-            PlayerCapture.Release();
-            PlayerThrow.Throw(eyePosition, eyeRotation, velocity, transform);
-            // Тело игрока уже перенесено к глазам (перед ботом) - столкновения с ним снова как обычно.
-            SetPlayerCollisionIgnored(false);
-            ThrowCount++;
-            LogDebug($"бросил игрока: глаза {eyePosition}, скорость {velocity}" + (isClipPlaying ? string.Empty : " (по данным профиля: анимации нет в аниматоре)"));
-
-            await UniTask.WaitUntil(() => IsClipInterrupted(serial) || timer() >= clip.Duration, cancellationToken: token);
-
-            if (!IsClipInterrupted(serial))
-            {
-                FinishClip(clip.EndOffset, clip.ExitState);
-            }
-        }
-
-        /// <summary>Действие с этим номером перебила другая команда (новое действие или другое состояние).</summary>
-        private bool IsClipInterrupted(int serial)
-        {
-            return ActionSerial != serial || CurrentState != NpcStateId.Perform;
-        }
-
-        /// <summary>Анимация с первого кадра без перехода - если такое состояние есть в аниматоре.</summary>
-        private void PlayClipFromStart(string animatorState)
-        {
-            var animator = m_AnimatorDriver.Animator;
-
-            if (animator != null && animator.HasState(0, Animator.StringToHash(animatorState)))
-            {
-                PlayKillClipFromStart(animatorState);
-            }
-            else
-            {
-                Debug.LogWarning($"[NPC] {name}: в аниматоре нет состояния '{animatorState}' - бот стоит без этой анимации.", this);
-            }
-        }
-
-        /// <summary>
-        /// Анимация, в которой бот сам уходит вперёд (выбить дверь, бросок), кончилась: бот сразу встаёт туда, где его
-        /// оставила анимация, аниматор - в exitState без перехода (иначе тело на миг уехало бы дальше), агент снова водит
-        /// бота. Дальше бот стоит (Idle) и ждёт команды.
-        /// </summary>
-        private void FinishClip(Vector2 endOffset, string exitState)
-        {
-            var rotation = transform.rotation;
-            var end = transform.position + rotation * new Vector3(endOffset.x, 0f, endOffset.y);
-
-            if (m_Agent != null)
-            {
-                var filter = new NavMeshQueryFilter { agentTypeID = m_Agent.agentTypeID, areaMask = m_Agent.areaMask };
-
-                if (NavMesh.SamplePosition(end, out var hit, 1f, filter))
-                {
-                    end = hit.position;
-                }
-            }
-
-            m_IsPosed = false;
-            m_IsPoseReturning = false;
-
-            if (m_Agent != null && m_Agent.isActiveAndEnabled)
-            {
-                m_Agent.updatePosition = true;
-                m_Agent.updateRotation = true;
-                m_Agent.Warp(end);
-            }
-
-            transform.SetPositionAndRotation(end, rotation);
-            NotifyActionFinished();
-            ChangeState(NpcStateId.Idle);
-
-            var animator = m_AnimatorDriver.Animator;
-
-            if (!string.IsNullOrEmpty(exitState) && animator != null && animator.isActiveAndEnabled &&
-                animator.HasState(0, Animator.StringToHash(exitState)))
-            {
-                animator.Play(exitState, 0, 0f);
-                animator.Update(0f);
-            }
+            return m_GrabThrow.TryStart(throwPoint, CurrentAnimations);
         }
 
         /// <summary>Сменить облик (NpcAppearance) - например мимик превращается в монстра.</summary>
@@ -1803,8 +1058,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_Blackboard.PatrolResumeNearest = true;
             // Связь перелезания "обратно только спокойным" открывается до входа в спокойное состояние: его путь - уже через неё.
             m_Climb.OpenWayBack(m_Blackboard);
-            m_AngerMeter?.CalmDown(m_Definition.KeepAngerAfterChase);
-            LogDebug("возвращается к спокойному поведению" + (m_AngerMeter != null ? $" (злость {Anger:P0})" : string.Empty));
+            m_Aggression.CalmDownAfterChase();
+            LogDebug("возвращается к спокойному поведению" + (m_Aggression.Meter != null ? $" (злость {Anger:P0})" : string.Empty));
         }
 
         /// <summary>Как этот бот сейчас открывает двери (по облику, иначе по настройкам типа).</summary>
@@ -1850,10 +1105,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// </summary>
         public void TrackReachAim()
         {
-            if (m_ReachAim != null)
-            {
-                m_ReachAim.Track(transform, m_Blackboard.PlayerTransform);
-            }
+            m_BodyAim?.TrackReach();
         }
 
         /// <summary>
@@ -1862,19 +1114,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// </summary>
         public void ReleaseReachAim(float duration = 0f)
         {
-            if (m_ReachAim == null)
-            {
-                return;
-            }
-
-            if (duration > 0f)
-            {
-                m_ReachAim.Release(duration);
-            }
-            else
-            {
-                m_ReachAim.Release();
-            }
+            m_BodyAim?.ReleaseReach(duration);
         }
 
         /// <summary>
@@ -1890,13 +1130,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return false;
             }
 
-            var offset = Quaternion.Inverse(transform.rotation) * (player.position - transform.position);
-
-            if (m_ReachAim != null)
-            {
-                offset = m_ReachAim.ToReachSpace(offset);
-            }
-
+            var offset = m_BodyAim.ToReachSpace(Quaternion.Inverse(transform.rotation) * (player.position - transform.position));
             var zone = m_Definition.ReachZone;
             return offset.z > 0f && offset.z <= zone.y && Mathf.Abs(offset.x) <= zone.x
                    && Mathf.Abs(offset.y) <= m_Definition.ReachHeightTolerance;
@@ -1922,26 +1156,13 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// </summary>
         public bool TryCapturePlayerOnHit()
         {
-            if (!m_CapturePlayerOnHit || m_Definition.AttackKind != NpcAttackKind.Hit || IsPlayerCaptured)
-            {
-                return false;
-            }
-
-            if (PlayerCapture == null)
-            {
-                Debug.LogWarning($"[NPC] {name}: у игрока нет PlayerCaptureController - управление перед ударом не отобрано.", this);
-                return false;
-            }
-
-            PlayerCapture.Capture(transform);
-            LogDebug("схватил игрока перед ударом");
-            return true;
+            return m_CapturePlayerOnHit && m_Definition.AttackKind == NpcAttackKind.Hit && m_PlayerHold.TryCaptureBeforeHit();
         }
 
         /// <summary>Бота перебили до удара - отпустить игрока, схваченного в начале удара.</summary>
         public void ReleaseCapturedPlayer()
         {
-            PlayerCapture?.Release();
+            m_PlayerHold.Release();
             LogDebug("удара не было - отпустил игрока");
         }
 
@@ -1959,423 +1180,35 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// <param name="isSeated">Убийство не вставая (<see cref="KillInReach"/>): бот остаётся на месте, игрока подтягивает к нему.</param>
         private void RaisePlayerKilled(bool isSeated = false)
         {
-            KillCount++;
-            LogDebug("убил игрока");
-
-            NpcKillClip killClip = default;
-            Transform killEye = null;
-            bool hasKillClip = m_CapturePlayerOnKill && PlayerCapture != null
-                               && (isSeated ? TryGetReachKillClip(out killClip, out killEye) : TryGetKillClip(out killClip, out killEye));
-            // Действие убийства снимает позу на точке - бот, убивающий не вставая, сразу встаёт в неё обратно.
-            var seatedPosition = transform.position;
-            var seatedRotation = transform.rotation;
-
-            if (m_CapturePlayerOnKill)
-            {
-                if (PlayerCapture != null)
-                {
-                    PlayerCapture.Capture(transform);
-                }
-                else
-                {
-                    Debug.LogWarning($"[NPC] {name}: у игрока нет PlayerCaptureController - управление при поимке не отобрано.", this);
-                }
-            }
+            var kill = m_PlayerKill.Begin(isSeated, m_CapturePlayerOnKill, CurrentAnimations, m_KillAnimations);
 
             StorySignals.Raise(m_PlayerCaughtSignal);
             StorySignals.Raise(m_PlayerKilledSignal);
             m_OnPlayerKilled?.Invoke();
             PlayerKilled?.Invoke();
 
-            if (hasKillClip && isSeated)
-            {
-                // Не вставая: бот не двигается, анимация - плавным переходом из "тянет руки", вид игрока за
-                // ReachPullDuration переезжает в его глаза в ней, тело - под них.
-                PlayAction(killClip.AnimatorState, 0f, NpcStateId.Perform);
-                PlayKillSound(killClip);
-                SetKilling(true);
-                SetPose(seatedPosition, seatedRotation, 0f);
-                PlayerCapture.AttachView(killEye, m_Definition.ReachPullDuration);
-                LogDebug($"убийство не вставая '{killClip.AnimatorState}'");
-            }
-            else if (hasKillClip)
-            {
-                // Убийство от первого лица, как на витрине: в этот же кадр бот стоит перед игроком лицом к нему, анимация
-                // идёт с первого кадра без перехода, камера игрока - сразу в его глазах в ней.
-                PlayAction(killClip.AnimatorState, 0f, NpcStateId.Perform);
-                PlayKillSound(killClip);
-                SetKilling(true);
-                SnapToPlayer(killClip.Distance);
-                PlayKillClipFromStart(killClip.AnimatorState);
-                PlayerCapture.AttachView(killEye);
-                LogDebug($"убийство '{killClip.AnimatorState}'");
-            }
-
-            if (hasKillClip)
-            {
-                if ((killClip.Darkness != null && killClip.Darkness.length > 0) || (killClip.Vignette != null && killClip.Vignette.length > 0))
-                {
-                    // Затемнение и виньетка по ходу анимации (игрок задыхается) - до затемнения перед возвратом к сохранению.
-                    float until = killClip.FadeAt > 0f ? killClip.FadeAt : killClip.Duration;
-                    NpcScreenFade.PlayDarknessAsync(killClip.Darkness, killClip.Vignette, until, KillClipTimer(killClip.AnimatorState),
-                        destroyCancellationToken).Forget();
-                }
-            }
-            else
-            {
-                // Поедание: бот стоит над игроком с действием 'Kill', пока не придёт другая команда (или перезагрузка).
-                PlayAction("Kill", 0f, NpcStateId.Perform);
-
-                if (isSeated)
-                {
-                    SetPose(seatedPosition, seatedRotation, 0f);
-                }
-            }
+            m_PlayerKill.Play(kill);
 
             if (m_ReturnToLastSaveOnKill)
             {
-                // Дальше загрузка сохранения: до неё бот не выполняет команд (граф, сюжет, триггеры).
-                m_IsAwaitingReload = true;
-                DeathSequenceAsync(hasKillClip ? killClip.FadeAt : m_ReturnToLastSaveDelay).Forget();
+                ReturnToLastSaveAsync(kill.HasClip ? kill.Clip.FadeAt : m_ReturnToLastSaveDelay).Forget();
             }
 
             if (m_CalmDownAfterKillDelay > 0f)
             {
-                CalmDownAfterKillAsync(KillCount).Forget();
+                m_PlayerKill.CalmDownAsync(m_CalmDownAfterKillDelay).Forget();
             }
         }
 
-        private async UniTaskVoid CalmDownAfterKillAsync(int killNumber)
+        // До загрузки сохранения бот не выполняет команд (граф, сюжет, триггеры); загрузки не будет - снова слушает их.
+        private async UniTaskVoid ReturnToLastSaveAsync(float delay)
         {
-            await UniTask.Delay(TimeSpan.FromSeconds(m_CalmDownAfterKillDelay), cancellationToken: destroyCancellationToken);
+            m_IsAwaitingReload = true;
 
-            // Пока бот "ел", сюжет мог дать ему другую команду - тогда её не перебиваем.
-            bool isEating = CurrentState == NpcStateId.Perform && (m_Blackboard.PerformKey == "Kill" || m_IsKilling);
-            bool isStillAfterThisKill = KillCount == killNumber
-                                        && (isEating || CurrentState == NpcStateId.Idle || CurrentState == NpcStateId.Attack);
-
-            if (isActiveAndEnabled && isStillAfterThisKill)
+            if (!await m_DeathReturn.ReturnAsync(delay, m_KillFadeDuration, m_ReloadSceneWithoutSave))
             {
-                LoseInterest();
-            }
-        }
-
-        /// <summary>
-        /// Смерть игрока: поедание -> затемнение экрана -> возврат к последнему сохранению
-        /// (без ядра игры с сохранениями - перезагрузка сцены).
-        /// </summary>
-        /// <summary>
-        /// Анимация убийства из профиля (случайная из отмеченных в m_KillAnimations) и кость глаз игрока в скелете бота.
-        /// False - подходящих анимаций нет или в скелете нет такой кости (тогда убийство как раньше).
-        /// </summary>
-        private bool TryGetKillClip(out NpcKillClip clip, out Transform eye)
-        {
-            clip = default;
-            eye = null;
-            var profile = CurrentAnimations;
-
-            if (profile == null || m_Animator == null || !profile.HasKillClips)
-            {
-                return false;
-            }
-
-            if (!profile.TryGetRandomKillClip(FitsKill, out clip) && !TryGetRoomiestKillClip(profile, out clip))
-            {
-                return false;
-            }
-
-            eye = FindChild(m_Animator.transform, profile.KillEyeBone);
-
-            if (eye == null)
-            {
-                Debug.LogWarning($"[NPC] {name}: в скелете нет кости '{profile.KillEyeBone}' - убийство без анимации от первого лица.", this);
-            }
-
-            return eye != null;
-        }
-
-        /// <summary>
-        /// Анимация убийства не вставая из профиля (INpcReachKillAnimation) и кость глаз игрока в скелете бота.
-        /// False - анимации нет, она выключена в профиле или в скелете нет такой кости.
-        /// </summary>
-        private bool TryGetReachKillClip(out NpcKillClip clip, out Transform eye)
-        {
-            clip = default;
-            eye = null;
-            var profile = CurrentAnimations;
-            var reachKill = profile is INpcReachKillAnimation animations ? animations.ReachKill : default;
-
-            if (m_Animator == null || !reachKill.IsUsed)
-            {
-                return false;
-            }
-
-            clip = reachKill;
-            eye = FindChild(m_Animator.transform, profile.KillEyeBone);
-
-            if (eye == null)
-            {
-                Debug.LogWarning($"[NPC] {name}: в скелете нет кости '{profile.KillEyeBone}' - убийство не вставая без анимации.", this);
-            }
-
-            return eye != null;
-        }
-
-        /// <summary>
-        /// Время анимации убийства (с от её начала): пока аниматор в её состоянии - по нему (затемнение идёт ровно с
-        /// картинкой, даже если кадр подвис); до входа в состояние и после выхода из него - по часам с момента поимки.
-        /// </summary>
-        private Func<float> KillClipTimer(string state)
-        {
-            float startTime = Time.time;
-
-            return () =>
-            {
-                if (m_Animator != null)
-                {
-                    var info = m_Animator.GetCurrentAnimatorStateInfo(0);
-
-                    if (info.IsName(state))
-                    {
-                        return info.normalizedTime * info.length;
-                    }
-                }
-
-                return Time.time - startTime;
-            };
-        }
-
-        /// <summary>
-        /// Анимация убийства подходит: отмечена в инспекторе (ничего не отмечено - подходит любая) и ей хватает места.
-        /// </summary>
-        private bool FitsKill(NpcKillClip clip)
-        {
-            return IsKillAnimationChosen(clip.AnimatorState) && HasRoomForKill(clip, out _);
-        }
-
-        /// <summary>
-        /// Ни одной отмеченной анимации убийства не хватает места - берётся та, где места больше всего: путь головы игрока
-        /// заходит за стену или мебель меньше всех. False - отмеченных анимаций в профиле нет (или они там выключены).
-        /// </summary>
-        private bool TryGetRoomiestKillClip(NpcAnimationProfileSO profile, out NpcKillClip clip)
-        {
-            clip = default;
-            bool isFound = false;
-            float bestShortage = float.MaxValue;
-            string report = string.Empty;
-
-            foreach (var candidate in profile.KillClips)
-            {
-                if (!candidate.IsUsed || !IsKillAnimationChosen(candidate.AnimatorState))
-                {
-                    continue;
-                }
-
-                HasRoomForKill(candidate, out float shortage);
-                report += $" '{candidate.AnimatorState}' {shortage:F2} м;";
-
-                if (shortage < bestShortage)
-                {
-                    bestShortage = shortage;
-                    clip = candidate;
-                    isFound = true;
-                }
-            }
-
-            if (isFound)
-            {
-                Debug.Log($"[NPC] {name}: ни одной анимации убийства не хватает места - выбрана '{clip.AnimatorState}', у неё места " +
-                          $"больше всего. Насколько путь головы игрока заходит за стену или мебель:{report}", this);
-            }
-
-            return isFound;
-        }
-
-        /// <summary>
-        /// Анимация убийства отмечена в m_KillAnimations. Ничего не отмечено - подходит любая.
-        /// </summary>
-        private bool IsKillAnimationChosen(string animatorState)
-        {
-            return m_KillAnimations == null || m_KillAnimations.Length == 0 || Array.IndexOf(m_KillAnimations, animatorState) >= 0;
-        }
-
-        /// <summary>
-        /// Хватит ли места под анимацию убийства: путь головы игрока (NpcKillClip.EndOffset) от того места, где он стоит,
-        /// свободен - нет стены или мебели (кроме самого бота и игрока). shortage - на сколько метров этот путь (с запасом)
-        /// заходит за первую преграду на нём; 0 - места хватает.
-        /// </summary>
-        private bool HasRoomForKill(NpcKillClip clip, out float shortage)
-        {
-            shortage = 0f;
-            var player = m_Blackboard?.PlayerTransform;
-
-            if (player == null || clip.EndOffset == Vector2.zero)
-            {
-                return true;
-            }
-
-            var towardBot = transform.position - player.position;
-            towardBot.y = 0f;
-            towardBot = towardBot.sqrMagnitude > 0.0001f ? towardBot.normalized : player.forward;
-            var right = Vector3.Cross(Vector3.up, towardBot);
-            var offset = right * clip.EndOffset.x + towardBot * clip.EndOffset.y;
-            float length = offset.magnitude + KillSpaceMargin;
-            var direction = offset.normalized;
-            float free = length;
-            bool hasRoom = true;
-
-            foreach (float height in s_KillSpaceHeights)
-            {
-                var hits = Physics.SphereCastAll(player.position + Vector3.up * height, KillSpaceRadius, direction, length,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-
-                foreach (var hit in hits)
-                {
-                    if (!hit.collider.transform.IsChildOf(transform) && !hit.collider.transform.IsChildOf(player))
-                    {
-                        hasRoom = false;
-                        free = Mathf.Min(free, hit.distance);
-                    }
-                }
-            }
-
-            shortage = length - free;
-            return hasRoom;
-        }
-
-        private static Transform FindChild(Transform root, string childName)
-        {
-            if (root.name == childName)
-            {
-                return root;
-            }
-
-            foreach (Transform child in root)
-            {
-                var found = FindChild(child, childName);
-
-                if (found != null)
-                {
-                    return found;
-                }
-            }
-
-            return null;
-        }
-
-        /// <summary>
-        /// Сразу встать лицом к игроку на distance метров от него (по полу): так начинается анимация убийства.
-        /// </summary>
-        private void SnapToPlayer(float distance)
-        {
-            var player = m_Blackboard?.PlayerTransform;
-
-            if (player == null)
-            {
-                return;
-            }
-
-            var away = transform.position - player.position;
-            away.y = 0f;
-            away = away.sqrMagnitude > 0.0001f ? away.normalized : -player.forward;
-            var position = player.position + away * distance;
-
-            // На подъёме пол под ботом выше, чем под игроком, - бот стоит на нём, а не в нём по колено.
-            if (m_IsGrabbingOnSlope)
-            {
-                position.y = FloorHeight(position, distance);
-            }
-
-            SetPose(position, Quaternion.LookRotation(-away), 0f);
-        }
-
-        /// <summary>
-        /// Высота пола под точкой, если он не ниже неё и не выше чем на maxRise (м): сам бот и игрок не в счёт. Пола там
-        /// нет - высота самой точки.
-        /// </summary>
-        private float FloorHeight(Vector3 position, float maxRise)
-        {
-            float height = position.y;
-            int count = Physics.RaycastNonAlloc(position + Vector3.up * maxRise, Vector3.down, s_LineHits, maxRise,
-                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
-
-            for (int i = 0; i < count; i++)
-            {
-                var hitTransform = s_LineHits[i].transform;
-
-                if (!hitTransform.IsChildOf(transform) && !hitTransform.IsChildOf(m_Blackboard.PlayerTransform))
-                {
-                    height = Mathf.Max(height, s_LineHits[i].point.y);
-                }
-            }
-
-            return height;
-        }
-
-        /// <summary>
-        /// Анимация убийства с первого кадра и без перехода, как на витрине. Аниматор сразу встаёт в её кадр 0
-        /// (Animator.Update(0)) - кость глаз игрока уже в позе начала анимации.
-        /// </summary>
-        private void PlayKillClipFromStart(string animatorState)
-        {
-            var animator = m_AnimatorDriver.Animator;
-
-            if (animator == null || !animator.isActiveAndEnabled)
-            {
-                return;
-            }
-
-            animator.Play(animatorState, 0, 0f);
-            animator.Update(0f);
-        }
-
-        /// <summary>
-        /// Анимация убийства от первого лица началась или закончилась. Пока она идёт, голова монстра - ровно как в анимации
-        /// (как на витрине): поворот головы к игроку (MonsterHeadLook) выключен.
-        /// </summary>
-        private void SetKilling(bool isKilling)
-        {
-            if (m_HeadLook != null && isKilling != m_IsKilling)
-            {
-                if (isKilling)
-                {
-                    m_WasHeadLookEnabled = m_HeadLook.enabled;
-                    m_HeadLook.enabled = false;
-                }
-                else
-                {
-                    m_HeadLook.enabled = m_WasHeadLookEnabled;
-                }
-            }
-
-            m_IsKilling = isKilling;
-        }
-
-        private async UniTaskVoid DeathSequenceAsync(float delay)
-        {
-            var token = destroyCancellationToken;
-            await UniTask.Delay(TimeSpan.FromSeconds(delay), cancellationToken: token);
-            await NpcScreenFade.FadeOutAsync(m_KillFadeDuration, token);
-
-            var checkpointService = BinController.GetContext()?.GetBean<IPlayerCheckpointService>();
-
-            if (checkpointService != null)
-            {
-                checkpointService.ReturnToLastSave();
-                return;
-            }
-
-            if (!m_ReloadSceneWithoutSave)
-            {
-                Debug.LogWarning($"[NPC] {name}: игрок убит, но в сцене нет IPlayerCheckpointService (PlayerCheckpointController ядра игры) - " +
-                                 "вернуться к сохранению нельзя (например, сцена запущена сама по себе, без ядра).", this);
-                // Загрузки не будет - бот снова слушает команды.
                 m_IsAwaitingReload = false;
-                return;
             }
-
-            LogDebug("сохранений нет - перезагружаю сцену");
-            NpcScreenFade.ReloadActiveScene();
         }
 
         public void RaiseReachedChaseStart()
@@ -2409,18 +1242,11 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             FinishedActionSerial = ActionSerial;
         }
 
-        /// <summary>
-        /// Звук убийства: свои дорожки анимации; их нет - общее действие 'Kill' из профиля звуков.
-        /// </summary>
-        private void PlayKillSound(NpcKillClip clip)
+        /// <summary>Действие по команде не нужно (дверь уже выбита): оно засчитано начатым и сразу законченным.</summary>
+        public void SkipAction()
         {
-            if (NpcActionSound.HasAny(clip.Sounds))
-            {
-                m_Audio?.PlayAction(clip.Sounds);
-                return;
-            }
-
-            PlayAnimationSound("Kill");
+            ActionSerial++;
+            NotifyActionFinished();
         }
 
         /// <summary>
@@ -2506,93 +1332,19 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         private void OnDrawGizmosSelected()
         {
-            if (m_Definition == null)
+            if (m_Definition != null)
             {
-                return;
-            }
-
-            var eye = transform.position + Vector3.up * m_Definition.EyeHeight;
-            Gizmos.color = CanSeePlayer ? new Color(1f, 0.2f, 0.2f) : new Color(1f, 0.9f, 0.2f);
-            DrawViewCone(eye);
-
-            if (m_Blackboard == null)
-            {
-                return;
-            }
-
-            if (m_Blackboard.HasLastKnownPlayerPosition)
-            {
-                Gizmos.color = Color.red;
-                Gizmos.DrawWireSphere(m_Blackboard.LastKnownPlayerPosition + Vector3.up * 0.1f, 0.3f);
-            }
-
-            if (CurrentState == NpcStateId.Search)
-            {
-                Gizmos.color = new Color(1f, 0.6f, 0f);
-                DrawCircle(m_Blackboard.SearchCenter, m_Definition.SearchRadius);
-            }
-
-            if (CurrentState == NpcStateId.MoveTo)
-            {
-                Gizmos.color = Color.cyan;
-                Gizmos.DrawLine(transform.position, m_Blackboard.MoveTarget);
-                Gizmos.DrawWireSphere(m_Blackboard.MoveTarget, 0.25f);
-            }
-
-            if (m_Perception != null && CanSeePlayer)
-            {
-                Gizmos.color = Color.red;
-                Gizmos.DrawLine(m_Perception.LastEyePosition, m_Perception.LastTargetPosition);
-            }
-        }
-
-        private void DrawViewCone(Vector3 eye)
-        {
-            float distance = m_Definition.ViewDistance;
-            float halfAngle = Mathf.Clamp(m_Definition.ViewHalfAngle, 0f, 180f);
-            const int segments = 24;
-            var previous = eye + Quaternion.Euler(0f, -halfAngle, 0f) * transform.forward * distance;
-            Gizmos.DrawLine(eye, previous);
-
-            for (int i = 1; i <= segments; i++)
-            {
-                float angle = Mathf.Lerp(-halfAngle, halfAngle, i / (float)segments);
-                var next = eye + Quaternion.Euler(0f, angle, 0f) * transform.forward * distance;
-                Gizmos.DrawLine(previous, next);
-                previous = next;
-            }
-
-            Gizmos.DrawLine(eye, previous);
-        }
-
-        private static void DrawCircle(Vector3 center, float radius)
-        {
-            const int segments = 32;
-            var previous = center + new Vector3(radius, 0.1f, 0f);
-
-            for (int i = 1; i <= segments; i++)
-            {
-                float angle = i * Mathf.PI * 2f / segments;
-                var next = center + new Vector3(Mathf.Cos(angle) * radius, 0.1f, Mathf.Sin(angle) * radius);
-                Gizmos.DrawLine(previous, next);
-                previous = next;
+                NpcGizmosView.DrawSelected(this, m_Blackboard, m_Perception);
             }
         }
 
 #if UNITY_EDITOR
         private void OnDrawGizmos()
         {
-            if (!Application.isPlaying || m_StateMachine == null)
+            if (Application.isPlaying && m_StateMachine != null)
             {
-                return;
+                NpcGizmosView.DrawLabel(this, m_Aggression.Meter != null);
             }
-
-            string label = $"{name}\n{CurrentState}" +
-                           (IsHunting ? " (сюжетная погоня)" : string.Empty) +
-                           (IsRelentless ? " (не сбрасывается)" : string.Empty) +
-                           (IsAggressive ? " · агрессивен" : string.Empty) +
-                           (m_AngerMeter != null ? $"\nзлость {Anger:P0}" : string.Empty);
-            UnityEditor.Handles.Label(transform.position + Vector3.up * 2.3f, label);
         }
 #endif
     }

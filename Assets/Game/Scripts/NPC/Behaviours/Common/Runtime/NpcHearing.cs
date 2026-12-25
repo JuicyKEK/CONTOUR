@@ -1,7 +1,6 @@
 using System;
+using Game.Scripts.Contracts;
 using Game.Scripts.NPC.Runtime.Interfaces;
-using Game.Scripts.Player.Runtime.Data;
-using Game.Scripts.Player.Runtime.Interfaces;
 using R3;
 using UnityEngine;
 

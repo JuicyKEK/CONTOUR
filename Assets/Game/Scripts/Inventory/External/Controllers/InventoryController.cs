@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using Game.Scripts.InputController;
+using Game.Scripts.Contracts;
 using Game.Scripts.Inventory.Controllers.Interfaces;
 using Game.Scripts.Inventory.External.Controllers.Interfaces;
 using Game.Scripts.Inventory.External.Data;
@@ -57,7 +57,10 @@ namespace Game.Scripts.Inventory.Controllers
 
         public void SelectedInventoryObject(int selectedIndex)
         {    
-            if (selectedIndex < 0 || selectedIndex >= m_InventoryDataController.GetInventoryDataObjects().InventoryObjects.Count)
+            var inventoryObjects = m_InventoryDataController.GetInventoryDataObjects().InventoryObjects;
+
+            // Список ячеек создаётся при первом добавлении предмета - до этого цифрам выбирать нечего.
+            if (inventoryObjects == null || selectedIndex < 0 || selectedIndex >= inventoryObjects.Count)
             {
                 return;
             }

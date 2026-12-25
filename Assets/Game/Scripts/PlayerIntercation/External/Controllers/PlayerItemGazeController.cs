@@ -1,7 +1,6 @@
 ﻿using System;
-using Game.Scripts.Inventory;
+using Game.Scripts.Contracts;
 using Game.Scripts.Inventory.Controllers;
-using Game.Scripts.Player.Runtime.Interfaces;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;

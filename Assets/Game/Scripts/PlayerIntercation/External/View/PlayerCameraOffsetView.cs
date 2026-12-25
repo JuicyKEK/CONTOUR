@@ -1,4 +1,4 @@
-﻿using Game.Scripts.Player.Runtime.Interfaces;
+﻿using Game.Scripts.Contracts;
 using JuicyDI.Attributes;
 using Unity.Cinemachine;
 using UnityEngine;

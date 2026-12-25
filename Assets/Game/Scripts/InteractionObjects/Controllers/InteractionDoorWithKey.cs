@@ -1,5 +1,5 @@
+using Game.Scripts.Contracts;
 using Game.Scripts.Inventory.External.Controllers.Interfaces;
-using Game.Scripts.NPC.Runtime.Interfaces;
 using JuicyDI.Attributes;
 using UnityEngine;
 

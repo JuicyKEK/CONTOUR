@@ -1,5 +1,5 @@
-﻿using Game.Scripts.InfectionZone.Runtime.Interfaces;
-using Game.Scripts.LocationScene.Runtime.Interfaces;
+﻿using Game.Scripts.Contracts;
+using Game.Scripts.InfectionZone.Runtime.Interfaces;
 using Game.Scripts.ShopMiniGame.Core;
 using Game.Scripts.ShopMiniGame.Data;
 using Game.Scripts.Utilities.Save;

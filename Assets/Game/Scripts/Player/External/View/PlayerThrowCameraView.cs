@@ -1,7 +1,6 @@
 ﻿using DG.Tweening;
 using Game.Scripts.Audio.Interfaces;
-using Game.Scripts.Player.External.Controllers;
-using Game.Scripts.Player.Runtime.Interfaces;
+using Game.Scripts.Contracts;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;

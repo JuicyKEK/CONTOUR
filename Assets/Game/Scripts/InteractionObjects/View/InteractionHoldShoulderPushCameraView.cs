@@ -1,6 +1,6 @@
 ﻿using DG.Tweening;
+using Game.Scripts.Contracts;
 using Game.Scripts.InteractionObjects.Controllers;
-using Game.Scripts.Player.Runtime.Interfaces;
 using JuicyDI.Attributes;
 using R3;
 using UnityEngine;

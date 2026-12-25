@@ -1,4 +1,3 @@
-using Game.Scripts.Diagnostics.External.Controllers;
 using Game.Scripts.LocationScene.Runtime.Controllers;
 using Game.Scripts.LocationScene.Runtime.Data;
 using Game.Scripts.Utilities.Save;
@@ -32,7 +31,7 @@ namespace Game.Scripts.LocationScene.External.Controllers
 
             // Обход для записи прогрева шейдеров (аргумент -warmupTour) запускает игру сам и нажатия не ждёт. Сохранения
             // не удаляются: на время обхода у игры своя папка сохранений.
-            if (ShaderWarmupTourController.IsRequested)
+            if (ShaderWarmupTourRequest.IsRequested)
             {
                 LoadGame(false);
             }

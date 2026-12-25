@@ -1,4 +1,5 @@
 ﻿using System;
+using Game.Scripts.Contracts;
 using JuicyDI;
 using JuicyDI.Attributes;
 using UnityEngine;

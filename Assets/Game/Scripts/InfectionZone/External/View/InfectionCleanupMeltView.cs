@@ -4,6 +4,7 @@ using DG.Tweening;
 using Game.Scripts.InfectionZone.External.Controllers;
 using Game.Scripts.InfectionZone.Runtime.Controllers;
 using Game.Scripts.InfectionZone.Runtime.Interfaces;
+using Game.Scripts.ShaderPrewarm.Runtime.Core;
 using Game.Scripts.ShaderPrewarm.Runtime.Data;
 using Game.Scripts.ShaderPrewarm.Runtime.Interfaces;
 using JuicyDI;

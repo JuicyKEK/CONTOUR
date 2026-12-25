@@ -1,4 +1,4 @@
-using Game.Scripts.InputController;
+using Game.Scripts.Contracts;
 using JuicyDI;
 using JuicyDI.Attributes;
 using UnityEngine;

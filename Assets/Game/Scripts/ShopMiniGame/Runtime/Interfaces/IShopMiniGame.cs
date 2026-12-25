@@ -1,4 +1,5 @@
-﻿using R3;
+﻿using Game.Scripts.Contracts;
+using R3;
 
 namespace Game.Scripts.ShopMiniGame
 {

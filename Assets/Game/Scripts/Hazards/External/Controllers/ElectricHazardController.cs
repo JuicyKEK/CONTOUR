@@ -1,10 +1,9 @@
 ﻿using System;
 using Cysharp.Threading.Tasks;
+using Game.Scripts.Contracts;
 using Game.Scripts.Hazards.Runtime.Interfaces;
 using Game.Scripts.InfectionZone.Runtime.Interfaces;
-using Game.Scripts.LocationScene.Runtime.Interfaces;
 using Game.Scripts.NPC.Runtime.Core;
-using Game.Scripts.Player.External.Controllers;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;

@@ -1,6 +1,6 @@
 using Game.Scripts.Audio.Interfaces;
+using Game.Scripts.Contracts;
 using Game.Scripts.InfectionZone.Runtime.Interfaces;
-using Game.Scripts.Inventory;
 using Game.Scripts.Inventory.External.Controllers.Interfaces;
 using JuicyDI.Attributes;
 using R3;

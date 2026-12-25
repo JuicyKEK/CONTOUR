@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Game.Scripts.Contracts;
 using UnityEngine;
 
 namespace Game.Scripts.ShopMiniGame.Data
@@ -8,13 +9,13 @@ namespace Game.Scripts.ShopMiniGame.Data
     /// полки и что класть на стол. Правильность букета берётся отсюда, а не из имени префаба.
     /// </summary>
     [CreateAssetMenu(menuName = "Game/Shop Mini Game/Bouquet Catalog", fileName = "BouquetCatalog")]
-    public class BouquetCatalogSO : ScriptableObject, IItemCategory
+    public class BouquetCatalogSO : ItemCategorySO
     {
         [SerializeField] private List<BouquetCatalogEntry> m_Entries = new();
 
         public IReadOnlyList<BouquetCatalogEntry> Entries => m_Entries;
 
-        public bool Contains(string objectKey)
+        public override bool Contains(string objectKey)
         {
             return TryGetEntry(objectKey, out _);
         }

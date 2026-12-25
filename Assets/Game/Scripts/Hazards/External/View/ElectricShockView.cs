@@ -1,7 +1,7 @@
 ﻿using DG.Tweening;
 using Game.Scripts.Audio.Interfaces;
+using Game.Scripts.Contracts;
 using Game.Scripts.Hazards.External.Controllers;
-using Game.Scripts.Player.Runtime.Interfaces;
 using Game.Scripts.ShaderPrewarm.Runtime.Interfaces;
 using JuicyDI;
 using JuicyDI.Attributes;

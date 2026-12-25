@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Text;
+using Game.Scripts.Contracts;
 using Game.Scripts.LocationFloors.External.Data;
 using Game.Scripts.LocationFloors.External.View;
-using Game.Scripts.LocationFloors.Runtime.Interfaces;
 using Game.Scripts.LocationScene.Runtime.Data;
 using Game.Scripts.LocationScene.Runtime.Interfaces;
 using JuicyDI;

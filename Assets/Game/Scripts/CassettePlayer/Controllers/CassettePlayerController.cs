@@ -1,4 +1,4 @@
-﻿using Game.Scripts.InputController;
+﻿using Game.Scripts.Contracts;
 using Game.Scripts.Instructions.Data;
 using Game.Scripts.Instructions.Interfaces;
 using Game.Scripts.Instructions.View;

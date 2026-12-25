@@ -1,4 +1,4 @@
-using Game.Scripts.InputController;
+using Game.Scripts.Contracts;
 using Game.Scripts.Inventory.External.Controllers.Interfaces;
 using JuicyDI;
 using JuicyDI.Attributes;

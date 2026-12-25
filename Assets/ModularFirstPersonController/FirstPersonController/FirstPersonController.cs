@@ -7,7 +7,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using Game.Scripts.Audio.Interfaces;
-using Game.Scripts.InputController;
+using Game.Scripts.Contracts;
 using JuicyDI.Attributes;
 using R3;
 using UnityEngine;

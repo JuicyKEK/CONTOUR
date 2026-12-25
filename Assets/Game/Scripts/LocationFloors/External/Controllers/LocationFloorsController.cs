@@ -1,10 +1,9 @@
 ﻿using System.Collections.Generic;
+using Game.Scripts.Contracts;
 using Game.Scripts.LocationFloors.Runtime.Core;
 using Game.Scripts.LocationFloors.Runtime.Data;
-using Game.Scripts.LocationFloors.Runtime.Interfaces;
 using Game.Scripts.LocationScene.Runtime.Data;
 using Game.Scripts.LocationScene.Runtime.Interfaces;
-using Game.Scripts.NPC.Runtime.Interfaces;
 using JuicyDI;
 using JuicyDI.Attributes;
 using UnityEngine;

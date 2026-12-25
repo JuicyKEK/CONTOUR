@@ -1,7 +1,7 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Game.Scripts.ItemInspection;
+using Game.Scripts.Contracts;
 using UnityEngine;
 using UnityEngine.Animations;
 using UnityEngine.Playables;

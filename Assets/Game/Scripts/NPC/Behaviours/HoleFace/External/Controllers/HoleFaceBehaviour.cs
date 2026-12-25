@@ -1,10 +1,9 @@
 ﻿using System;
+using Game.Scripts.Contracts;
 using Game.Scripts.NPC.Behaviours.Common;
 using Game.Scripts.NPC.Behaviours.Common.Controllers;
 using Game.Scripts.NPC.Runtime.Core;
 using Game.Scripts.NPC.Runtime.States;
-using Game.Scripts.Player.Runtime.Interfaces;
-using Game.Scripts.ShopMiniGame.Data;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;
@@ -40,7 +39,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
     {
         [Header("Проверка: игрок смотрит на букет")]
         [Tooltip("Букеты, на которые должен смотреть игрок (каталог букетов мини-игры).")]
-        [SerializeField] private BouquetCatalogSO m_Bouquets;
+        [SerializeField] private ItemCategorySO m_Bouquets;
 
         [Header("1. Заметил игрока")]
         [Tooltip("Сколько секунд бот стоит и ждёт, наведётся ли игрок на букет.")]

@@ -1,7 +1,6 @@
 using System;
 using Game.Scripts.Audio.Footsteps;
-using Game.Scripts.Player.Runtime.Data;
-using Game.Scripts.Player.Runtime.Interfaces;
+using Game.Scripts.Contracts;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;

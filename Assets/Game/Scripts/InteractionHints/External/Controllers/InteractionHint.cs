@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
-using Game.Scripts.Inventory;
+using Game.Scripts.Contracts;
 using GBS;
 using JuicyDI.Attributes;
 using UnityEngine;

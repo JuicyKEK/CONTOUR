@@ -1,7 +1,6 @@
 ﻿using System;
 using Cysharp.Threading.Tasks;
-using Game.Scripts.InputController;
-using Game.Scripts.Inventory;
+using Game.Scripts.Contracts;
 using R3;
 using UnityEngine;
 

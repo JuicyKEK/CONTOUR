@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
 using AZE.AdvancedFirstPerson;
-using Game.Scripts.InputController;
+using Game.Scripts.Contracts;
 using Game.Scripts.ItemInspection.View;
 using JuicyDI;
 using JuicyDI.Attributes;

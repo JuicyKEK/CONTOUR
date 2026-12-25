@@ -2,7 +2,7 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using GBS.Steps;
-using Game.Scripts.LocationScene.Runtime.Interfaces;
+using Game.Scripts.Contracts;
 using GBS;
 using UnityEngine;
 

@@ -1,6 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
-using Game.Scripts.Inventory;
+using Game.Scripts.Contracts;
 using Game.Scripts.Player.Runtime.Interfaces;
 using JuicyDI;
 using JuicyDI.Attributes;

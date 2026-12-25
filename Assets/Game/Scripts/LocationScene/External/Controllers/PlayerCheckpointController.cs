@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.Scripts.Contracts;
 using Game.Scripts.LocationScene.External.Data;
 using Game.Scripts.LocationScene.Runtime.Controllers;
 using Game.Scripts.LocationScene.Runtime.Data;

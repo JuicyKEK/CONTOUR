@@ -1,6 +1,5 @@
-﻿using Game.Scripts.NPC.Runtime.Interfaces;
-using Game.Scripts.Player.Runtime.Interfaces;
-using Game.Scripts.ShopMiniGame;
+﻿using Game.Scripts.Contracts;
+using Game.Scripts.NPC.Runtime.Interfaces;
 
 namespace Game.Scripts.NPC.Behaviours.Common
 {

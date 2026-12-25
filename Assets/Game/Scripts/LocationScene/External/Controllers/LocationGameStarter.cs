@@ -3,11 +3,10 @@ using System.Diagnostics;
 using System.Text;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Game.Scripts.LocationFloors.Runtime.Interfaces;
+using Game.Scripts.Contracts;
 using Game.Scripts.LocationScene.Runtime.Controllers;
 using Game.Scripts.LocationScene.Runtime.Data;
 using Game.Scripts.LocationScene.Runtime.Interfaces;
-using Game.Scripts.NPC.Runtime.Controllers;
 using Game.Scripts.ShaderPrewarm.External.Controllers;
 using JuicyDI;
 using JuicyDI.Attributes;
@@ -44,7 +43,7 @@ namespace Game.Scripts.LocationScene.External.Controllers
     /// (CustomUpdate), этажи включаются, значок загрузки крутится по реальному времени. Мир готов к игре, когда:
     ///  - загружены все нужные сцены локаций и переходов, и ни одна не грузится и не выгружается;
     ///  - этажи локаций переключились: нужные там, где стоит игрок, включены целиком (ILocationFloorsService.IsSettled);
-    ///  - все включённые боты запустились (NpcController.IsInitialized), а их включённые агенты стоят на NavMesh
+    ///  - все включённые боты запустились, а их включённые агенты стоят на NavMesh (INpcStartReadiness.IsReadyToStart)
     ///    (выключенные боты - например, монстр, которого включит сюжет, - не ждутся);
     ///  - прогреты шейдеры и эффекты стартовых сцен показаны камере прогрева.
     /// Сцены, этажи и ботов экран загрузки ждёт не дольше World Ready Timeout Seconds (по реальному времени): потом в
@@ -92,7 +91,7 @@ namespace Game.Scripts.LocationScene.External.Controllers
         private IGameUpdateSequenceController m_GameUpdateSequenceController;
         private CancellationTokenSource m_LifetimeCts;
         private List<ILocationFloorsService> m_FloorServices = new();
-        private List<NpcController> m_Npcs = new();
+        private List<INpcStartReadiness> m_Npcs = new();
         private float m_TimeScaleBeforeLoading = 1f;
         private float m_LoadingStartTime;
         private bool m_IsPaused;
@@ -313,7 +312,7 @@ namespace Game.Scripts.LocationScene.External.Controllers
             // этажей или ботов пустой список давал бы предупреждения JuicyDI.
             var context = BinController.GetContext();
             m_FloorServices = context?.GetBeans<ILocationFloorsService>() ?? new List<ILocationFloorsService>();
-            m_Npcs = context?.GetBeans<NpcController>() ?? new List<NpcController>();
+            m_Npcs = context?.GetBeans<INpcStartReadiness>() ?? new List<INpcStartReadiness>();
 
             var watch = Stopwatch.StartNew();
             int frames = 0;
@@ -390,8 +389,9 @@ namespace Game.Scripts.LocationScene.External.Controllers
             for (int i = 0; i < m_Npcs.Count; i++)
             {
                 var npc = m_Npcs[i];
+                var component = npc as MonoBehaviour;
 
-                if (npc == null || !npc.isActiveAndEnabled || IsNpcReady(npc))
+                if (component == null || !component.isActiveAndEnabled || npc.IsReadyToStart)
                 {
                     continue;
                 }
@@ -403,25 +403,11 @@ namespace Game.Scripts.LocationScene.External.Controllers
                     return false;
                 }
 
-                notReady.Append("\n  бот '").Append(npc.name).Append("' (сцена ").Append(npc.gameObject.scene.name).Append("): ")
+                notReady.Append("\n  бот '").Append(component.name).Append("' (сцена ").Append(component.gameObject.scene.name).Append("): ")
                     .Append(npc.IsInitialized ? "агент не стоит на NavMesh" : "не запущен (MethodStart)");
             }
 
             return isReady;
-        }
-
-        /// <summary>
-        /// Бот запущен, и его агент, если включён, стоит на NavMesh (выключенный агент - бот стоит в позе, его не ждём).
-        /// </summary>
-        private static bool IsNpcReady(NpcController npc)
-        {
-            if (!npc.IsInitialized)
-            {
-                return false;
-            }
-
-            var agent = npc.Agent;
-            return agent == null || !agent.isActiveAndEnabled || agent.isOnNavMesh;
         }
 
         private void ResolveStartPoint(out LocationDefinitionSO location, out string checkpointId)

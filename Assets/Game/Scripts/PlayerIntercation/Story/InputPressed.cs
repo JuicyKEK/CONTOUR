@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using GBS.Steps;
+using Game.Scripts.Contracts;
 using UnityEngine;
 using UnityEngine.Scripting.APIUpdating;
 

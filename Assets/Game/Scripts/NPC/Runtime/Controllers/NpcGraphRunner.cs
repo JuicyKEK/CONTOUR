@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Game.Scripts.LocationScene.Runtime.Interfaces;
+using Game.Scripts.Contracts;
 using GBS;
 using GBS.Data;
 using GBS.Runtime;
@@ -424,7 +424,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return false;
             }
 
-            // Не [Inject]: в сценах без ядра игры чекпоинта игрока нет, и это не ошибка.
+            // Не [Inject]: спрашивают и из OnEnable, а у бота, включённого на старте сцены, он раньше инжекта.
             var checkpointService = BinController.GetContext()?.GetBean<IPlayerCheckpointService>();
             string checkpointId = checkpointService?.LoadedCheckpointId;
 
@@ -503,7 +503,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// <summary>Есть запомненный шаг графа или старт с чекпоинта, который сработает при первом запуске.</summary>
         private bool HasStartToRestore()
         {
-            // Не [Inject]: в сценах без ядра игры GBSStarter нет, и это не ошибка.
+            // Не [Inject]: вызывается из OnEnable, а у бота, включённого на старте сцены, он раньше инжекта.
             var store = BinController.GetContext()?.GetBean<IGBSRunnerProgressStore>();
 
             if (store == null || m_ProgressKey == null)

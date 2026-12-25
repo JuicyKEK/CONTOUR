@@ -1,5 +1,5 @@
 using GBS;
-using Game.Scripts.Inventory;
+using Game.Scripts.Contracts;
 using UnityEngine;
 
 namespace Game.Scripts.InteractionObjects.Story

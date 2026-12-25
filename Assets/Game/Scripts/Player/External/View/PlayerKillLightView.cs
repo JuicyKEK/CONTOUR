@@ -1,9 +1,9 @@
 ﻿using System;
 using System.Collections.Generic;
 using DG.Tweening;
+using Game.Scripts.Contracts;
 using Game.Scripts.NPC.Runtime.Controllers;
 using Game.Scripts.NPC.Runtime.Data;
-using Game.Scripts.Player.External.Controllers;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;
