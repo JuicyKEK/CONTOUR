@@ -53,6 +53,9 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         private float m_LeftMaskSoftness = -1f;
         private float m_RightMaskSoftness = -1f;
 
+        // Заготовка текстур, пока идёт подготовка в фоне (PrepareInBackgroundAsync).
+        private EyeHitBloodLayer.Draft m_Draft;
+
         /// <summary>Идёт эффект (для отладки и проверок).</summary>
         public bool IsPlaying => (m_Sequence != null && m_Sequence.IsActive() && m_Sequence.IsPlaying()) ||
                                  (m_Blood != null && m_Blood.IsPlaying);
@@ -69,10 +72,10 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 return;
             }
 
-            // Слой и маски - заранее, чтобы в момент убийства не было рывка.
+            // Слой, маски и кровь - заранее и в фоне, чтобы рывка не было ни в момент убийства, ни здесь.
             if (TryGetEffect(out var effect))
             {
-                Prepare(effect);
+                PrepareInBackgroundAsync(effect, destroyCancellationToken).Forget();
             }
 
             Hide();
@@ -176,19 +179,71 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
             return effect.IsSet;
         }
 
+        // То же, что Prepare, без остановки кадра: пиксели считает фоновый поток, текстуры создаются по одной за кадр.
+        // Убийство началось раньше - Prepare уже забрал заготовку (m_Draft) и всё сделал, здесь остаток бросаем.
+        private async UniTaskVoid PrepareInBackgroundAsync(NpcKillScreenEffect effect, CancellationToken token)
+        {
+            EnsureLayer();
+            float aspect = CanvasAspect;
+            var leftHit = ToScreen(effect.LeftHitPoint, effect.HitPointsAspect, aspect);
+            var rightHit = ToScreen(effect.RightHitPoint, effect.HitPointsAspect, aspect);
+            var draft = new EyeHitBloodLayer.Draft(effect, leftHit, rightHit);
+            m_Draft = draft;
+            bool isCanceled = await UniTask.RunOnThreadPool(draft.Compute, cancellationToken: token).SuppressCancellationThrow();
+
+            if (isCanceled || m_Draft != draft)
+            {
+                return;
+            }
+
+            draft.IsReady = true;
+
+            if (effect.UsesBlood)
+            {
+                m_Blood ??= new EyeHitBloodLayer(m_Root);
+                var textures = m_Blood.CreateTextures(effect, leftHit, rightHit, draft);
+
+                while (textures.MoveNext())
+                {
+                    isCanceled = await UniTask.Yield(PlayerLoopTiming.Update, token).SuppressCancellationThrow();
+
+                    if (isCanceled || m_Draft != draft)
+                    {
+                        return;
+                    }
+                }
+            }
+
+            Prepare(effect);
+        }
+
+        // Забрать заготовку для этих данных: null - её нет, не досчитана или данные уже другие. Подготовка в фоне на этом
+        // заканчивается.
+        private EyeHitBloodLayer.Draft TakeDraft(NpcKillScreenEffect effect, Vector2 leftHit, Vector2 rightHit)
+        {
+            var draft = m_Draft;
+            m_Draft = null;
+            draft?.Drop();
+            return draft != null && draft.IsReady && draft.IsFor(effect, leftHit, rightHit) ? draft : null;
+        }
+
         // Слой, места ударов, форма ран и чёрного - по данным.
         private void Prepare(NpcKillScreenEffect effect)
         {
             EnsureLayer();
-            // Размер и соотношение сторон - холста (экран или цель его камеры), а не Screen: так слой верен и в окне, и в текстуре.
             var canvasRect = CanvasPixelRect;
-            float aspect = canvasRect.width / Mathf.Max(1f, canvasRect.height);
+            float aspect = CanvasAspect;
+            var leftHit = ToScreen(effect.LeftHitPoint, effect.HitPointsAspect, aspect);
+            var rightHit = ToScreen(effect.RightHitPoint, effect.HitPointsAspect, aspect);
+            var draft = TakeDraft(effect, leftHit, rightHit);
             float unit = canvasRect.height / Mathf.Max(0.0001f, m_Canvas.scaleFactor);
             PlaceWound(m_LeftWound, effect.LeftHitPoint, effect, unit, aspect);
             PlaceWound(m_RightWound, effect.RightHitPoint, effect, unit, aspect);
 
-            UpdateMask(ref m_LeftMask, ref m_LeftMaskShape, ref m_LeftMaskSoftness, effect.BlackMask, effect.BlackSoftness);
-            UpdateMask(ref m_RightMask, ref m_RightMaskShape, ref m_RightMaskSoftness, effect.RightBlackMask, effect.BlackSoftness);
+            UpdateMask(ref m_LeftMask, ref m_LeftMaskShape, ref m_LeftMaskSoftness, effect.BlackMask, effect.BlackSoftness,
+                draft?.LeftMask);
+            UpdateMask(ref m_RightMask, ref m_RightMaskShape, ref m_RightMaskSoftness, effect.RightBlackMask, effect.BlackSoftness,
+                draft?.RightMask);
             bool isRightMirrored = effect.RightBlackMask == null;
             var rightMask = isRightMirrored ? m_LeftMask : m_RightMask;
             SetBlack(m_LeftBlack, m_LeftMask, false, 0f, 0.5f);
@@ -206,8 +261,17 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
             if (effect.UsesBlood)
             {
                 m_Blood ??= new EyeHitBloodLayer(m_Root);
-                m_Blood.Prepare(effect.BloodShader, effect, effect.Blood, ToScreen(effect.LeftHitPoint, effect.HitPointsAspect, aspect),
-                    ToScreen(effect.RightHitPoint, effect.HitPointsAspect, aspect), m_LeftBlack, m_RightBlack, aspect);
+                m_Blood.Prepare(effect.BloodShader, effect, effect.Blood, leftHit, rightHit, m_LeftBlack, m_RightBlack, aspect, draft);
+            }
+        }
+
+        // Соотношение сторон - холста (экран или цель его камеры), а не Screen: так слой верен и в окне, и в текстуре.
+        private float CanvasAspect
+        {
+            get
+            {
+                var rect = CanvasPixelRect;
+                return rect.width / Mathf.Max(1f, rect.height);
             }
         }
 
@@ -243,8 +307,9 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
             return hitPoint;
         }
 
+        // ready - посчитанная прозрачность из заготовки (null - посчитать здесь).
         private static void UpdateMask(ref Texture2D mask, ref Texture2D shape, ref float softness, Texture2D newShape,
-            float newSoftness)
+            float newSoftness, byte[] ready)
         {
             if (mask != null && shape == newShape && Mathf.Approximately(softness, newSoftness))
             {
@@ -258,7 +323,9 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
 
             shape = newShape;
             softness = newSoftness;
-            mask = EyeStabBlackMask.Build(newShape, newSoftness);
+            mask = ready != null
+                ? EyeStabBlackMask.Create(ready, newShape.width, newShape.height, newShape.name)
+                : EyeStabBlackMask.Build(newShape, newSoftness);
         }
 
         // Есть маска - чёрное во весь экран по её форме (отражённой, если надо); нет - своя половина экрана целиком.
@@ -358,6 +425,8 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 m_Npc.PlayerKilled -= OnPlayerKilled;
             }
 
+            m_Draft?.Drop();
+            m_Draft = null;
             m_Sequence?.Kill();
             m_Blood?.Dispose();
 

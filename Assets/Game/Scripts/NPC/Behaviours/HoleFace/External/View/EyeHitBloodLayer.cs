@@ -1,4 +1,5 @@
-﻿using Game.Scripts.NPC.Runtime.Data;
+﻿using System.Collections;
+using Game.Scripts.NPC.Runtime.Data;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -11,12 +12,14 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
     /// (BlackFromTo.y), её картинки выключаются, а вместо них включается обычное чёрное этого глаза той же формы
     /// (EyeStabScreenView), так что дорогой шейдер работает только пока виден.
     /// Текстуры строятся один раз, пока данные не поменялись; в кадре - только время в материалах, без аллокаций.
+    /// Пиксели текстур можно посчитать заранее в фоновом потоке (Draft).
     /// Правый глаз «во весь экран» (NpcKillScreenEffect.RightHitCovers): его картинки - на весь экран и первыми на холсте
     /// (ниже чёрного левого глаза), зона - белая; в конце его чёрное - весь экран (EyeStabScreenView).
     /// </summary>
     public sealed class EyeHitBloodLayer
     {
         private const int ZoneWidth = 512;
+        private const int FullZoneHeight = ZoneWidth * 9 / 16;
         private const int VesselsWidth = 1024;
         private const int RightSeedOffset = 12;
 
@@ -80,9 +83,10 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         /// <summary>
         /// Слой, текстуры и настройки по данным. leftHit / rightHit - места ударов в долях экрана (уже под его ширину),
         /// leftBlack / rightBlack - чёрное глаз той же формы, что включается, когда кровь совсем почернела.
+        /// draft - досчитанная заготовка для этих же данных; null - недостающие текстуры считаются здесь же.
         /// </summary>
         public void Prepare(Shader shader, NpcKillScreenEffect effect, NpcEyeHitBlood blood, Vector2 leftHit, Vector2 rightHit,
-            RawImage leftBlack, RawImage rightBlack, float aspect)
+            RawImage leftBlack, RawImage rightBlack, float aspect, Draft draft)
         {
             if (shader == null)
             {
@@ -95,12 +99,10 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 m_Shader = shader;
             }
 
-            if (m_Noise == null)
-            {
-                m_Noise = EyeHitTextures.BuildNoise();
-            }
-
-            UpdateZones(effect);
+            UpdateNoise(draft);
+            UpdateZones(effect, draft);
+            UpdateLeftVessels(blood, leftHit, draft);
+            UpdateRightVessels(blood, rightHit, draft);
             m_Left.Ensure(m_Root, "LeftBlood", shader);
             m_Right.Ensure(m_Root, "RightBlood", shader);
             m_Left.SetOrder(false);
@@ -118,6 +120,22 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
             m_Left.Setup(m_LeftZone, m_LeftZoneBounds, false, m_Noise, effect, blood, blood.Seed, leftHit, aspect, false);
             m_Right.Setup(m_RightZone, m_RightZoneBounds, m_IsRightMirrored || m_IsRightFull, m_Noise, effect, blood,
                 blood.Seed + RightSeedOffset, rightHit, aspect, m_IsRightFull);
+        }
+
+        /// <summary>
+        /// Создать текстуры заранее из досчитанной заготовки, за шаг - одну (зоны - вместе), чтобы не все в одном кадре.
+        /// Остановиться можно на любом шаге: чего нет, создаст Prepare.
+        /// </summary>
+        public IEnumerator CreateTextures(NpcKillScreenEffect effect, Vector2 leftHit, Vector2 rightHit, Draft draft)
+        {
+            UpdateNoise(draft);
+            yield return null;
+            UpdateZones(effect, draft);
+            yield return null;
+            UpdateLeftVessels(effect.Blood, leftHit, draft);
+            yield return null;
+            UpdateRightVessels(effect.Blood, rightHit, draft);
+            yield return null;
         }
 
         /// <summary>Пустить кровь с секунды clipTime анимации убийства; удары - в LeftHitTime / RightHitTime из данных.</summary>
@@ -188,7 +206,26 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         private Rect m_LeftZoneBounds;
         private Rect m_RightZoneBounds;
 
-        private void UpdateZones(NpcKillScreenEffect effect)
+        private void UpdateNoise(Draft draft)
+        {
+            if (m_Noise == null)
+            {
+                m_Noise = draft != null ? EyeHitTextures.CreateNoise(draft.Noise) : EyeHitTextures.BuildNoise();
+            }
+        }
+
+        private void UpdateLeftVessels(NpcEyeHitBlood blood, Vector2 hit, Draft draft)
+        {
+            m_Left.UpdateVessels(m_LeftZone, m_LeftZoneBounds, false, blood, blood.Seed, hit, false, draft?.LeftVessels);
+        }
+
+        private void UpdateRightVessels(NpcEyeHitBlood blood, Vector2 hit, Draft draft)
+        {
+            m_Right.UpdateVessels(m_RightZone, m_RightZoneBounds, m_IsRightMirrored || m_IsRightFull, blood,
+                blood.Seed + RightSeedOffset, hit, m_IsRightFull, draft?.RightVessels);
+        }
+
+        private void UpdateZones(NpcKillScreenEffect effect, Draft draft)
         {
             bool mirrored = effect.RightBlackMask == null;
             bool full = effect.RightCoversRest;
@@ -206,10 +243,11 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
             m_IsRightMirrored = mirrored;
             m_IsRightFull = full;
 
-            m_LeftZone = EyeHitTextures.BuildZone(effect.BlackMask, effect.BlackSoftness, ZoneWidth, out var leftAlpha,
-                out int leftHeight, out m_LeftZoneBounds);
-            m_Left.ZoneAlpha = leftAlpha;
-            m_Left.ZoneHeight = leftHeight;
+            var left = draft != null ? draft.LeftZone : ComputeZone(effect.BlackMask, effect.BlackSoftness);
+            m_LeftZone = EyeHitTextures.CreateZone(left, effect.BlackMask);
+            m_LeftZoneBounds = left.Bounds;
+            m_Left.ZoneAlpha = left.Alpha;
+            m_Left.ZoneHeight = left.Height;
 
             if (full)
             {
@@ -217,28 +255,34 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 m_FullZone ??= BuildWhite();
                 m_RightZone = m_FullZone;
                 m_RightZoneBounds = new Rect(0f, 0f, 1f, 1f);
-                m_Right.ZoneHeight = Mathf.Max(8, ZoneWidth * 9 / 16);
-                m_Right.ZoneAlpha = EyeHitTextures.FullZoneAlpha(ZoneWidth, m_Right.ZoneHeight);
+                m_Right.ZoneHeight = FullZoneHeight;
+                m_Right.ZoneAlpha = draft != null ? draft.RightZone.Alpha : EyeHitTextures.FullZoneAlpha(ZoneWidth, FullZoneHeight);
                 m_Right.ZoneWidthOverride = ZoneWidth;
             }
             else if (mirrored)
             {
                 m_RightZone = m_LeftZone;
                 m_RightZoneBounds = m_LeftZoneBounds;
-                m_Right.ZoneAlpha = leftAlpha;
-                m_Right.ZoneHeight = leftHeight;
+                m_Right.ZoneAlpha = left.Alpha;
+                m_Right.ZoneHeight = left.Height;
             }
             else
             {
-                m_RightZone = EyeHitTextures.BuildZone(effect.RightBlackMask, effect.BlackSoftness, ZoneWidth, out var rightAlpha,
-                    out int rightHeight, out m_RightZoneBounds);
-                m_Right.ZoneAlpha = rightAlpha;
-                m_Right.ZoneHeight = rightHeight;
+                var right = draft != null ? draft.RightZone : ComputeZone(effect.RightBlackMask, effect.BlackSoftness);
+                m_RightZone = EyeHitTextures.CreateZone(right, effect.RightBlackMask);
+                m_RightZoneBounds = right.Bounds;
+                m_Right.ZoneAlpha = right.Alpha;
+                m_Right.ZoneHeight = right.Height;
             }
 
             // новые зоны - новые сосуды
             m_Left.DestroyTextures();
             m_Right.DestroyTextures();
+        }
+
+        private static EyeHitTextures.Zone ComputeZone(Texture2D shape, float softness)
+        {
+            return EyeHitTextures.ComputeZone(EyeHitTextures.ReadShape(shape), softness, ZoneWidth);
         }
 
         private void DestroyZones()
@@ -266,6 +310,130 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
             }
 
             target = null;
+        }
+
+        // Сколько тянутся сосуды внутрь зоны (в данных не задано - 0,15 высоты).
+        private static float VesselReach(NpcEyeHitBlood blood) => blood.VeinReach > 0f ? blood.VeinReach : 0.15f;
+
+        // Место удара в долях зоны (у отражённой - зеркально).
+        private static Vector2 VesselHit(Vector2 hit, bool isMirrored) => new Vector2(isMirrored ? 1f - hit.x : hit.x, hit.y);
+
+        /// <summary>
+        /// Заготовка: пиксели чёрного и текстур крови, посчитанные заранее для этих данных. Создаётся на главном потоке (читает
+        /// формы), Compute - в фоновом: объектов Unity не трогает. Готовое берут снова на главном, когда Compute закончил
+        /// (IsReady) и данные те же (IsFor).
+        /// </summary>
+        public sealed class Draft
+        {
+            private readonly NpcKillScreenEffect m_Effect;
+            private readonly NpcEyeHitBlood m_Blood;
+            private readonly EyeHitTextures.Shape m_LeftShape;
+            private readonly EyeHitTextures.Shape m_RightShape;
+            private readonly bool m_UsesBlood;
+            private readonly bool m_IsRightFull;
+            private readonly bool m_IsRightMirrored;
+            private readonly Vector2 m_LeftHit;
+            private readonly Vector2 m_RightHit;
+            private readonly Vector2 m_LeftVesselHit;
+            private readonly Vector2 m_RightVesselHit;
+            private readonly float m_VesselReach;
+            private volatile bool m_IsDropped;
+
+            /// <summary>Досчитана; ставит на главном потоке тот, кто дождался Compute.</summary>
+            public bool IsReady { get; set; }
+
+            // чёрное (EyeStabBlackMask); null - формы нет или она не читается
+            public byte[] LeftMask { get; private set; }
+            public byte[] RightMask { get; private set; }
+
+            // кровь; у правого глаза «во весь экран» от зоны нужен только R-канал
+            public Color32[] Noise { get; private set; }
+            public EyeHitTextures.Zone LeftZone { get; private set; }
+            public EyeHitTextures.Zone RightZone { get; private set; }
+            public byte[] LeftVessels { get; private set; }
+            public byte[] RightVessels { get; private set; }
+
+            public Draft(NpcKillScreenEffect effect, Vector2 leftHit, Vector2 rightHit)
+            {
+                m_Effect = effect;
+                m_Blood = effect.Blood;
+                m_LeftShape = EyeHitTextures.ReadShape(effect.BlackMask);
+                m_RightShape = EyeHitTextures.ReadShape(effect.RightBlackMask);
+                m_UsesBlood = effect.UsesBlood;
+                m_IsRightFull = effect.RightCoversRest;
+                m_IsRightMirrored = effect.RightBlackMask == null;
+                m_LeftHit = leftHit;
+                m_RightHit = rightHit;
+                m_LeftVesselHit = VesselHit(leftHit, false);
+                m_RightVesselHit = VesselHit(rightHit, m_IsRightMirrored || m_IsRightFull);
+                m_VesselReach = VesselReach(m_Blood);
+            }
+
+            /// <summary>Посчитана для этих данных (сравнение точное: результат тот же, что у расчёта на месте).</summary>
+            public bool IsFor(NpcKillScreenEffect effect, Vector2 leftHit, Vector2 rightHit)
+            {
+                var blood = effect.Blood;
+                return effect.BlackMask == m_Effect.BlackMask && effect.RightBlackMask == m_Effect.RightBlackMask &&
+                       effect.BlackSoftness.Equals(m_Effect.BlackSoftness) && effect.UsesBlood == m_UsesBlood &&
+                       effect.RightCoversRest == m_IsRightFull && blood.Seed == m_Blood.Seed &&
+                       blood.VesselCount == m_Blood.VesselCount && blood.VeinReach.Equals(m_Blood.VeinReach) &&
+                       leftHit.Equals(m_LeftHit) && rightHit.Equals(m_RightHit);
+            }
+
+            /// <summary>Больше не нужна: расчёт остановится после текущей текстуры.</summary>
+            public void Drop() => m_IsDropped = true;
+
+            /// <summary>Весь расчёт (фоновый поток).</summary>
+            public void Compute()
+            {
+                LeftMask = ComputeMask(m_LeftShape);
+                RightMask = ComputeMask(m_RightShape);
+
+                if (!m_UsesBlood || m_IsDropped)
+                {
+                    return;
+                }
+
+                Noise = EyeHitTextures.ComputeNoise();
+
+                if (m_IsDropped)
+                {
+                    return;
+                }
+
+                // у правого - весь экран, та же левая зона или своя (как в UpdateZones)
+                LeftZone = EyeHitTextures.ComputeZone(m_LeftShape, m_Effect.BlackSoftness, ZoneWidth);
+                RightZone = m_IsRightFull
+                    ? new EyeHitTextures.Zone { Alpha = EyeHitTextures.FullZoneAlpha(ZoneWidth, FullZoneHeight), Height = FullZoneHeight }
+                    : m_IsRightMirrored ? LeftZone : EyeHitTextures.ComputeZone(m_RightShape, m_Effect.BlackSoftness, ZoneWidth);
+
+                if (m_IsDropped)
+                {
+                    return;
+                }
+
+                LeftVessels = ComputeVessels(LeftZone, m_Blood.Seed, m_LeftVesselHit);
+
+                if (m_IsDropped)
+                {
+                    return;
+                }
+
+                RightVessels = ComputeVessels(RightZone, m_Blood.Seed + RightSeedOffset, m_RightVesselHit);
+            }
+
+            private byte[] ComputeMask(EyeHitTextures.Shape shape)
+            {
+                return shape.Pixels != null
+                    ? EyeStabBlackMask.Compute(shape.Pixels, shape.Width, shape.Height, m_Effect.BlackSoftness)
+                    : null;
+            }
+
+            private byte[] ComputeVessels(EyeHitTextures.Zone zone, int seed, Vector2 vesselHit)
+            {
+                return EyeHitTextures.ComputeVessels(zone.Alpha, ZoneWidth, zone.Height, VesselsWidth, m_Blood.VesselCount, seed,
+                    m_VesselReach, vesselHit);
+            }
         }
 
         // Один глаз: свечение и плёнка, их материалы, сосуды, время удара.
@@ -342,8 +510,12 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 }
             }
 
-            public void Setup(Texture2D zone, Rect zoneBounds, bool isMirrored, Texture2D noise, NpcKillScreenEffect effect,
-                NpcEyeHitBlood blood, int seed, Vector2 hit, float aspect, bool isFull)
+            /// <summary>
+            /// Сосуды в долях зоны, место удара - откуда растёт четверть деревьев. Те же данные - остаются прежние. ready - их
+            /// пиксели из заготовки (null - посчитать здесь).
+            /// </summary>
+            public void UpdateVessels(Texture2D zone, Rect zoneBounds, bool isMirrored, NpcEyeHitBlood blood, int seed, Vector2 hit,
+                bool isFull, byte[] ready)
             {
                 m_HasZone = zone != null && zoneBounds.width > 0f && zoneBounds.height > 0f;
 
@@ -352,9 +524,8 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                     return;
                 }
 
-                // сосуды: в долях зоны (у отражённой - зеркально), место удара - откуда растёт четверть деревьев
-                float reach = blood.VeinReach > 0f ? blood.VeinReach : 0.15f;
-                var vesselHit = new Vector2(isMirrored ? 1f - hit.x : hit.x, hit.y);
+                float reach = VesselReach(blood);
+                var vesselHit = VesselHit(hit, isMirrored);
                 int zoneWidth = isFull && ZoneWidthOverride > 0 ? ZoneWidthOverride : zone.width;
 
                 if (m_Vessels == null || m_VesselsSeed != seed || m_VesselsCount != blood.VesselCount ||
@@ -365,8 +536,20 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                     m_VesselsCount = blood.VesselCount;
                     m_VesselsReach = reach;
                     m_VesselsHit = vesselHit;
-                    m_Vessels = EyeHitTextures.BuildVessels(ZoneAlpha, zoneWidth, ZoneHeight, VesselsWidth, blood.VesselCount, seed,
-                        reach, vesselHit);
+                    m_Vessels = ready != null
+                        ? EyeHitTextures.CreateVessels(ready, VesselsWidth, seed)
+                        : EyeHitTextures.BuildVessels(ZoneAlpha, zoneWidth, ZoneHeight, VesselsWidth, blood.VesselCount, seed,
+                            reach, vesselHit);
+                }
+            }
+
+            /// <summary>Рамка на экране и настройки материалов; зона и сосуды уже есть (UpdateVessels).</summary>
+            public void Setup(Texture2D zone, Rect zoneBounds, bool isMirrored, Texture2D noise, NpcKillScreenEffect effect,
+                NpcEyeHitBlood blood, int seed, Vector2 hit, float aspect, bool isFull)
+            {
+                if (!m_HasZone)
+                {
+                    return;
                 }
 
                 // рамка зоны на экране (у отражённой - зеркально)

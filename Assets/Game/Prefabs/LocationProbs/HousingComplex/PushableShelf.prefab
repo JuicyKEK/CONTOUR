@@ -357,7 +357,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionObjects.View.PushableObstacleSoundView
   m_Hold: {fileID: 6379522232978098535}
   m_AudioSource: {fileID: 8047743993566388319}
-  m_HoldClip: {fileID: 8300000, guid: c00bbd8899cc4a04b9a4b6209af7fcd5, type: 3}
+  m_HoldClip: {fileID: 8300000, guid: 60d1d66a5e18201439ea679d45c23b4f, type: 3}
   m_Volume: 1
   m_FadeOutDuration: 0.15
   m_MinPitch: 0.9
@@ -403,8 +403,8 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   m_FollowTime: 0.3
-  m_SettleDuration: 0.8
-  m_SettleEase: 4
+  m_SettleDuration: 0.3
+  m_SettleEase: 5
 --- !u!114 &5238994577138213963
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -468,7 +468,7 @@ MonoBehaviour:
     m_PostInfinity: 2
     m_RotationOrder: 4
   m_LeanFollowTime: 0.3
-  m_ReleaseDuration: 0.8
+  m_ReleaseDuration: 0.3
   m_CompleteDuration: 0.5
   m_ReturnEase: 4
 --- !u!114 &3276406575780030697
@@ -506,7 +506,6 @@ MonoBehaviour:
   m_Collider: {fileID: 1146303649146745194}
   m_Forward: {x: 0, y: 0, z: 1}
   m_FallenHeight: 0.25
-  m_Delay: 0.9
   m_DisableWhenFallen:
   - {fileID: 6900562286963418856}
   - {fileID: 8557140946388745053}
@@ -994,6 +993,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionObjects.Controllers.InteractionHold
   m_HoldDuration: 7
   m_ResetOnRelease: 1
+  m_SettleDelay: 0.9
   m_IsCompletedOnStart: 0
   m_LookLimitLeft: 70
   m_LookLimitRight: 30

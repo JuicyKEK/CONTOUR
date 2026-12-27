@@ -9,13 +9,44 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
     ///   зона - по форме чёрного (как EyeStabBlackMask): R - форма с мягким краем, G - она же широко размытая (густота у края,
     ///          куда чернеет), B - край вспышки (мягче формы и не дальше неё);
     ///   сосуды - тонкие ветвящиеся линии от края зоны внутрь.
+    /// Build - сразу готовая текстура; то же по частям: Compute - только расчёт пикселей, без объектов Unity (можно в
+    /// фоновом потоке), Create - текстура из них, ReadShape - пиксели формы (оба - на главном потоке).
     /// </summary>
     public static class EyeHitTextures
     {
         private const int NoiseSize = 256;
 
+        /// <summary>Прочитанная форма чёрного; Pixels = null - формы нет или её нельзя прочитать.</summary>
+        public struct Shape
+        {
+            public Color32[] Pixels;
+            public int Width;
+            public int Height;
+        }
+
+        /// <summary>Посчитанная зона глаза: пиксели текстуры, R-канал (для сосудов), размер, рамка.</summary>
+        public struct Zone
+        {
+            public Color32[] Pixels;
+            public float[] Alpha;
+            public int Width;
+            public int Height;
+            public Rect Bounds;
+        }
+
+        /// <summary>Пиксели формы чёрного для расчёта.</summary>
+        public static Shape ReadShape(Texture2D shape)
+        {
+            return shape != null && shape.isReadable
+                ? new Shape { Pixels = shape.GetPixels32(), Width = shape.width, Height = shape.height }
+                : default;
+        }
+
         /// <summary>Бесшовный шум 256x256 с мипами.</summary>
-        public static Texture2D BuildNoise()
+        public static Texture2D BuildNoise() => CreateNoise(ComputeNoise());
+
+        /// <summary>Пиксели шума.</summary>
+        public static Color32[] ComputeNoise()
         {
             int n = NoiseSize;
             var pixels = new Color32[n * n];
@@ -29,7 +60,13 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 pixels[i] = new Color32(ToByte(clots[i]), ToByte(flow[i]), ToByte(fine[i]), ToByte(streaks[i]));
             }
 
-            var texture = new Texture2D(n, n, TextureFormat.RGBA32, true, true)
+            return pixels;
+        }
+
+        /// <summary>Текстура шума из посчитанных пикселей.</summary>
+        public static Texture2D CreateNoise(Color32[] pixels)
+        {
+            var texture = new Texture2D(NoiseSize, NoiseSize, TextureFormat.RGBA32, true, true)
             {
                 name = "EyeHit Noise",
                 wrapMode = TextureWrapMode.Repeat,
@@ -49,21 +86,26 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         public static Texture2D BuildZone(Texture2D shape, float softness, int width, out float[] alpha, out int height,
             out Rect bounds)
         {
-            float[] zone;
+            var zone = ComputeZone(ReadShape(shape), softness, width);
+            alpha = zone.Alpha;
+            height = zone.Height;
+            bounds = zone.Bounds;
+            return CreateZone(zone, shape);
+        }
 
-            if (shape != null && shape.isReadable)
+        /// <summary>Зона глаза по прочитанной форме shape (см. BuildZone).</summary>
+        public static Zone ComputeZone(Shape shape, float softness, int width)
+        {
+            float[] zone;
+            int height;
+
+            if (shape.Pixels != null)
             {
-                height = Mathf.Max(8, Mathf.RoundToInt(width * (float)shape.height / shape.width));
+                height = Mathf.Max(8, Mathf.RoundToInt(width * (float)shape.Height / shape.Width));
                 zone = Downsample(shape, width, height);
             }
             else
             {
-                if (shape != null)
-                {
-                    Debug.LogWarning($"[NPC] Форма чёрного '{shape.name}' не читается: в импорте включите Read/Write. " +
-                                     "Кровь в глазу - по левой половине экрана.", shape);
-                }
-
                 height = Mathf.Max(8, width * 9 / 16);
                 zone = new float[width * height];
 
@@ -115,20 +157,31 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 }
             }
 
-            bounds = maxX < 0
+            var bounds = maxX < 0
                 ? new Rect(0f, 0f, 0f, 0f)
                 : Rect.MinMaxRect(Mathf.Max(0, minX - 2) / (float)width, Mathf.Max(0, minY - 2) / (float)height,
                     Mathf.Min(width, maxX + 3) / (float)width, Mathf.Min(height, maxY + 3) / (float)height);
 
-            alpha = zone;
-            var texture = new Texture2D(width, height, TextureFormat.RGBA32, false, true)
+            return new Zone { Pixels = pixels, Alpha = zone, Width = width, Height = height, Bounds = bounds };
+        }
+
+        /// <summary>Текстура посчитанной зоны; shape - форма, по которой она посчитана.</summary>
+        public static Texture2D CreateZone(Zone zone, Texture2D shape)
+        {
+            if (shape != null && !shape.isReadable)
+            {
+                Debug.LogWarning($"[NPC] Форма чёрного '{shape.name}' не читается: в импорте включите Read/Write. " +
+                                 "Кровь в глазу - по левой половине экрана.", shape);
+            }
+
+            var texture = new Texture2D(zone.Width, zone.Height, TextureFormat.RGBA32, false, true)
             {
                 name = (shape != null ? shape.name : "half") + " (eye hit zone)",
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear,
                 hideFlags = HideFlags.DontSave,
             };
-            texture.SetPixels32(pixels);
+            texture.SetPixels32(zone.Pixels);
             texture.Apply(false, true);
             return texture;
         }
@@ -139,6 +192,13 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         /// reach - длина ствола до этой доли высоты; толщина разная, ветки короче. Узор задаёт seed.
         /// </summary>
         public static Texture2D BuildVessels(float[] zone, int zoneWidth, int zoneHeight, int width, int count, int seed,
+            float reach, Vector2 hit)
+        {
+            return CreateVessels(ComputeVessels(zone, zoneWidth, zoneHeight, width, count, seed, reach, hit), width, seed);
+        }
+
+        /// <summary>Пиксели сосудов (см. BuildVessels), строками по width.</summary>
+        public static byte[] ComputeVessels(float[] zone, int zoneWidth, int zoneHeight, int width, int count, int seed,
             float reach, Vector2 hit)
         {
             int height = Mathf.Max(8, Mathf.RoundToInt(width * (float)zoneHeight / zoneWidth));
@@ -217,7 +277,13 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 bytes[i] = ToByte(canvas[i]);
             }
 
-            var texture = new Texture2D(width, height, TextureFormat.R8, false, true)
+            return bytes;
+        }
+
+        /// <summary>Текстура сосудов шириной width из посчитанных пикселей.</summary>
+        public static Texture2D CreateVessels(byte[] bytes, int width, int seed)
+        {
+            var texture = new Texture2D(width, bytes.Length / width, TextureFormat.R8, false, true)
             {
                 name = "EyeHit Vessels " + seed,
                 wrapMode = TextureWrapMode.Clamp,
@@ -281,10 +347,10 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
         }
 
         // Прозрачность формы, уменьшенная до width x height (среднее по клеткам).
-        private static float[] Downsample(Texture2D shape, int width, int height)
+        private static float[] Downsample(Shape shape, int width, int height)
         {
-            var source = shape.GetPixels32();
-            int sw = shape.width, sh = shape.height;
+            var source = shape.Pixels;
+            int sw = shape.Width, sh = shape.Height;
             var sum = new float[width * height];
             var count = new int[width * height];
 

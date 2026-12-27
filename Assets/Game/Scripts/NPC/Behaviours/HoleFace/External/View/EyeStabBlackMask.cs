@@ -28,7 +28,14 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
 
             int width = shape.width;
             int height = shape.height;
-            var source = shape.GetPixels32();
+            return Create(Compute(shape.GetPixels32(), width, height, softness), width, height, shape.name);
+        }
+
+        /// <summary>
+        /// Прозрачность для Build по пикселям формы source: только расчёт, без объектов Unity - можно в фоновом потоке.
+        /// </summary>
+        public static byte[] Compute(Color32[] source, int width, int height, float softness)
+        {
             var alpha = new float[width * height];
 
             for (int i = 0; i < alpha.Length; i++)
@@ -56,9 +63,15 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.View
                 bytes[i] = (byte)Mathf.RoundToInt(Mathf.Clamp01(alpha[i]) * 255f);
             }
 
+            return bytes;
+        }
+
+        /// <summary>Текстура из посчитанной прозрачности (главный поток); shapeName - имя картинки-формы.</summary>
+        public static Texture2D Create(byte[] bytes, int width, int height, string shapeName)
+        {
             var texture = new Texture2D(width, height, TextureFormat.Alpha8, false)
             {
-                name = shape.name + " (soft)",
+                name = shapeName + " (soft)",
                 wrapMode = TextureWrapMode.Clamp,
                 filterMode = FilterMode.Bilinear,
                 hideFlags = HideFlags.DontSave,

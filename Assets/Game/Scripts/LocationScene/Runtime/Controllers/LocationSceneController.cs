@@ -78,8 +78,18 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
                  "освещения (небо, туман, окружающий свет), в неё же попадают объекты, созданные через Instantiate.")]
         [SerializeField] private bool m_SetCurrentLocationActive = true;
         [Tooltip("После выгрузки сцен освобождать память от ассетов, которые больше нигде не используются " +
-                 "(Resources.UnloadUnusedAssets). Это короткая остановка основного потока сразу после выгрузки сцен.")]
+                 "(Resources.UnloadUnusedAssets). Это короткая остановка основного потока, поэтому во время игры она " +
+                 "ждёт, пока игрок остановится; за экраном загрузки выполняется сразу.")]
         [SerializeField] private bool m_UnloadUnusedAssets = true;
+        [Tooltip("Сколько секунд подряд вид игрока должен быть неподвижен, чтобы освободить память.")]
+        [SerializeField, Min(0f)] private float m_StillSeconds = 0.4f;
+        [Tooltip("Сколько секунд самое большее ждать, пока игрок остановится. Вышел срок - память освобождается на ходу.")]
+        [SerializeField, Min(0f)] private float m_MaxUnloadDelay = 60f;
+        [Tooltip("Камера движется не быстрее (м/с) - вид считается неподвижным.")]
+        [SerializeField, Min(0f)] private float m_StillMoveSpeed = 0.05f;
+        [Tooltip("Камера поворачивается не быстрее (градусов в секунду) - вид считается неподвижным. Должно быть больше, " +
+                 "чем лёгкое покачивание камеры у стоящего игрока.")]
+        [SerializeField, Min(0f)] private float m_StillTurnSpeed = 2f;
         [Tooltip("Писать в консоль, какие сцены грузятся и выгружаются, сколько это заняло и как меняется текущая локация.")]
         [SerializeField] private bool m_LogSceneChanges = true;
 
@@ -95,6 +105,12 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
         private LocationDefinitionSO m_PendingLocation;
         private bool m_IsGameStarted;
         private bool m_IsDestroyed;
+        // Память ждёт освобождения, пока игрок не остановится.
+        private bool m_IsUnloadWaiting;
+        // Камера игрока и её положение при прошлой проверке неподвижности.
+        private Camera m_ViewCamera;
+        private Vector3 m_ViewPosition;
+        private Quaternion m_ViewRotation = Quaternion.identity;
 
         public LocationCatalogSO Catalog => m_Catalog;
         public ReadOnlyReactiveProperty<LocationDefinitionSO> CurrentLocation => m_CurrentLocation;
@@ -552,11 +568,114 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
                 return;
             }
 
-            if (m_UnloadUnusedAssets && !IsAnySceneBusy())
+            if (!m_UnloadUnusedAssets)
+            {
+                return;
+            }
+
+            if (m_IsGameStarted)
+            {
+                // Ожидание одно на все выгрузки: оно само дождётся конца остальных операций со сценами.
+                if (!m_IsUnloadWaiting)
+                {
+                    UnloadUnusedAssetsWhenStillAsync().Forget();
+                }
+            }
+            else if (!IsAnySceneBusy())
             {
                 // Не ждём: память освобождается в фоне.
                 _ = Resources.UnloadUnusedAssets();
             }
+        }
+
+        /// <summary>
+        /// Освобождает память, когда вид игрока неподвижен m_StillSeconds подряд: на стоящей картинке остановка
+        /// основного потока не видна. Дольше m_MaxUnloadDelay не ждёт. Пока какая-нибудь сцена грузится или
+        /// выгружается, память не освобождается, а отсчёт неподвижности начинается заново.
+        /// Время считается без Time.timeScale - пауза игры ожиданию не мешает.
+        /// </summary>
+        private async UniTaskVoid UnloadUnusedAssetsWhenStillAsync()
+        {
+            m_IsUnloadWaiting = true;
+
+            double waitStartTime = Time.unscaledTimeAsDouble;
+            double waitSeconds;
+            float stillSeconds = 0f;
+            bool isStill;
+
+            while (true)
+            {
+                // После LateUpdate камера стоит там, откуда будет нарисован кадр. Токен сюда не передаём:
+                // SuppressCancellationThrow выделял бы память каждый кадр.
+                await UniTask.Yield(PlayerLoopTiming.PostLateUpdate);
+
+                if (m_IsDestroyed)
+                {
+                    return;
+                }
+
+                if (IsAnySceneBusy())
+                {
+                    stillSeconds = 0f;
+                    continue;
+                }
+
+                stillSeconds = IsViewStill() ? stillSeconds + Time.unscaledDeltaTime : 0f;
+                isStill = stillSeconds >= m_StillSeconds;
+                waitSeconds = Time.unscaledTimeAsDouble - waitStartTime;
+
+                if (isStill || waitSeconds >= m_MaxUnloadDelay)
+                {
+                    break;
+                }
+            }
+
+            m_IsUnloadWaiting = false;
+            Log($"освобождается память от неиспользуемых ассетов: ждали {waitSeconds:F1} с, " +
+                (isStill ? "игрок стоит" : "вышел срок ожидания"));
+
+            // Не ждём: память освобождается в фоне.
+            _ = Resources.UnloadUnusedAssets();
+        }
+
+        /// <summary>
+        /// С прошлой проверки камера игрока двигалась и поворачивалась не быстрее порогов. Вызывать раз в кадр.
+        /// </summary>
+        private bool IsViewStill()
+        {
+            // Выключенная камера стоит на месте, но игрок смотрит уже не из неё.
+            if (m_ViewCamera == null || !m_ViewCamera.isActiveAndEnabled)
+            {
+                m_ViewCamera = Camera.main;
+            }
+
+            if (m_ViewCamera == null)
+            {
+                return true;
+            }
+
+            m_ViewCamera.transform.GetPositionAndRotation(out var position, out var rotation);
+
+            float distance = Vector3.Distance(m_ViewPosition, position);
+            float angle = GetTurnAngle(m_ViewRotation, rotation);
+
+            m_ViewPosition = position;
+            m_ViewRotation = rotation;
+
+            return distance <= m_StillMoveSpeed * Time.unscaledDeltaTime
+                   && angle <= m_StillTurnSpeed * Time.unscaledDeltaTime;
+        }
+
+        /// <summary>
+        /// Угол между поворотами в градусах. Quaternion.Angle не годится: повороты меньше 0,16 градуса он считает
+        /// нулевыми, а при 60 кадрах в секунду это до 10 градусов в секунду.
+        /// </summary>
+        private static float GetTurnAngle(Quaternion from, Quaternion to)
+        {
+            var turn = Quaternion.Inverse(from) * to;
+            float halfAngleSin = Mathf.Sqrt(turn.x * turn.x + turn.y * turn.y + turn.z * turn.z);
+
+            return 2f * Mathf.Asin(Mathf.Min(halfAngleSin, 1f)) * Mathf.Rad2Deg;
         }
 
         /// <summary>
