@@ -8241,10 +8241,20 @@ MonoBehaviour:
   m_SearchSeconds: 20
   m_SuspicionMaxSteps: 4
   m_SuspicionStep: 0.06
-  m_SuspicionMinScale: 0.35
-  m_SuspicionDecaySeconds: 40
+  m_SuspicionMinScale: 0.7
+  m_SuspicionDecaySeconds: 50
   m_HearingMaxHeight: 2
   m_NearPlayerChance: 0.5
+  m_BouquetAwaySeconds: 0.5
+  m_Stages:
+  - WindowScale: 0.93
+    ApproachSpeed: 0.45
+    NearPlayerChance: 0.6
+    ChaseSpeed: 4.5
+  - WindowScale: 0.87
+    ApproachSpeed: 0.55
+    NearPlayerChance: 0.7
+    ChaseSpeed: 4.7
   m_LeaveRadius: 12
 --- !u!136 &470645734
 CapsuleCollider:

@@ -115,6 +115,13 @@ namespace Game.Scripts.NPC.Runtime.Core
             var end = link.EndPosition;
             bool isForward = Flat(position - start).sqrMagnitude <= Flat(position - end).sqrMagnitude;
 
+            // В длинном кадре агент встаёт на связь, когда бот ещё перед запертой дверью: к началу связи он пошёл бы сквозь неё.
+            if (NpcDoorNavigator.IsBlockedByDoor(blackboard, position, isForward ? start : end))
+            {
+                StepOffLink(blackboard, agent.hasPath || agent.pathPending, agent.destination);
+                return false;
+            }
+
             // Обратно - только спокойным: не спокоен - связь обратно ему закрыта, ищет на этой стороне.
             if (!isForward && link.BackOnlyWhenCalm && !IsCalm(blackboard))
             {
@@ -448,6 +455,15 @@ namespace Game.Scripts.NPC.Runtime.Core
             bool hadPath = agent.hasPath || agent.pathPending;
             var destination = agent.destination;
             CloseWayBack(blackboard, link);
+            StepOffLink(blackboard, hadPath, destination);
+        }
+
+        /// <summary>
+        /// Агент сходит со связи там, где стоит бот, и ищет путь к своей цели заново.
+        /// </summary>
+        private static void StepOffLink(NpcBlackboard blackboard, bool hadPath, Vector3 destination)
+        {
+            var agent = blackboard.Agent;
             agent.Warp(blackboard.Self.position);
 
             if (hadPath && agent.isOnNavMesh)

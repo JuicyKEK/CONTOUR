@@ -1,4 +1,5 @@
 ﻿using R3;
+using UnityEngine;
 
 namespace Game.Scripts.Contracts
 {
@@ -11,5 +12,8 @@ namespace Game.Scripts.Contracts
     {
         // null - прицел не на предмете, который можно взять в инвентарь.
         ReadOnlyReactiveProperty<string> GazedItemKey { get; }
+
+        // Сам этот предмет на сцене (одинаковых по ключу может быть несколько). null - прицел не на предмете.
+        Transform GazedItem { get; }
     }
 }

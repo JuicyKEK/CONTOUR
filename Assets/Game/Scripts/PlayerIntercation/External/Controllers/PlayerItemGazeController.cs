@@ -10,7 +10,7 @@ namespace Game.Scripts.InputController
 {
     /// <summary>
     /// Взгляд игрока на предметы (IPlayerItemGaze): прицел взаимодействия (IPlayerAimState.AimTarget) навёлся на
-    /// предмет инвентаря на сцене (InventoryPickup) - отдаёт его ключ предмета, ушёл с него - null. Свой луч не пускает.
+    /// предмет инвентаря на сцене (InventoryPickup) - отдаёт его ключ и его самого, ушёл с него - null. Свой луч не пускает.
     /// </summary>
     [JDIMonoController]
     public class PlayerItemGazeController : MonoBehaviour, IPlayerItemGaze, ISequence
@@ -18,9 +18,11 @@ namespace Game.Scripts.InputController
         [Inject] private IPlayerAimState m_AimState;
 
         private readonly ReactiveProperty<string> m_GazedItemKey = new();
+        private InventoryPickup m_GazedPickup;
         private IDisposable m_Subscription;
 
         public ReadOnlyReactiveProperty<string> GazedItemKey => m_GazedItemKey;
+        public Transform GazedItem => m_GazedPickup != null ? m_GazedPickup.transform : null;
 
         public void MethodInit()
         {
@@ -33,7 +35,8 @@ namespace Game.Scripts.InputController
 
         private void OnAimTargetChanged(IInteraction target)
         {
-            m_GazedItemKey.Value = target is InventoryPickup pickup && pickup != null ? pickup.ObjectKey : null;
+            m_GazedPickup = target as InventoryPickup;
+            m_GazedItemKey.Value = m_GazedPickup != null ? m_GazedPickup.ObjectKey : null;
         }
 
         private void OnDestroy()

@@ -72,6 +72,7 @@ namespace Game.TestScenes.EnemyShowcase
         private bool m_HasKill;
         private NpcKillClip m_Kill;
         private UnityEngine.UI.RawImage m_Vignette;
+        private UnityEngine.UI.RawImage m_Picture;
         private Vector3 m_HomePosition;
         private Quaternion m_HomeRotation;
         private float m_HomeFieldOfView;
@@ -139,7 +140,9 @@ namespace Game.TestScenes.EnemyShowcase
                 m_SoundButton.onClick.AddListener(ToggleSound);
             }
 
-            m_Vignette = CreateVignette();
+            int fadeIndex = m_Fade.rectTransform.GetSiblingIndex();
+            m_Picture = CreateLayer("Picture", fadeIndex + 1);
+            m_Vignette = CreateLayer("Vignette", fadeIndex);
             SetFadeAlpha(0f);
             Refresh();
         }
@@ -223,6 +226,11 @@ namespace Game.TestScenes.EnemyShowcase
                 ? m_Kill.Vignette.Evaluate(Mathf.Min(time, m_Kill.FadeAt))
                 : 0f;
             NpcScreenFade.SetVignette(m_Vignette, m_FirstPerson && m_IsFadeOn && m_HasKill ? vignette : 0f);
+            if (m_FirstPerson && m_IsFadeOn && m_HasKill && info.IsName(row.State))
+            {
+                NpcScreenFade.SetPicture(m_Picture, m_Kill.Picture, time);
+            }
+
             UpdateScreenEffect(info.IsName(row.State), time);
             string cameraHint = m_Partner != null ? "   V - ракурс" : "";
             string sound = m_Sound != null ? m_Sound.Status : "звука нет";
@@ -636,17 +644,21 @@ namespace Game.TestScenes.EnemyShowcase
             if (alpha <= 0f)
             {
                 NpcScreenFade.SetVignette(m_Vignette, 0f);
+                NpcScreenFade.SetPicture(m_Picture, default, 0f);
             }
         }
 
-        /// <summary>Виньетка удушья (как в игре, NpcScreenFade) - под чёрным экраном, того же размера.</summary>
-        private UnityEngine.UI.RawImage CreateVignette()
+        /// <summary>
+        /// Слой размером с чёрный экран на месте index среди его соседей: виньетка удушья - под ним, картинка убийства - над ним
+        /// (как в игре, NpcScreenFade).
+        /// </summary>
+        private UnityEngine.UI.RawImage CreateLayer(string layerName, int index)
         {
-            var go = new GameObject("Vignette", typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
+            var go = new GameObject(layerName, typeof(RectTransform), typeof(UnityEngine.UI.RawImage));
             var rect = (RectTransform)go.transform;
             var fadeRect = m_Fade.rectTransform;
             rect.SetParent(fadeRect.parent, false);
-            rect.SetSiblingIndex(fadeRect.GetSiblingIndex());
+            rect.SetSiblingIndex(index);
             rect.anchorMin = fadeRect.anchorMin;
             rect.anchorMax = fadeRect.anchorMax;
             rect.pivot = fadeRect.pivot;

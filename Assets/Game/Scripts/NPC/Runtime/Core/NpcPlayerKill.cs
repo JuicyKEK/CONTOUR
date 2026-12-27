@@ -125,6 +125,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             PlayDarkness(kill.Clip);
+            PlayPicture(kill.Clip);
         }
 
         /// <summary>
@@ -175,6 +176,21 @@ namespace Game.Scripts.NPC.Runtime.Core
             float until = clip.FadeAt > 0f ? clip.FadeAt : clip.Duration;
             NpcScreenFade.PlayDarknessAsync(clip.Darkness, clip.Vignette, until, m_ClipAction.StartTimer(clip.AnimatorState),
                 m_Npc.destroyCancellationToken).Forget();
+        }
+
+        /// <summary>
+        /// Картинка, которая мелькает по ходу анимации. Другая команда боту её убирает.
+        /// </summary>
+        private void PlayPicture(NpcKillClip clip)
+        {
+            if (!clip.Picture.IsSet)
+            {
+                return;
+            }
+
+            int serial = m_Npc.ActionSerial;
+            NpcScreenFade.PlayPictureAsync(clip.Picture, m_ClipAction.StartTimer(clip.AnimatorState),
+                () => m_ClipAction.IsInterrupted(serial), m_Npc.destroyCancellationToken).Forget();
         }
 
         /// <summary>

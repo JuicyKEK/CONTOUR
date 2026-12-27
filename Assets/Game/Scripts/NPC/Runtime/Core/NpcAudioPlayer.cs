@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using Game.Scripts.Audio;
 using Game.Scripts.NPC.Runtime.Data;
 using UnityEngine;
 
@@ -28,6 +29,7 @@ namespace Game.Scripts.NPC.Runtime.Core
         private readonly AudioSource m_VoiceSource;
         private readonly List<AudioSource> m_LoopSources = new();
         private readonly List<PendingSound> m_PendingSounds = new();
+        private readonly FloorHearing m_FloorHearing = new();
 
         private NpcSoundProfileSO m_Profile;
         private float m_DistanceSinceStep;
@@ -43,6 +45,9 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_ActionSource = actionSource;
             m_FootstepSource = footstepSource;
             m_VoiceSource = voiceSource;
+            m_FloorHearing.Add(actionSource);
+            m_FloorHearing.Add(footstepSource);
+            m_FloorHearing.Add(voiceSource);
         }
 
         /// <summary>
@@ -222,6 +227,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             m_LoopSources.Add(loopSource);
+            m_FloorHearing.AddCopy(loopSource, m_ActionSource);
             return loopSource;
         }
 
@@ -297,6 +303,18 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
         }
 
+        /// <summary>
+        /// Дальность всех источников бота по тому, на сколько слушатель выше или ниже (NpcSoundProfileSO.FloorHearing). Не
+        /// вызывать - дальность прежняя (сцена просмотра противников).
+        /// </summary>
+        public void UpdateFloor(Vector3 position, Transform listener)
+        {
+            if (m_Profile != null && listener != null)
+            {
+                m_FloorHearing.Update(m_Profile.FloorHearing, position.y - listener.position.y);
+            }
+        }
+
         public void Tick(Vector3 position, float speed, float deltaTime)
         {
             TickActionSounds(deltaTime);
@@ -346,10 +364,8 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             m_DistanceSinceStep += moved.magnitude;
-            bool isRunning = speed >= m_Profile.RunSpeedThreshold;
-            float stepDistance = isRunning ? m_Profile.RunStepDistance : m_Profile.WalkStepDistance;
 
-            if (m_DistanceSinceStep >= stepDistance)
+            if (m_DistanceSinceStep >= m_Profile.GetStepDistance(speed))
             {
                 m_DistanceSinceStep = 0f;
                 PlayFootstep(speed);

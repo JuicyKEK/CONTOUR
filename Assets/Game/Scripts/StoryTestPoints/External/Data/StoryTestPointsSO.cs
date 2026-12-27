@@ -23,6 +23,10 @@ namespace Game.Scripts.StoryTestPoints.Data
                  "перематывается до неё по графу.")]
         [SerializeField] private List<StoryTestSnapshot> m_Snapshots = new();
 
+        [Tooltip("Предметы, которые при загрузке точки добавляются в инвентарь к лежащим в снимке. Каждая запись действует " +
+                 "только на свою точку: у следующих точек предмет надо указать ещё раз.")]
+        [SerializeField] private List<StoryTestPointItems> m_PointItems = new();
+
         [Tooltip("Папка сохранений тестовых запусков (рядом с обычной, в Application.persistentDataPath). Перед загрузкой " +
                  "точки очищается. Обычную папку Saves указать нельзя.")]
         [SerializeField] private string m_SavesFolderName = "Saves_Test";
@@ -30,10 +34,15 @@ namespace Game.Scripts.StoryTestPoints.Data
         [Tooltip("Имя файла местоположения игрока - то же, что в PlayerCheckpointController ядра.")]
         [SerializeField] private string m_PlayerLocationFileName = "player_location.json";
 
+        [Tooltip("Имя файла инвентаря - то же, что в InventorySaveController ядра.")]
+        [SerializeField] private string m_InventoryFileName = "inventory.json";
+
         public LocationCatalogSO Catalog => m_Catalog;
         public IReadOnlyList<GBSGraphSO> Graphs => m_Graphs;
         public IReadOnlyList<StoryTestSnapshot> Snapshots => m_Snapshots;
+        public IReadOnlyList<StoryTestPointItems> PointItems => m_PointItems;
         public string SavesFolderName => m_SavesFolderName;
         public string PlayerLocationFileName => m_PlayerLocationFileName;
+        public string InventoryFileName => m_InventoryFileName;
     }
 }

@@ -12,8 +12,8 @@ using UnityEngine;
 namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
 {
     /// <summary>
-    /// Поведение HoleFace в магазине (слова владельца; память, подозрение, слух и маршрут к игроку согласованы с ним): ходит
-    /// по залу и проверяет, выбирает ли игрок букет - смотрит ли на букет (прицел, не окно подбора).
+    /// Поведение HoleFace в магазине (слова владельца; память, подозрение, слух и маршрут к игроку согласованы с ним;
+    /// пункты 8 и 9 - по его просьбе сделать бота ещё сложнее): ходит по залу и проверяет, выбирает ли игрок букет - смотрит ли на букет (прицел, не окно подбора).
     ///  1. Увидел игрока, который не смотрит на букет, - останавливается и даёт ему Notice Seconds навестись на букет;
     ///     навёлся - расслабляется и идёт дальше.
     ///  2. Не навёлся - медленно крадётся к игроку (Approach Speed); навёлся за Approach Seconds - бот подходит и
@@ -31,6 +31,10 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
     ///  6. Слух: спокойный бот (обход, поиск, осмотр по сторонам) не видит игрока, но слышит его бег (расстояние - у
     ///     PlayerNoiseController на игроке) - бежит на звук, как в пункте 4.
     ///  7. Обходит зал по маршруту, но с вероятностью Near Player Chance идёт к точке маршрута, ближайшей к игроку.
+    ///  8. Букет не спасает дважды подряд: увидев взгляд на тот же букет, что и в прошлый раз, бот не проходит мимо - нужен
+    ///     другой (HoleFaceBouquetCheck).
+    ///  9. Нарастание: с каждым букетом на столе (SetDeliveredBouquets) первое и второе время короче, подход и погоня быстрее,
+    ///     к игроку бот идёт чаще (Stages). Скорость обхода не меняется: быстрее 1.7 м/с аниматор включает бег.
     /// Тип бота - агрессия "Ручное переключение", не агрессивный на старте: агрессия включается погоней и снимается, когда
     /// бот потерял игрока. Команды режиссёра магазина: Activate, Freeze, Resume, Vanish, LeaveOutOfSight.
     /// </summary>
@@ -102,6 +106,20 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         [Tooltip("С какой вероятностью в обходе бот идёт к точке маршрута, ближайшей к игроку, а не к следующей по кругу.")]
         [SerializeField, Range(0f, 1f)] private float m_NearPlayerChance = 0.5f;
 
+        [Header("8. Букет не спасает дважды подряд")]
+        [Tooltip("Игрок отвёл взгляд от спасшего его букета дольше чем на столько секунд - в следующий раз этот букет не " +
+                 "засчитывается, нужен другой. Меньше - прицел дрогнул: букет ещё спасает.")]
+        [SerializeField, Min(0f)] private float m_BouquetAwaySeconds = 0.5f;
+
+        [Header("9. Нарастание (с каждым букетом на столе)")]
+        [Tooltip("Строка 0 - на столе один букет, строка 1 - два. Пока букетов нет - Approach Speed и Near Player Chance " +
+                 "выше, скорость погони - из типа бота. Пусто - бот не меняется.")]
+        [SerializeField] private HoleFaceStage[] m_Stages =
+        {
+            new() { WindowScale = 0.93f, ApproachSpeed = 0.45f, NearPlayerChance = 0.6f, ChaseSpeed = 4.5f },
+            new() { WindowScale = 0.87f, ApproachSpeed = 0.55f, NearPlayerChance = 0.7f, ChaseSpeed = 4.7f }
+        };
+
         [Header("Уход за угол (игрок выиграл)")]
         [Tooltip("В каком радиусе (м) бот ищет место, которого игрок не видит, чтобы уйти туда.")]
         [SerializeField, Min(1f)] private float m_LeaveRadius = 12f;
@@ -116,6 +134,9 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         private readonly CompositeDisposable m_Disposables = new();
         private PlayerSightCheck m_PlayerSight;
         private NpcSuspicion m_Suspicion;
+        private HoleFaceBouquetCheck m_BouquetCheck;
+        private HoleFaceEscalation m_Escalation;
+        private int m_DeliveredBouquets;
         private bool m_IsLeaving;
 
         /// <summary>Бот уходит за угол и исчезнет, как только игрок перестанет его видеть.</summary>
@@ -140,16 +161,21 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
                                  "HoleFace игрока не слышит.", this);
             }
 
-            var check = new PlayerLooksAtItemCheck(m_Gaze, m_Bouquets);
+            m_BouquetCheck = new HoleFaceBouquetCheck(m_Gaze, m_Bouquets, m_BouquetAwaySeconds);
+            var check = m_BouquetCheck;
             var hearing = new NpcHearing(m_Noise, transform, m_HearingMaxHeight).AddTo(m_Disposables);
             m_Suspicion = new NpcSuspicion(m_SuspicionMaxSteps, m_SuspicionStep, m_SuspicionMinScale, m_SuspicionDecaySeconds)
                 .AddTo(m_Disposables);
             var noticeWindow = new NpcCheckWindow(m_NoticeSeconds, m_MemorySeconds, m_Suspicion);
             var approachWindow = new NpcCheckWindow(m_ApproachSeconds, m_MemorySeconds, m_Suspicion);
+            m_Escalation = new HoleFaceEscalation(CreateStartStage(blackboard), m_Stages);
+            ApplyStage();
 
-            stateMachine.Register(new HoleFacePatrolState(check, hearing, m_NearPlayerChance));
+            stateMachine.Register(new HoleFacePatrolState(check, hearing, m_Escalation));
+            stateMachine.Register(new HoleFaceChaseState(m_Escalation));
             stateMachine.Register(new NpcNoticeState(check, noticeWindow, m_NoticeKey));
-            stateMachine.Register(new NpcApproachState(check, approachWindow, m_InspectDistance, m_ApproachSpeed, m_ApproachKey));
+            stateMachine.Register(new NpcApproachState(check, approachWindow, m_InspectDistance,
+                () => m_Escalation.Current.ApproachSpeed, m_ApproachKey));
             stateMachine.Register(new NpcInspectState(check, m_InspectSeconds, m_InspectKey));
             stateMachine.Register(new NpcGoToLastSeenState(check, NpcPace.Chase, m_LookAroundSeconds, m_LookAroundAngle,
                 m_LookAroundPeriod, m_LookAroundKey, NpcStateId.Search));
@@ -182,9 +208,21 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
                 return;
             }
 
-            m_Suspicion.Reset();
+            ForgetPlayer();
             Npc.SetAggressive(false);
             Npc.ForcePatrol();
+        }
+
+        /// <summary>Нарастание: на столе столько букетов.</summary>
+        public void SetDeliveredBouquets(int count)
+        {
+            m_DeliveredBouquets = count;
+
+            // Бот ещё не запущен - ступень возьмётся при запуске.
+            if (m_Escalation != null)
+            {
+                ApplyStage();
+            }
         }
 
         /// <summary>Нагнетание: бот замирает, где стоит, и на игрока не реагирует.</summary>
@@ -216,7 +254,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         public void Vanish()
         {
             m_IsLeaving = false;
-            m_Suspicion?.Reset();
+            ForgetPlayer();
             Npc.Despawn();
         }
 
@@ -269,7 +307,37 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
             if (Npc.CurrentState == Blackboard.CalmState && !Blackboard.IsAggressive)
             {
                 m_Suspicion.CoolDown(Time.deltaTime);
+
+                if (Npc.CanSeePlayer)
+                {
+                    m_BouquetCheck.AcceptGazed();
+                }
             }
+
+            m_BouquetCheck.Tick(Time.deltaTime);
+        }
+
+        private HoleFaceStage CreateStartStage(NpcBlackboard blackboard)
+        {
+            return new HoleFaceStage
+            {
+                WindowScale = 1f,
+                ApproachSpeed = m_ApproachSpeed,
+                NearPlayerChance = m_NearPlayerChance,
+                ChaseSpeed = blackboard.Definition.ChaseSpeed
+            };
+        }
+
+        private void ApplyStage()
+        {
+            m_Escalation.SetDelivered(m_DeliveredBouquets);
+            m_Suspicion.BaseScale = m_Escalation.Current.WindowScale;
+        }
+
+        private void ForgetPlayer()
+        {
+            m_Suspicion?.Reset();
+            m_BouquetCheck?.Reset();
         }
 
         private void TrackSuspicion()
@@ -281,7 +349,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
 
             var npc = Npc;
             Observable.FromEvent(handler => npc.PlayerKilled += handler, handler => npc.PlayerKilled -= handler)
-                .Subscribe(_ => m_Suspicion.Reset())
+                .Subscribe(_ => ForgetPlayer())
                 .AddTo(m_Disposables);
 
             m_Suspicion.Steps

@@ -36,6 +36,8 @@ namespace Game.Scripts.InputController
 
         [SerializeField] private Camera m_Camera;
         [SerializeField] private float m_RaycastDistance = 1.5f;
+        [Tooltip("Насколько далеко (м) ищутся объекты со своей дальностью (IInteractionReach): кресло-каталка.")]
+        [SerializeField, Min(0f)] private float m_MaxReach = 3f;
 
         [Tooltip("Начатое удержание E не прерывается, даже если объект ушёл из прицела, пока он не дальше дальности " +
                  "луча плюс этот запас, м (отошёл дальше - удержание закончилось).")]
@@ -96,9 +98,10 @@ namespace Game.Scripts.InputController
             Ray ray = m_Camera.ScreenPointToRay(Input.mousePosition);
             IInteraction interactable = null;
 
-            if (Physics.Raycast(ray, out var hit, m_RaycastDistance))
+            if (Physics.Raycast(ray, out var hit, Mathf.Max(m_RaycastDistance, m_MaxReach)) &&
+                hit.collider.TryGetComponent(out interactable) && hit.distance > GetReach(interactable))
             {
-                hit.collider.TryGetComponent(out interactable);
+                interactable = null;
             }
 
             SetCurrentInteractable(interactable);
@@ -106,6 +109,11 @@ namespace Game.Scripts.InputController
 
             // Действие на объекте могло выполниться, пока на него смотрят, - тогда подсказка больше не нужна.
             m_IsAimingAtHold.Value = m_CurrentInteractable is IHoldInteraction hold && hold.HoldProgress.CurrentValue < 1f;
+        }
+
+        private float GetReach(IInteraction interactable)
+        {
+            return interactable is IInteractionReach own ? own.Reach : m_RaycastDistance;
         }
 
         private void SetCurrentInteractable(IInteraction interactable)

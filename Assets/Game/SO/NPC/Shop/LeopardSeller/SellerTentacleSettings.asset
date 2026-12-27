@@ -1,0 +1,389 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 054917d5887cabf488603c89a9fd6559, type: 3}
+  m_Name: SellerTentacleSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.SellerTentacleSettingsSO
+  m_FadeInSeconds: 0.45
+  m_FadeOutMinSeconds: 0.15
+  m_FadeOutStepPerFrame: 0.065
+  m_FadeOutMaxPounce: 0.38
+  m_FadeOutMinPounce: 0.35
+  m_FadeOutMinHang: 0.8
+  m_FadeOutMaxHang: 1
+  m_FadeOutMaxOther: 0.3
+  m_FastHunt: 1
+  m_HuntTempo: 2.2
+  m_PounceStartSeconds: 0.17
+  m_PounceFlightSeconds: 0.2
+  m_WaitForceSeconds: 0.7
+  m_LandSlideSeconds: 0.12
+  m_LandSlideMax: 2
+  m_FreePhysics: 1
+  m_FreeArms:
+  - TB
+  - TN
+  - TA
+  - TM
+  m_PhysStep: 0.008333334
+  m_PhysGravity: 9.81
+  m_PhysDamping: 1.2
+  m_PhysBendDegrees: 30
+  m_PhysRootConeDegrees: 180
+  m_PhysMaxSpeed: 15
+  m_PhysRootClear: 0.45
+  m_PhysPushMax: 0.06
+  m_PhysFriction: 0.35
+  m_PhysIterations: 3
+  m_FaceKeep: 0.18
+  m_SettlePerFrame: 30
+  m_MaxStepsPerFrame: 24
+  m_RunPoseClip: {fileID: 8248531855016248922, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+  m_RunPoseTime: 0.15
+  m_Racks:
+  - Lane: Lane StoreShelsDouble
+    Rack:
+      m_Center: {x: 5.513751, y: 12.9986, z: 51.21}
+      m_Extent: {x: 0.41756773, y: 1.7368832, z: 2.0629883}
+    LaneMid: {x: 5.513751, y: 14.814799, z: 51.21}
+    LaneDir: {x: 0, y: 0, z: 1}
+  - Lane: Lane StoreShelsDouble (1)
+    Rack:
+      m_Center: {x: 12.38375, y: 12.9986, z: 60.74}
+      m_Extent: {x: 0.4175682, y: 1.7368832, z: 2.0629883}
+    LaneMid: {x: 12.38375, y: 14.814799, z: 60.74}
+    LaneDir: {x: 0, y: 0, z: 1}
+  - Lane: Lane StoreShelsDouble (2)
+    Rack:
+      m_Center: {x: 9.753751, y: 12.9986, z: 52.230003}
+      m_Extent: {x: 2.0629902, y: 1.7368813, z: 0.41758347}
+    LaneMid: {x: 9.753751, y: 14.814799, z: 52.230003}
+    LaneDir: {x: 1, y: 0, z: 0}
+  - Lane: Lane StoreShelsDouble (3)
+    Rack:
+      m_Center: {x: 4.423751, y: 12.9986, z: 57.940002}
+      m_Extent: {x: 2.0629902, y: 1.7368813, z: 0.41758347}
+    LaneMid: {x: 4.423751, y: 14.814799, z: 57.940002}
+    LaneDir: {x: 1, y: 0, z: 0}
+  - Lane: Lane StoreShelsDouble (4)
+    Rack:
+      m_Center: {x: 18.35375, y: 12.9986, z: 52.74}
+      m_Extent: {x: 1.8179913, y: 1.7368813, z: 0.41747284}
+    LaneMid: {x: 18.35375, y: 14.814799, z: 52.74}
+    LaneDir: {x: 1, y: 0, z: 0}
+  - Lane: Lane StoreShelsDefuolt
+    Rack:
+      m_Center: {x: -2.066249, y: 12.979699, z: 53.100006}
+      m_Extent: {x: 0.2708845, y: 1.735982, z: 2.1130943}
+    LaneMid: {x: -2.066249, y: 14.813, z: 53.100006}
+    LaneDir: {x: 0, y: 0, z: 1}
+  - Lane: Lane StoreShelsDefuolt (1)
+    Rack:
+      m_Center: {x: 3.1867514, y: 12.9797, z: 53.178104}
+      m_Extent: {x: 0.2708671, y: 1.7359829, z: 2.1130943}
+    LaneMid: {x: 3.1867514, y: 14.813, z: 53.178104}
+    LaneDir: {x: 0, y: 0, z: 1}
+  - Lane: Lane StoreShelsDefuolt (2)
+    Rack:
+      m_Center: {x: 14.561749, y: 12.979699, z: 62.53}
+      m_Extent: {x: 2.1130953, y: 1.735982, z: 0.27088547}
+    LaneMid: {x: 14.561749, y: 14.813, z: 62.53}
+    LaneDir: {x: 1, y: 0, z: 0}
+  - Lane: Lane StoreShelsDefuolt (3)
+    Rack:
+      m_Center: {x: 9.623752, y: 12.979699, z: 55.037003}
+      m_Extent: {x: 2.1130953, y: 1.735982, z: 0.27088547}
+    LaneMid: {x: 9.623752, y: 14.813, z: 55.037003}
+    LaneDir: {x: 1, y: 0, z: 0}
+  - Lane: Lane StoreShelsDefuolt (4)
+    Rack:
+      m_Center: {x: 5.47375, y: 12.979699, z: 55.590004}
+      m_Extent: {x: 2.1130958, y: 1.735982, z: 0.27088547}
+    LaneMid: {x: 5.47375, y: 14.813, z: 55.590004}
+    LaneDir: {x: 1, y: 0, z: 0}
+  - Lane: Lane StoreShelsDefuolt (5)
+    Rack:
+      m_Center: {x: 18.03375, y: 12.979699, z: 59.120003}
+      m_Extent: {x: 2.1130962, y: 1.735982, z: 0.27088547}
+    LaneMid: {x: 18.03375, y: 14.813, z: 59.120003}
+    LaneDir: {x: 1, y: 0, z: 0}
+  - Lane: Lane StoreShelsDefuolt (6)
+    Rack:
+      m_Center: {x: 0.8437511, y: 12.9797, z: 53.200005}
+      m_Extent: {x: 0.270867, y: 1.7359829, z: 2.1130943}
+    LaneMid: {x: 0.8437511, y: 14.813, z: 53.200005}
+    LaneDir: {x: 0, y: 0, z: 1}
+  - Lane: Lane StoreShelsDefuolt (7)
+    Rack:
+      m_Center: {x: 14.513749, y: 12.979699, z: 56.510002}
+      m_Extent: {x: 0.2708845, y: 1.735982, z: 2.1130943}
+    LaneMid: {x: 14.513749, y: 14.813, z: 56.510002}
+    LaneDir: {x: 0, y: 0, z: 1}
+  - Lane: Lane StoreShelsDefuolt (11)
+    Rack:
+      m_Center: {x: 18.023752, y: 12.979699, z: 59.860004}
+      m_Extent: {x: 2.1129742, y: 1.735982, z: 0.26992416}
+    LaneMid: {x: 18.023752, y: 14.813, z: 59.860004}
+    LaneDir: {x: 1, y: 0, z: 0}
+  - Lane: Lane StoreShelsDefuolt (8)
+    Rack:
+      m_Center: {x: 14.513749, y: 12.979699, z: 52.480003}
+      m_Extent: {x: 0.2708845, y: 1.735982, z: 2.1130943}
+    LaneMid: {x: 14.513749, y: 14.813, z: 52.480003}
+    LaneDir: {x: 0, y: 0, z: 1}
+  - Lane: Lane StoreShelsDefuolt (9)
+    Rack:
+      m_Center: {x: 16.37375, y: 12.979699, z: 50.640003}
+      m_Extent: {x: 2.1130962, y: 1.735982, z: 0.27088547}
+    LaneMid: {x: 16.37375, y: 14.813, z: 50.640003}
+    LaneDir: {x: 1, y: 0, z: 0}
+  - Lane: Lane StoreShelsDefuolt (10)
+    Rack:
+      m_Center: {x: 16.37375, y: 12.979699, z: 55.000004}
+      m_Extent: {x: 2.1130962, y: 1.735982, z: 0.27088547}
+    LaneMid: {x: 16.37375, y: 14.813, z: 55.000004}
+    LaneDir: {x: 1, y: 0, z: 0}
+  m_BakeBoneScale: 1.6999993
+  m_SegBones:
+  - TB6
+  - TB5
+  - TB4
+  - TB3
+  - TE3
+  - TE4
+  - TB2
+  - TM2
+  - TE2
+  - TM3
+  - TA5
+  - TA3
+  - TA4
+  - TA2
+  - TA1
+  - TM1
+  - TE1
+  - TF3
+  - TF4
+  - TG1
+  - TG2
+  - TG3
+  - TF2
+  - TH2
+  - TH3
+  - TH4
+  - TI1
+  - TGFoot
+  - TH6
+  - TH1
+  - TF1
+  - TH5
+  - TI2
+  - TI3
+  - TIGrip1
+  - TIHand
+  - TC1
+  - TE5
+  - TE6
+  - TD1
+  - TD2
+  - TE7
+  - TM4
+  - TCHand
+  - TCGrip1
+  - TDGrip1
+  - TF5
+  - TF6
+  - TN6
+  - TN5
+  - TN4
+  - TN3
+  - TN2
+  - TN1
+  - TO1
+  - TO2
+  - TO3
+  - TO4
+  - TP1
+  - TO6
+  - TO5
+  - TP2
+  - TP3
+  - TPGrip1
+  - TPHand
+  - TQ2
+  - TQ1
+  - TQ3
+  - TQ4
+  - TU1
+  - TU2
+  - TU3
+  - TUFoot
+  - TQ5
+  - TQ6
+  - TB1
+  - TDHand
+  m_SegRadius:
+  - 0.13596353
+  - 0.14037168
+  - 0.17977427
+  - 0.16766883
+  - 0.2076804
+  - 0.16299717
+  - 0.13369136
+  - 0.21511137
+  - 0.19917922
+  - 0.12652849
+  - 0.09083544
+  - 0.14188509
+  - 0.11249894
+  - 0.18065953
+  - 0.20504381
+  - 0.1255472
+  - 0.2132154
+  - 0.13864313
+  - 0.16773462
+  - 0.13547944
+  - 0.11582466
+  - 0.09678225
+  - 0.14636311
+  - 0.15190268
+  - 0.15233976
+  - 0.13380429
+  - 0.12718445
+  - 0.080824494
+  - 0.09491959
+  - 0.20094396
+  - 0.084002376
+  - 0.13016981
+  - 0.10464485
+  - 0.06607378
+  - 0.10202124
+  - 0.066270046
+  - 0.20989174
+  - 0.23729087
+  - 0.09660112
+  - 0.08267888
+  - 0.08072659
+  - 0.10972898
+  - 0.07201483
+  - 0.08462178
+  - 0.06696276
+  - 0.115960196
+  - 0.14774524
+  - 0.14141156
+  - 0.13736859
+  - 0.14068754
+  - 0.1858999
+  - 0.16974504
+  - 0.14303431
+  - 0.07797088
+  - 0.18878792
+  - 0.14385726
+  - 0.13465501
+  - 0.099081546
+  - 0.10634509
+  - 0.08043285
+  - 0.119693935
+  - 0.09188814
+  - 0.062034413
+  - 0.09354899
+  - 0.0627658
+  - 0.14334497
+  - 0.08359368
+  - 0.13527371
+  - 0.17437287
+  - 0.111452445
+  - 0.107962474
+  - 0.08807778
+  - 0.076484
+  - 0.14963709
+  - 0.13364877
+  - 0.06825771
+  - 0.08075451
+  m_HandRadius:
+  - 0.1400952
+  - 0.12689155
+  - 0.122372076
+  - 0.11638252
+  - 0.09752049
+  - 0.10602713
+  - 0.1408701
+  - 0.10906854
+  - 0.088393666
+  m_WristLift:
+  - 0.099
+  - 0.053
+  - 0.037
+  - 0.0367
+  - 0.0173
+  - 0
+  - 0.0046
+  - 0.033
+  - 0.044
+  m_TorsoRadius: 0.28413504
+  m_Branches:
+  - Name: TC
+    EndPiece: 1
+    FarBone: TCGrip2
+    FarLocal: {x: -0.05317813, y: 0.03349117, z: -0.012143232}
+    Radius:
+    - 0
+    - 0.23364292
+    - 0.122486815
+  - Name: TD
+    EndPiece: 2
+    FarBone: TDGrip2
+    FarLocal: {x: 0.04959053, y: 0.04305328, z: -0.04940608}
+    Radius:
+    - 0
+    - 0.055540126
+    - 0.10063423
+    - 0.12205098
+  - Name: TG
+    EndPiece: 3
+    FarBone: TGToes
+    FarLocal: {x: 0.013885994, y: 0.06846711, z: -0.036231667}
+    Radius:
+    - 0
+    - 0.18481888
+    - 0.13359493
+    - 0.11505093
+    - 0.124186635
+  - Name: TI
+    EndPiece: 3
+    FarBone: TIGrip2
+    FarLocal: {x: 0.0028632607, y: 0.060412966, z: 0.030102024}
+    Radius:
+    - 0
+    - 0.14888957
+    - 0.12727281
+    - 0.08731088
+    - 0.12864502
+  - Name: TP
+    EndPiece: 3
+    FarBone: TPGrip2
+    FarLocal: {x: 0.0026248207, y: 0.055797983, z: 0.027262527}
+    Radius:
+    - 0
+    - 0.13817751
+    - 0.11843663
+    - 0.08152521
+    - 0.11888654
+  - Name: TU
+    EndPiece: 3
+    FarBone: TUToes
+    FarLocal: {x: 0.013191902, y: 0.065044336, z: -0.034420047}
+    Radius:
+    - 0
+    - 0.17592952
+    - 0.12751515
+    - 0.11028211
+    - 0.11871252

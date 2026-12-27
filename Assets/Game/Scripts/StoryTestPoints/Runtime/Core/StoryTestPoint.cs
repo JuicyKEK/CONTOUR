@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Game.Scripts.StoryTestPoints.Data;
 using GBS.Data;
 
@@ -9,7 +10,7 @@ namespace Game.Scripts.StoryTestPoints.Core
     public class StoryTestPoint
     {
         public StoryTestPoint(GBSGraphSO graph, int graphIndex, string nodeId, string nodeName, string checkpointId,
-            string locationId, StoryTestSnapshot snapshot)
+            string locationId, StoryTestSnapshot snapshot, IReadOnlyList<StoryTestItem> items)
         {
             Graph = graph;
             GraphIndex = graphIndex;
@@ -18,6 +19,7 @@ namespace Game.Scripts.StoryTestPoints.Core
             CheckpointId = checkpointId;
             LocationId = locationId;
             Snapshot = snapshot;
+            Items = items;
         }
 
         public GBSGraphSO Graph { get; }
@@ -36,5 +38,8 @@ namespace Game.Scripts.StoryTestPoints.Core
 
         /// <summary>Свой снимок сохранения; null - своего нет.</summary>
         public StoryTestSnapshot Snapshot { get; }
+
+        /// <summary>Предметы, которые добавляются в инвентарь к лежащим в снимке.</summary>
+        public IReadOnlyList<StoryTestItem> Items { get; }
     }
 }

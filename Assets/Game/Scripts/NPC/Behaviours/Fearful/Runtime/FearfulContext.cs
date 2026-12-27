@@ -5,6 +5,15 @@ using UnityEngine;
 namespace Game.Scripts.NPC.Behaviours.Fearful
 {
     [System.Serializable]
+    public sealed class FearfulPassage
+    {
+        [Tooltip("Один край проёма на линии стены (локальные X/Z).")]
+        public Vector2 From;
+        [Tooltip("Другой край.")]
+        public Vector2 To;
+    }
+
+    [System.Serializable]
     public sealed class FearfulEscapeArea
     {
         [Tooltip("Границы помещения или группы комнат в локальных координатах маршрута.")]
@@ -13,6 +22,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public Vector2[] Exits;
         [Tooltip("Не прокладывать первый побег через эту область.")]
         public bool AvoidOnFirstRun;
+        [Tooltip("Проёмы помещения. Один перегорожен креслом-каталкой, другой держит игрок - бежать некуда, монстр сдаётся. " +
+                 "Ни один не перегорожен - не сдаётся.")]
+        public FearfulPassage[] Passages;
     }
 
     /// <summary>
@@ -24,6 +36,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public float NoticeDistance;
         public float ConfirmSeconds;
         public float MinPassRadius;
+        public float SlipRadius;
+        public float HoldRadius;
+        public float BlockerGap;
         public Vector2 FirstVia;
         public FearfulEscapeArea[] EscapeAreas;
         public INpcCorner FirstHideout;
@@ -51,17 +66,23 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
         private float m_NextAttempt;
 
-        public FearfulContext(FearfulSenses senses, IReadOnlyList<INpcCorner> corners, FearfulSettings settings)
+        public FearfulContext(FearfulSenses senses, IReadOnlyList<INpcCorner> corners, FearfulSettings settings,
+            EscapePassages passages)
         {
             Senses = senses;
             Corners = corners;
             Settings = settings;
+            Passages = passages;
             Escape = new EscapePlanner(settings);
         }
 
         public FearfulSenses Senses { get; }
         public IReadOnlyList<INpcCorner> Corners { get; }
         public EscapePlanner Escape { get; }
+
+        /// <summary>Проёмы комнат и кресло-каталка в них.</summary>
+        public EscapePassages Passages { get; }
+
         public bool HasFled { get; set; }
         public float Hesitation { get; set; }
         public FearfulSettings Settings { get; }
@@ -93,7 +114,24 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             m_Query.Exclude = CurrentCorner;
             m_Query.FirstRun = false;
             m_Query.Settings = Settings;
+            m_Query.Passages = Passages;
+            // Один выход перегорожен креслом - другой держит игрок: вплотную мимо него уже не проскочить.
+            m_Query.HoldRadius = Passages.HasClosed(m_Query.CurrentArea) ? Settings.HoldRadius : Settings.MinPassRadius;
             return m_Query;
+        }
+
+        /// <summary>Вопрос "куда сесть": в угол можно пробежать и рядом с игроком.</summary>
+        public CornerQuery CreateSeatQuery(NpcBlackboard blackboard)
+        {
+            var query = CreateQuery(blackboard);
+            query.HoldRadius = Settings.MinPassRadius;
+            return query;
+        }
+
+        /// <summary>Монстр в помещении, где выход перегорожен креслом: только там он может сдаться.</summary>
+        public bool IsRoomClosed(NpcBlackboard blackboard)
+        {
+            return Passages.HasClosed(CreateQuery(blackboard).CurrentArea);
         }
 
         public bool TryPickRelocation(NpcBlackboard blackboard)

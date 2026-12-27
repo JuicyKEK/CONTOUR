@@ -2,6 +2,7 @@ using System.Threading;
 using AZE.AdvancedFirstPerson;
 using Cysharp.Threading.Tasks;
 using Game.Scripts.Contracts;
+using Game.Scripts.InteractionObjects.Interfaces;
 using Game.Scripts.Player.Runtime.Interfaces;
 using Game.Scripts.Wheelchair.Core;
 using JuicyDI;
@@ -25,7 +26,7 @@ namespace Game.Scripts.Wheelchair.Controllers
     [SequenceParticipant(140)]
     [DisallowMultipleComponent]
     [DefaultExecutionOrder(-50)]
-    public class WheelchairController : MonoBehaviour, IWheelchair, IPlayerPushTarget, ISequence, IUpdateSequence
+    public class WheelchairController : MonoBehaviour, IWheelchair, IPassageBlocker, IPlayerPushTarget, ISequence, IUpdateSequence
     {
         [Inject] private IPlayerCapture m_PlayerCapture;
         [Inject] private IPlayerMoveController m_PlayerMoveController;
@@ -79,11 +80,15 @@ namespace Game.Scripts.Wheelchair.Controllers
         public ReadOnlyReactiveProperty<bool> HasPlayer => m_HasPlayer;
         public Observable<float> Bumped => m_Bumped;
         public float PhaseTime { get; private set; }
+        public bool IsBlocking => this != null && isActiveAndEnabled;
+        public Transform Root => transform;
+        public Bounds Footprint { get; private set; }
 
         private Vector3 StandPoint => new(0f, 0f, m_MotorSettings.StandZ);
 
         public void MethodInit()
         {
+            Footprint = GetFootprint();
         }
 
         public void MethodStart()
@@ -136,6 +141,12 @@ namespace Game.Scripts.Wheelchair.Controllers
         {
             if (m_CanGrab.Value && CanBeGrabbed())
             {
+                // Створку закрыли прямо на кресло: пока она закрыта, оно не сдвинется.
+                if (m_Surroundings.TryFindShutDoor(out var door))
+                {
+                    door.TryOpenBy(DoorOpenerKind.Human);
+                }
+
                 m_Cancellation = new CancellationTokenSource();
                 GrabAsync(m_Cancellation.Token).Forget();
             }
@@ -335,6 +346,29 @@ namespace Game.Scripts.Wheelchair.Controllers
 
             toPlayer.y = 0f;
             return Vector3.Angle(-transform.forward, toPlayer) <= m_GrabAngle && m_Surroundings.IsBodyFree(transform.TransformPoint(StandPoint));
+        }
+
+        // Коробки кресла повёрнуты так же, как корень.
+        private Bounds GetFootprint()
+        {
+            var footprint = new Bounds();
+
+            for (int i = 0; i < m_Boxes.Length; i++)
+            {
+                var box = m_Boxes[i];
+                var bounds = new Bounds(transform.InverseTransformPoint(box.transform.TransformPoint(box.center)), box.size);
+
+                if (i == 0)
+                {
+                    footprint = bounds;
+                }
+                else
+                {
+                    footprint.Encapsulate(bounds);
+                }
+            }
+
+            return footprint;
         }
 
         private void OnDisable()

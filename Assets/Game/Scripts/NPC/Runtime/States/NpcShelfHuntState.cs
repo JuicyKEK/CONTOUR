@@ -90,6 +90,29 @@ namespace Game.Scripts.NPC.Runtime.States
 
             /// <summary>Убийство начинается (имя его анимации): показать манекен игрока.</summary>
             public Action<string> KillStarting;
+
+            /// <summary>
+            /// Быстрая охота (заказ владельца 26.12, числа - SellerTentacleSettings): ход в Tempo раз быстрее (охота, аниматор, вид щупалец),
+            /// вместо свешивания - ожидание на верху в стойке щупалец лицом к игроку, прыжок проверяется каждый кадр, замах - за Pounce Start
+            /// Seconds, клип полёта - быстрее в Pounce Flight Tempo раз, после приземления - подтягивание к игроку. False - как было.
+            /// </summary>
+            public bool FastHunt;
+
+            /// <summary>Быстрая охота: во столько раз быстрее бег, переходы, повороты, выход из угла, подъём после промаха.</summary>
+            public float Tempo = 1f;
+
+            /// <summary>Быстрая охота: замах Pounce Start играется за столько секунд (0 - в темпе Tempo).</summary>
+            public float PounceStartSeconds;
+
+            /// <summary>Быстрая охота: клип полёта играется быстрее во столько раз (полёт короче, чем тот, под который клип).</summary>
+            public float PounceFlightTempo = 1f;
+
+            /// <summary>Быстрая охота: после приземления подтягивается к игроку за столько секунд (0 - нет), не дальше Land Slide Max (м).</summary>
+            public float LandSlideSeconds;
+            public float LandSlideMax;
+
+            /// <summary>Подтягивание: места, откуда до игрока (где он будет к концу подтягивания) не дальше этого (м).</summary>
+            public float LandRestMax = 1f;
         }
 
         private enum Phase
@@ -184,6 +207,17 @@ namespace Game.Scripts.NPC.Runtime.States
         private const float PlanBudgetMs = 0.2f;
         // Поиск идёт дальше с того места, где остановился, пока игрок и она сдвинулись меньше этого (м); иначе - заново.
         private const float PlanRestartDistance = 0.25f;
+        // Подтягивание после приземления (быстрая охота): мест на отрезке до игрока, где проверяется место под убийство.
+        private const int LandSlideSamples = 8;
+        // Преграда между ней и игроком при подтягивании - только то, что пересекает центральные лучи от неё к игроку на этих высотах
+        // от пола (м); пол (поверхность нормалью вверх) - не преграда.
+        private const float LineLowHeight = 0.5f;
+        private const float LineHighHeight = 1.2f;
+        private const float FloorNormalY = 0.7f;
+        // Скорость игрока для предсказания (подтягивание): сглаживается примерно за столько секунд; шаг за кадр больше TeleportStep (м) -
+        // перенос, а не бег (скорость - ноль).
+        private const float PlayerVelocitySmoothing = 0.1f;
+        private const float TeleportStep = 1f;
 
         private readonly Settings m_Settings;
         private readonly List<NpcShelfNetwork.Goal> m_Goals = new();
@@ -225,6 +259,9 @@ namespace Game.Scripts.NPC.Runtime.States
         private int m_PendingLane = -1;
         private float m_PendingS;
         private string m_PlayingState;
+        // Для снимка вида щупалец (GetTentacleSnapshot): растёт при каждой смене фазы и каждом новом клипе.
+        private int m_PhaseSerial;
+        private bool m_IsActive;
 
         // Только что кончился клип со сдвигом корня или поворотом (бот перескочил туда, где корень; см. TickClip): бег после него -
         // смешиванием (PlayRunAfterClip), а картинку на время смешивания выправляет вид по TryGetRootSettle.
@@ -255,6 +292,10 @@ namespace Game.Scripts.NPC.Runtime.States
         private Vector3 m_UselessPlayerAt;
         private bool m_IsForcedPounce;
         private int m_ChosenIndex;
+        private Vector3 m_WindTarget;                              // быстрая охота: место, выбранное при замахе (на взлёте - запасное)
+        private float m_WindKillYaw;
+        private Vector3 m_WindStrikeOffset;
+        private readonly RaycastHit[] m_SlideHits = new RaycastHit[16];
         // Поиск места по кадрам.
         private bool m_PlanActive;
         private bool m_PlanForce;
@@ -320,6 +361,19 @@ namespace Game.Scripts.NPC.Runtime.States
         private Collider m_PounceStand;
         private Collider m_PounceObstacle;
         private string m_PounceRefusal;
+        // Доля клипа полёта в последнем кадре полёта (для сдвига корня в убийстве).
+        private float m_FlightClipT;
+        // Подтягивание к игроку после приземления (быстрая охота): откуда и куда место убийства, сдвиг корня скелета от бота.
+        private bool m_IsLandSlide;
+        private Vector3 m_SlideFrom;
+        private Vector3 m_SlideTo;
+        private Vector3 m_SlideRootOffset;
+        // Поворот убийства до подтягивания (за подтягивание - плавно к выбранному, не больше Kill Turn Max).
+        private float m_SlideYawFrom;
+        // Скорость игрока по полу - где он будет к концу подтягивания.
+        private Vector3 m_PlayerVelocity;
+        private Vector3 m_PlayerPrevious;
+        private bool m_HasPlayerPrevious;
 
         public NpcShelfHuntState(Settings settings)
         {
@@ -401,7 +455,10 @@ namespace Game.Scripts.NPC.Runtime.States
             m_PounceCooldownLeft = 0f;
             m_PounceRefusal = null;
             m_IsPounceWindUp = false;
+            m_IsLandSlide = false;
             m_IsForcedPounce = false;
+            m_PlayerVelocity = Vector3.zero;
+            m_HasPlayerPrevious = false;
             m_HangTime = 0f;
             m_HangHopeless = 0;
             m_HangRefusals = 0;
@@ -425,15 +482,23 @@ namespace Game.Scripts.NPC.Runtime.States
                 PlayNow(m_Animations.CornerLoop);
             }
 
+            m_IsActive = true;
             SetPhase(Phase.Corner);
+            ApplyTempo();
             blackboard.Controller.LogDebug($"охота поверху: в углу; линий {m_Network.LaneCount}, перелётов {m_Network.LeapCount}" +
                                            (m_HasKill ? $", убийство '{m_Kill.AnimatorState}'" : ", убийства нет"));
         }
 
         public override void Exit(NpcBlackboard blackboard)
         {
+            m_IsActive = false;
             m_IsWatching = false;
             blackboard.Controller.StopActionLoops();
+
+            if (m_Settings.FastHunt && m_Settings.Animator != null)
+            {
+                m_Settings.Animator.speed = 1f;
+            }
         }
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
@@ -444,7 +509,10 @@ namespace Game.Scripts.NPC.Runtime.States
             }
 
             m_Chain = 0;
-            m_Time += deltaTime;
+            TrackPlayerVelocity(deltaTime);
+            // Быстрая охота: время хода - в темпе фазы (как аниматор); полёт, ожидание на верху и откат прыжка - в настоящем времени.
+            float dt = deltaTime * PhaseTempo();
+            m_Time += m_Phase == Phase.Pounce && !m_IsPounceWindUp ? deltaTime : dt;
             m_PounceCooldownLeft -= deltaTime;
 
             switch (m_Phase)
@@ -456,7 +524,7 @@ namespace Game.Scripts.NPC.Runtime.States
                     TickClip();
                     break;
                 case Phase.Run:
-                    TickRun(deltaTime);
+                    TickRun(dt);
                     break;
                 case Phase.Rotate:
                     TickRotate();
@@ -471,7 +539,7 @@ namespace Game.Scripts.NPC.Runtime.States
 
             if (m_Phase != Phase.Rotate && m_Phase != Phase.Killed)
             {
-                m_ShownYaw = Mathf.MoveTowardsAngle(m_ShownYaw, m_Yaw, TurnSpeed * deltaTime);
+                m_ShownYaw = Mathf.MoveTowardsAngle(m_ShownYaw, m_Yaw, TurnSpeed * dt);
             }
 
             if (m_Phase != Phase.Killed)
@@ -479,7 +547,60 @@ namespace Game.Scripts.NPC.Runtime.States
                 Apply();
             }
 
+            ApplyTempo();
             return null;
+        }
+
+        /// <summary>Темп хода (бег, переходы, повороты): быстрая охота - Tempo, иначе 1.</summary>
+        private float MoveTempo => m_Settings.FastHunt ? Mathf.Max(1f, m_Settings.Tempo) : 1f;
+
+        /// <summary>
+        /// Темп нынешней фазы - секунд охоты и клипа за секунду: 1 - быстрая охота выключена, угол, убийство, подтягивание, отскок при
+        /// промахе; замах - за Pounce Start Seconds; полёт - Pounce Flight Tempo; остальное - Tempo.
+        /// </summary>
+        private float PhaseTempo()
+        {
+            if (!m_Settings.FastHunt || m_Animations == null)
+            {
+                return 1f;
+            }
+
+            switch (m_Phase)
+            {
+                case Phase.Corner:
+                case Phase.Killed:
+                    return 1f;
+                case Phase.Pounce:
+                    if (m_IsPounceWindUp)
+                    {
+                        var start = m_Animations.PounceStart;
+                        return m_Settings.PounceStartSeconds > 0f && start.Duration > 0f ? start.Duration / m_Settings.PounceStartSeconds : MoveTempo;
+                    }
+
+                    return m_IsLandSlide ? 1f : Mathf.Max(0.1f, m_Settings.PounceFlightTempo);
+                case Phase.Clip:
+                    return m_Clip.IsSet && m_Animations.PounceMiss.IsSet && m_Clip.Clip == m_Animations.PounceMiss.Clip ? 1f : MoveTempo;
+                default:
+                    return MoveTempo;
+            }
+        }
+
+        /// <summary>Быстрая охота: скорость аниматора - темп фазы (выключена - аниматор не трогается).</summary>
+        private void ApplyTempo()
+        {
+            var animator = m_Settings.Animator;
+
+            if (!m_Settings.FastHunt || animator == null)
+            {
+                return;
+            }
+
+            float tempo = PhaseTempo();
+
+            if (animator.speed != tempo)
+            {
+                animator.speed = tempo;
+            }
         }
 
         // ---------------------------------------------------------------- угол
@@ -583,6 +704,84 @@ namespace Game.Scripts.NPC.Runtime.States
                 // Тут же начался другой клип (m_Time с нуля): корень в его начале - RootStart, иначе - у бота.
                 m_RootSettleWanted = m_Phase == Phase.Clip && m_Time <= 0f ? m_Clip.RootStart : Vector3.zero;
             }
+        }
+
+        /// <summary>
+        /// Снимок охоты для вида щупалец продавщицы: фаза, клип и его время, линия и бег, следующий шаг на другую линию.
+        /// Только чтение: охота от вызова не меняется, память не выделяется.
+        /// </summary>
+        public void GetTentacleSnapshot(ref NpcShelfHuntSnapshot snapshot)
+        {
+            snapshot.Active = m_IsActive;
+            snapshot.Phase = m_IsActive ? (NpcShelfHuntSnapshot.HuntPhase)((int)m_Phase + 1) : NpcShelfHuntSnapshot.HuntPhase.None;
+            snapshot.PhaseSerial = m_PhaseSerial;
+            snapshot.Time = m_Time;
+            snapshot.Tempo = PhaseTempo();
+            snapshot.MoveTempo = MoveTempo;
+            snapshot.Stance = m_Settings.FastHunt && m_Phase == Phase.Hang;
+            snapshot.Clip = ClipKindOf(m_Clip);
+            snapshot.ClipDuration = m_Clip.IsSet ? m_Clip.Duration : 0f;
+            snapshot.ClipStart = m_ClipStart;
+            snapshot.ClipEnd = m_ClipEnd;
+            snapshot.ClipYaw = m_ClipYaw;
+            snapshot.ClipRootStart = m_Clip.RootStart;
+            snapshot.ClipRootMove = m_Clip.RootMove;
+            snapshot.ClipTurn = m_Clip.Turn;
+            snapshot.Lane = m_Lane;
+            snapshot.S = m_S;
+            snapshot.RunTarget = m_RunTarget;
+            snapshot.RunSpeed = m_Animations != null ? Mathf.Max(0.1f, m_Animations.Run.Speed) : 0.1f;
+            snapshot.Position = m_Position;
+            snapshot.Yaw = m_Yaw;
+            snapshot.ShownYaw = m_ShownYaw;
+            snapshot.PendingLane = m_PendingLane;
+            snapshot.PendingS = m_PendingS;
+            snapshot.Network = m_Network;
+            snapshot.HasNextLeap = false;
+            snapshot.SetLeapTurns(m_Animations, m_Settings.StepMax);
+
+            // Следующий шаг на другую линию: сразу за текущим бегом (шаги бега до него - только этот).
+            for (int i = m_StepIndex; i < m_Path.Count; i++)
+            {
+                var step = m_Path[i];
+
+                if (step.Kind == NpcShelfNetwork.StepKind.Run)
+                {
+                    continue;
+                }
+
+                snapshot.HasNextLeap = true;
+                snapshot.NextLeapFromLane = step.Lane;
+                snapshot.NextLeapFromS = step.S;
+                snapshot.NextLeapToLane = step.ToLane;
+                snapshot.NextLeapToS = step.ToS;
+                break;
+            }
+        }
+
+        private NpcShelfHuntSnapshot.ClipKind ClipKindOf(NpcShelfMoveClip clip)
+        {
+            if (!clip.IsSet || m_Animations == null)
+            {
+                return NpcShelfHuntSnapshot.ClipKind.None;
+            }
+
+            var c = clip.Clip;
+            if (c == m_Animations.Pull.Clip) return NpcShelfHuntSnapshot.ClipKind.Pull;
+            if (c == m_Animations.AisleCross.Clip) return NpcShelfHuntSnapshot.ClipKind.AisleCross;
+            if (c == m_Animations.AisleCrossWide.Clip) return NpcShelfHuntSnapshot.ClipKind.AisleCrossWide;
+            if (c == m_Animations.TurnLeft.Clip) return NpcShelfHuntSnapshot.ClipKind.TurnLeft;
+            if (c == m_Animations.TurnRight.Clip) return NpcShelfHuntSnapshot.ClipKind.TurnRight;
+            if (c == m_Animations.HangIn.Clip) return NpcShelfHuntSnapshot.ClipKind.HangIn;
+            if (c == m_Animations.HangLoop.Clip) return NpcShelfHuntSnapshot.ClipKind.HangLoop;
+            if (c == m_Animations.HangOut.Clip) return NpcShelfHuntSnapshot.ClipKind.HangOut;
+            if (c == m_Animations.CornerLoop.Clip) return NpcShelfHuntSnapshot.ClipKind.CornerLoop;
+            if (c == m_Animations.CornerExit.Clip) return NpcShelfHuntSnapshot.ClipKind.CornerExit;
+            if (c == m_Animations.PounceStart.Clip) return NpcShelfHuntSnapshot.ClipKind.PounceStart;
+            if (c == m_Animations.PounceAir.Clip) return NpcShelfHuntSnapshot.ClipKind.PounceAir;
+            if (c == m_Animations.PounceMiss.Clip) return NpcShelfHuntSnapshot.ClipKind.PounceMiss;
+            if (c == m_Animations.PounceClimb.Clip) return NpcShelfHuntSnapshot.ClipKind.PounceClimb;
+            return NpcShelfHuntSnapshot.ClipKind.Other;
         }
 
         /// <summary>
@@ -859,6 +1058,12 @@ namespace Game.Scripts.NPC.Runtime.States
                 return;
             }
 
+            if (m_Settings.FastHunt)
+            {
+                BeginWait();
+                return;
+            }
+
             float yaw = YawOf(m_Network.Direction(m_Goal.Lane) * m_GoalInfo.Sign);
 
             if (!Face(yaw, After.Goal))
@@ -868,6 +1073,40 @@ namespace Game.Scripts.NPC.Runtime.States
 
             m_Blackboard.Controller.LogDebug($"прыгнуть нельзя - свесилась на линии {m_Lane}");
             BeginClip(m_Animations.HangIn, yaw, m_Position, m_Position, After.Hang);
+        }
+
+        /// <summary>
+        /// Быстрая охота: прыгнуть нельзя - не свешивается, а ждёт здесь же на верху стеллажа в стойке щупалец, лицом к игроку (фаза Hang
+        /// без клипа; тело ведёт вид щупалец). Прыжок - как только станет можно (TickHang).
+        /// </summary>
+        private void BeginWait()
+        {
+            FacePlayer();
+            CrossFade(m_Animations.Run);
+            SetPhase(Phase.Hang);
+            m_ReplanTimer = m_Settings.ReplanSeconds;
+            m_HangTime = 0f;
+            m_HangHopeless = 0;
+            m_HangRefusals = 0;
+            m_Blackboard.Controller.LogDebug($"прыгнуть нельзя - ждёт на верху линии {m_Lane}");
+        }
+
+        /// <summary>Повернуться лицом к игроку (по горизонтали).</summary>
+        private void FacePlayer()
+        {
+            var player = m_Blackboard.PlayerTransform;
+
+            if (player == null)
+            {
+                return;
+            }
+
+            var direction = Flat(player.position - m_Position);
+
+            if (direction.sqrMagnitude > 0.01f)
+            {
+                m_Yaw = YawOf(direction);
+            }
         }
 
         // ---------------------------------------------------------------- бег и повороты
@@ -966,7 +1205,14 @@ namespace Game.Scripts.NPC.Runtime.States
 
         private void TickHang(float deltaTime)
         {
-            HoldHang();
+            if (m_Settings.FastHunt)
+            {
+                FacePlayer();
+            }
+            else
+            {
+                HoldHang();
+            }
 
             // Висит над игроком Kill Force Seconds, а чистого места нет - прыгает всё равно (место головы игрока - свободно всегда).
             m_HangTime += deltaTime;
@@ -1003,7 +1249,8 @@ namespace Game.Scripts.NPC.Runtime.States
 
             var best = m_Goals[goal];
             var info = m_GoalInfos[goal];
-            bool isHere = best.Lane == lane && Mathf.Abs(best.S - s) <= HangKeepDistance && Mathf.Approximately(info.Sign, sign);
+            bool isHere = best.Lane == lane && Mathf.Abs(best.S - s) <= HangKeepDistance
+                          && (m_Settings.FastHunt || Mathf.Approximately(info.Sign, sign));
 
             // Лучшая цель здесь же - висит дальше (прыжок, когда станет можно, - CheckPounce).
             if (isHere)
@@ -1014,6 +1261,14 @@ namespace Game.Scripts.NPC.Runtime.States
             m_HasGoal = true;
             m_Goal = best;
             m_GoalInfo = info;
+
+            // Быстрая охота: не висит - сразу дальше по верху.
+            if (m_Settings.FastHunt)
+            {
+                Replan();
+                return;
+            }
+
             BeginClip(m_Animations.HangOut, m_Yaw, m_Position, m_Position, After.Replan);
         }
 
@@ -1110,7 +1365,8 @@ namespace Game.Scripts.NPC.Runtime.States
         /// </summary>
         private bool CheckPounce(float deltaTime, bool force = false)
         {
-            if (!m_PlanActive)
+            // Быстрая охота: проверка каждый кадр (поиск сам не дороже Plan Budget Ms за кадр).
+            if (!m_PlanActive && !m_Settings.FastHunt)
             {
                 m_PounceCheckTimer -= deltaTime;
 
@@ -1930,6 +2186,9 @@ namespace Game.Scripts.NPC.Runtime.States
             m_HasGoal = false;
             m_Path.Clear();
             SetPhase(Phase.Pounce);
+            m_WindTarget = target;
+            m_WindKillYaw = killYaw;
+            m_WindStrikeOffset = strikeOffset;
 
             if (!m_Animations.PounceStart.IsSet)
             {
@@ -1956,6 +2215,7 @@ namespace Game.Scripts.NPC.Runtime.States
             m_PounceKillYaw = killYaw;
             m_PounceStrikeOffset = strikeOffset;
             m_IsPounceWindUp = false;
+            m_IsLandSlide = false;
             m_Lane = -1;
             m_Time = 0f;
             m_Yaw = ClipYaw(flight, landing - m_Position);
@@ -1985,6 +2245,12 @@ namespace Game.Scripts.NPC.Runtime.States
                 return;
             }
 
+            if (m_IsLandSlide)
+            {
+                TickLandSlide();
+                return;
+            }
+
             float flight = Mathf.Max(0.05f, m_Settings.PounceFlightSeconds);
             float t = Mathf.Clamp01(m_Time / flight);
 
@@ -2004,7 +2270,9 @@ namespace Game.Scripts.NPC.Runtime.States
 
             // Корень скелета идёт по клипу (Root Start -> Root Move) - бот ставится так, чтобы корень был на дуге.
             var clip = FlightClip;
-            float clipT = clip.Duration > 0f ? Mathf.Clamp01(m_Time / clip.Duration) : 1f;
+            float flightTempo = m_Settings.FastHunt ? Mathf.Max(0.1f, m_Settings.PounceFlightTempo) : 1f;
+            float clipT = clip.Duration > 0f ? Mathf.Clamp01(m_Time * flightTempo / clip.Duration) : 1f;
+            m_FlightClipT = clipT;
             var rootOffset = Quaternion.Euler(0f, m_ShownYaw, 0f) * Vector3.Lerp(clip.RootStart, clip.RootMove, clipT);
             m_Position = ArcPoint(m_PounceFrom, m_PounceTarget + m_PounceStrikeOffset, t) - rootOffset;
 
@@ -2017,6 +2285,13 @@ namespace Game.Scripts.NPC.Runtime.States
             var offset = m_PlayerBody != null ? m_PlayerBody.position - strike : new Vector3(float.MaxValue, 0f, 0f);
             float miss = Flat(offset).magnitude;
 
+            // Быстрая охота: игрок успел отойти - подтягивается к нему по полу (место - от места замаха, не дальше Land Slide Max), потом убийство.
+            if (m_Settings.FastHunt && m_Settings.LandSlideSeconds > 0f && miss > 0.05f && Mathf.Abs(offset.y) <= HitHeightTolerance
+                && TryBeginLandSlide(offset, miss))
+            {
+                return;
+            }
+
             if (miss <= m_Settings.PounceHitRadius && Mathf.Abs(offset.y) <= HitHeightTolerance)
             {
                 PounceKill(miss);
@@ -2025,6 +2300,319 @@ namespace Game.Scripts.NPC.Runtime.States
             {
                 PounceMissed(miss);
             }
+        }
+
+        /// <summary>
+        /// Быстрая охота, приземление мимо игрока. «Поймала» решается один раз, здесь: между ней и игроком нет стеллажа или стены (центральные
+        /// лучи на двух высотах), место убийства - на отрезке от проверенного места замаха (m_PounceAim, само оно тоже) к тому месту, где игрок
+        /// будет через Land Slide Seconds при нынешней скорости, не дальше Land Slide Max; в каждом месте - поворот убийства (не больше Kill Turn
+        /// Max) и сдвиг вбок, как в планировщике: сначала то, где свободно всё место под убийство и коробка игрока, нет - то, где свободна
+        /// коробка игрока, с наименьшим перекрытием места (как прыжок через силу). Берутся только места, откуда до предсказанного игрока не
+        /// больше Land Rest Max. Нашлось - подтягивание (в конце - убийство), нет - false.
+        /// </summary>
+        private bool TryBeginLandSlide(Vector3 offset, float miss)
+        {
+            var landing = m_PounceTarget + m_PounceStrikeOffset;
+
+            if (!IsLineToPlayerClear(landing, m_PlayerBody.position, out string block))
+            {
+                m_Blackboard.Controller.LogDebug($"прыжок: к игроку ({miss:F2} м) не подтянуться - между ними {block}");
+                return false;
+            }
+
+            long clock = System.Diagnostics.Stopwatch.GetTimestamp();
+            var predicted = PredictPlayer(m_Settings.LandSlideSeconds);
+            bool found = false, full = false;
+            var bestRoot = Vector3.zero;
+            float bestOverlap = float.MaxValue, bestRest = 0f, bestAlong = 0f, bestYaw = m_PounceKillYaw, bestShift = 0f, nearestRest = float.MaxValue;
+            int noFloor = 0, tooFar = 0, boxBlocked = 0, places = 0;
+            string boxObstacle = null;
+
+            // От дальнего (ближе к игроку) к месту замаха: первое со всем местом под убийство - сразу оно; иначе - наименьшее перекрытие.
+            // Сначала простой поиск (без поворота и сдвига); ничего не нашёл - полный: в каждом месте поворот убийства (доли Kill Turn Max)
+            // и сдвиг вбок от отрезка, как в планировщике (полный дороже 1 мс за кадр - только при отказе простого).
+            bool wide = false;
+
+            for (int pass = 0; pass < 2 && !found; pass++)
+            {
+                wide = pass == 1;
+
+                for (int i = LandSlideSamples; i >= 0 && !full; i--)
+                {
+                    float along = i / (float)LandSlideSamples;
+
+                    for (int k = 0; k < (wide ? KillTurnSteps.Length : 1) && !full; k++)
+                    {
+                        float yaw = m_PounceKillYaw + KillTurnSteps[k] * m_Settings.KillTurnMax;
+                        var rotation = Quaternion.Euler(0f, yaw, 0f);
+                        var strikeLocal = m_PounceStrikeOffset + rotation * new Vector3(m_PlayerAt.x, 0f, m_PlayerAt.y);
+                        var wanted = predicted - strikeLocal;
+                        wanted.y = m_PounceAim.y;
+                        var line = Flat(wanted - m_PounceAim);
+                        float lineLength = line.magnitude;
+                        var step = lineLength > 1e-4f ? line * (Mathf.Min(lineLength, m_Settings.LandSlideMax) / lineLength) : Vector3.zero;
+                        var side = lineLength > 1e-4f ? new Vector3(line.z, 0f, -line.x) / lineLength : Vector3.zero;
+
+                        for (int j = 0; j < (wide ? KillShifts.Length : 1); j++)
+                        {
+                            // Простой поиск это место уже проверил.
+                            if (wide && k == 0 && j == 0)
+                            {
+                                continue;
+                            }
+
+                            places++;
+                            var root = m_PounceAim + step * along + side * KillShifts[j];
+
+                            if (!NavMesh.SamplePosition(root, out var floor, 0.5f, NavMesh.AllAreas) || Mathf.Abs(floor.position.y - m_PounceAim.y) > 0.3f)
+                            {
+                                noFloor++;
+                                continue;
+                            }
+
+                            float rest = Flat(predicted - (floor.position + strikeLocal)).magnitude;
+                            nearestRest = Mathf.Min(nearestRest, rest);
+
+                            if (rest > m_Settings.LandRestMax)
+                            {
+                                tooFar++;
+                                continue;
+                            }
+
+                            if (!IsBoxClear(floor.position, rotation, m_Settings.KillPlayerRoom))
+                            {
+                                boxBlocked++;
+                                boxObstacle = m_PounceObstacle != null ? ColliderName(m_PounceObstacle) : "тесно";
+                                continue;
+                            }
+
+                            bool room = HasKillRoom(floor.position, rotation);
+                            float overlap = room ? 0f : KillRoomOverlap(floor.position, rotation);
+
+                            if (room || overlap < bestOverlap)
+                            {
+                                found = true;
+                                full = room;
+                                bestOverlap = overlap;
+                                bestRoot = floor.position;
+                                bestRest = rest;
+                                bestAlong = step.magnitude * along;
+                                bestYaw = yaw;
+                                bestShift = KillShifts[j];
+                            }
+
+                            if (room)
+                            {
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+
+            float searchMs = (System.Diagnostics.Stopwatch.GetTimestamp() - clock) * 1000f / System.Diagnostics.Stopwatch.Frequency;
+
+            float speed = m_PlayerVelocity.magnitude;
+
+            if (!found)
+            {
+                m_Blackboard.Controller.LogDebug($"прыжок: подтянуться к игроку ({miss:F2} м, бежит {speed:F1} м/с) некуда - из {places} мест (поиск {searchMs:F2} мс): без пола {noFloor}, " +
+                                                 $"до игрока через {m_Settings.LandSlideSeconds:F2} с дальше Land Rest Max {m_Settings.LandRestMax:F2} м - {tooFar} (ближе всего " +
+                                                 $"{(nearestRest < float.MaxValue ? nearestRest.ToString("F2") : "-")} м), коробка игрока задевает - {boxBlocked}" +
+                                                 (boxObstacle != null ? $" ({boxObstacle})" : ""));
+                return false;
+            }
+
+            m_SlideFrom = m_PounceTarget;
+            m_SlideTo = bestRoot;
+            m_SlideRootOffset = m_PounceTarget + m_PounceStrikeOffset - m_Position;
+            m_SlideYawFrom = m_PounceKillYaw;
+            m_PounceKillYaw = bestYaw;
+            m_IsLandSlide = true;
+            m_Time = 0f;
+            m_Blackboard.Controller.LogDebug($"прыжок: игрок в {miss:F2} м от точки удара (бежит {speed:F1} м/с) - поймала: место в {bestAlong:F2} м от места замаха " +
+                                             $"(вбок {bestShift:F2} м, поворот {Mathf.DeltaAngle(m_SlideYawFrom, bestYaw):F1}°; {(wide ? "полный" : "простой")} поиск {searchMs:F2} мс, мест {places}) " +
+                                             (full ? "(проход 1: место под убийство свободно)" : $"(проход 2: только коробка игрока, перекрытие места {bestOverlap:P0})") +
+                                             $", остаток до игрока через {m_Settings.LandSlideSeconds:F2} с - {bestRest:F2} м; подтягивается на " +
+                                             $"{Flat(m_SlideTo - m_SlideFrom).magnitude:F2} м");
+            return true;
+        }
+
+        /// <summary>
+        /// Между ней и игроком нет преграды: центральные лучи от неё к игроку на высотах Line Low / High Height от её пола ничего не пересекают -
+        /// кроме её самой, игрока, подбираемых предметов и пола (поверхность нормалью вверх).
+        /// </summary>
+        private bool IsLineToPlayerClear(Vector3 from, Vector3 player, out string block)
+        {
+            block = null;
+            var to = new Vector3(player.x, from.y, player.z);
+            var move = to - from;
+            float length = move.magnitude;
+
+            if (length < 0.05f)
+            {
+                return true;
+            }
+
+            var direction = move / length;
+
+            for (int k = 0; k < 2; k++)
+            {
+                float height = k == 0 ? LineLowHeight : LineHighHeight;
+                int count = Physics.RaycastNonAlloc(from + Vector3.up * height, direction, m_SlideHits, length, Physics.DefaultRaycastLayers,
+                    QueryTriggerInteraction.Ignore);
+
+                for (int i = 0; i < count && i < m_SlideHits.Length; i++)
+                {
+                    var hit = m_SlideHits[i];
+                    var other = hit.collider.transform;
+
+                    if (hit.normal.y > FloorNormalY || other.IsChildOf(m_Blackboard.Self) || (m_PlayerBody != null && other.IsChildOf(m_PlayerBody))
+                        || IsPickup(hit.collider))
+                    {
+                        continue;
+                    }
+
+                    block = $"{ColliderName(hit.collider)} (луч на {height:F1} м, в {hit.distance:F2} м от неё)";
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>Где игрок будет через seconds при нынешней скорости (по полу; край NavMesh его останавливает).</summary>
+        private Vector3 PredictPlayer(float seconds)
+        {
+            var now = m_PlayerBody.position;
+            var predicted = now + m_PlayerVelocity * seconds;
+
+            if (NavMesh.Raycast(now, predicted, out var edge, NavMesh.AllAreas))
+            {
+                predicted = new Vector3(edge.position.x, now.y, edge.position.z);
+            }
+
+            return predicted;
+        }
+
+        // Скорость игрока по полу (сглаженная); перенос (шаг больше TeleportStep за кадр) - не бег.
+        private void TrackPlayerVelocity(float deltaTime)
+        {
+            if (m_PlayerBody == null || deltaTime <= 0f)
+            {
+                return;
+            }
+
+            var position = m_PlayerBody.position;
+
+            if (m_HasPlayerPrevious)
+            {
+                var stepMove = Flat(position - m_PlayerPrevious);
+                m_PlayerVelocity = stepMove.magnitude > TeleportStep
+                    ? Vector3.zero
+                    : Vector3.Lerp(m_PlayerVelocity, stepMove / deltaTime, 1f - Mathf.Exp(-deltaTime / PlayerVelocitySmoothing));
+            }
+
+            m_PlayerPrevious = position;
+            m_HasPlayerPrevious = true;
+        }
+
+        // Для журнала: «родитель/коллайдер» - у коллайдеров магазина имена вроде «Collider (2)».
+        private static string ColliderName(Collider collider)
+        {
+            var parent = collider.transform.parent;
+            return parent != null ? $"{parent.name}/{collider.name}" : collider.name;
+        }
+
+        /// <summary>
+        /// Быстрая охота, взлёт: место, выбранное при замахе, ещё годится - охота идёт, игрок не пойман и внизу (как при выборе места),
+        /// у места есть пол, голова игрока, место под убийство, дуга и снос свободны.
+        /// </summary>
+        private bool IsWindPlaceGood(out string refusal)
+        {
+            refusal = null;
+
+            if (!m_IsActive || !m_IsWatching)
+            {
+                refusal = "охота остановлена";
+                return false;
+            }
+
+            if (m_PlayerBody == null || !m_PlayerBody.gameObject.activeInHierarchy || m_Blackboard.Controller.IsPlayerCaptured)
+            {
+                refusal = "игрока нет или он уже пойман";
+                return false;
+            }
+
+            float drop = m_Position.y - m_PlayerBody.position.y;
+
+            if (drop < MinDrop || drop > m_Settings.PounceMaxDrop)
+            {
+                refusal = $"игрок ниже на {drop:F2} м (можно {MinDrop:F1}-{m_Settings.PounceMaxDrop:F1})";
+                return false;
+            }
+
+            var rotation = Quaternion.Euler(0f, m_WindKillYaw, 0f);
+
+            if (!NavMesh.SamplePosition(m_WindTarget, out var floor, 0.5f, NavMesh.AllAreas) || Mathf.Abs(floor.position.y - m_WindTarget.y) > 0.3f)
+            {
+                refusal = "под местом нет пола";
+                return false;
+            }
+
+            if (!IsBoxClear(m_WindTarget, rotation, m_Settings.KillPlayerRoom) || (!m_IsForcedPounce && !HasKillRoom(m_WindTarget, rotation)))
+            {
+                refusal = "нет места под убийство";
+                return false;
+            }
+
+            var landing = m_WindTarget + m_WindStrikeOffset;
+
+            if (!IsArcClear(m_Position, landing))
+            {
+                refusal = "на дуге преграда";
+                return false;
+            }
+
+            if (!IsSlideBodyClear(landing, m_WindTarget))
+            {
+                refusal = "снос упирается в преграду";
+                return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>Подтягивание: место убийства плавно к игроку за Land Slide Seconds, тело - вместе с ним; в конце - убийство.</summary>
+        private void TickLandSlide()
+        {
+            float t = Mathf.Clamp01(m_Time / Mathf.Max(0.02f, m_Settings.LandSlideSeconds));
+            float s = Mathf.SmoothStep(0f, 1f, t);
+            m_PounceTarget = Vector3.Lerp(m_SlideFrom, m_SlideTo, s);
+            // Поворот к выбранному - вместе со сдвигом корня скелета.
+            float turn = Mathf.DeltaAngle(m_SlideYawFrom, m_PounceKillYaw) * s;
+            m_Yaw = m_SlideYawFrom + turn;
+            m_ShownYaw = m_Yaw;
+            m_Position = m_PounceTarget + m_PounceStrikeOffset - Quaternion.Euler(0f, turn, 0f) * m_SlideRootOffset;
+
+            if (t < 1f)
+            {
+                return;
+            }
+
+            m_IsLandSlide = false;
+            var strike = m_PounceTarget + m_PounceStrikeOffset + Quaternion.Euler(0f, m_PounceKillYaw, 0f) * new Vector3(m_PlayerAt.x, 0f, m_PlayerAt.y);
+            float miss = m_PlayerBody != null ? Flat(m_PlayerBody.position - strike).magnitude : 0f;
+
+            // «Поймала» решено в начале подтягивания: остаток добирает снос вида. Промах - только если между ней и игроком встал стеллаж или стена.
+            if (m_PlayerBody != null && !IsLineToPlayerClear(m_PounceTarget + m_PounceStrikeOffset, m_PlayerBody.position, out string block))
+            {
+                m_Blackboard.Controller.LogDebug($"прыжок: после подтягивания между ней и игроком ({miss:F2} м) {block} - промах");
+                PounceMissed(miss);
+                return;
+            }
+
+            PounceKill(miss);
         }
 
         /// <summary>Замах на верху; на взлёте всё проверяется заново (игрок мог отойти): нельзя - остаётся наверху и охотится дальше.</summary>
@@ -2056,6 +2644,20 @@ namespace Game.Scripts.NPC.Runtime.States
 
             m_PlanActive = false;
             refusal = again ?? refusal;
+
+            // Быстрая охота: игрок успел отойти - прыжок всё равно на место замаха (если оно годится), после приземления подтянется.
+            if (m_Settings.FastHunt)
+            {
+                if (IsWindPlaceGood(out string windRefusal))
+                {
+                    m_Blackboard.Controller.LogDebug($"на взлёте место там, где игрок сейчас, не подходит ({refusal}) - прыжок на место замаха");
+                    TakeOff(m_WindTarget, m_WindKillYaw, m_WindStrikeOffset);
+                    return;
+                }
+
+                refusal += $"; место замаха: {windRefusal}";
+            }
+
             m_IsPounceWindUp = false;
             m_PounceCooldownLeft = m_Settings.PounceCooldown;
             m_Blackboard.Controller.LogDebug($"на взлёте прыгнуть нельзя: {refusal} - охотится дальше");
@@ -2067,13 +2669,13 @@ namespace Game.Scripts.NPC.Runtime.States
         private void PounceKill(float miss)
         {
             var flight = FlightClip;
-            float clipT = flight.Duration > 0f ? Mathf.Clamp01(m_Time / flight.Duration) : 1f;
-            m_PounceRootCarry = Quaternion.Euler(0f, m_ShownYaw, 0f) * Vector3.Lerp(flight.RootStart, flight.RootMove, clipT);
+            m_PounceRootCarry = Quaternion.Euler(0f, m_ShownYaw, 0f) * Vector3.Lerp(flight.RootStart, flight.RootMove, m_FlightClipT);
             m_Position = m_PounceTarget;
             m_Yaw = m_PounceKillYaw;
             m_ShownYaw = m_Yaw;
             Apply();
             SetPhase(Phase.Killed);
+            ApplyTempo();
             m_Blackboard.Controller.LogDebug($"прыжок: попала ({miss:F2} м от точки удара) - убийство '{m_Kill.AnimatorState}'");
             m_Settings.KillStarting?.Invoke(m_Kill.AnimatorState);
             m_Blackboard.Controller.KillInReach();
@@ -2130,6 +2732,7 @@ namespace Game.Scripts.NPC.Runtime.States
         {
             m_Phase = phase;
             m_Time = 0f;
+            m_PhaseSerial++;
         }
 
         private void Apply()

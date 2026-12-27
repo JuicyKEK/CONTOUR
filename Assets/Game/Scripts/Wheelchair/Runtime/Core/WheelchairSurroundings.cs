@@ -1,5 +1,6 @@
 using System;
 using AZE.AdvancedFirstPerson;
+using Game.Scripts.InteractionObjects.Interfaces;
 using UnityEngine;
 
 namespace Game.Scripts.Wheelchair.Core
@@ -127,6 +128,41 @@ namespace Game.Scripts.Wheelchair.Core
 
             var checkedPosition = position;
             return !PushOutOnce(ref checkedPosition, rotation, MaxPenetration);
+        }
+
+        /// <summary>
+        /// Закрытая незапертая дверь, створка которой проходит сквозь само кресло: её закрыли, когда оно стояло в проёме.
+        /// Створка, которой кресло только касается, не считается.
+        /// </summary>
+        public bool TryFindShutDoor(out IInteractionDoor door)
+        {
+            foreach (var part in m_Parts)
+            {
+                if (part.Collider == m_Body)
+                {
+                    continue;
+                }
+
+                var position = m_Chair.position + m_Chair.rotation * part.Position;
+                var rotation = m_Chair.rotation * part.Rotation;
+                int count = FindOverlaps(part.Collider, position, rotation);
+
+                for (int i = 0; i < count; i++)
+                {
+                    var other = m_Overlaps[i];
+                    door = other.GetComponentInParent<IInteractionDoor>();
+
+                    if (door != null && !door.IsOpen.CurrentValue && !door.IsLocked.CurrentValue &&
+                        Physics.ComputePenetration(part.Collider, position, rotation, other, other.transform.position,
+                            other.transform.rotation, out _, out float depth) && depth > MaxPenetration)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            door = null;
+            return false;
         }
 
         /// <summary>

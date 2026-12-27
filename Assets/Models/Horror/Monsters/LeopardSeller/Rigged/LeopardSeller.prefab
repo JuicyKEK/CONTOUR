@@ -5263,6 +5263,12 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 4500688030630915796}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 8941651751648586951}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2549918141127153553}
   m_SourcePrefab: {fileID: 100100000, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
 --- !u!1 &8038486432097515095 stripped
 GameObject:
@@ -5324,3 +5330,55 @@ MonoBehaviour:
     BigSplatDelay: 0.2
     BigSplatReach: 0.25
     SplatSeconds: 20
+--- !u!114 &8941651751648586951
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8038486432097515095}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0f0038bfc1a8b64c856415c036c7bd0, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Behaviours.LeopardSeller.View.SellerTentacleView
+  m_Mode: 1
+  m_Settings: {fileID: 11400000, guid: 4d1a8eee93cd69b4cb7acaadbe10c175, type: 2}
+--- !u!114 &2549918141127153553
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8038486432097515095}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 42abbf26d83192741849027b771ff3ee, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Behaviours.LeopardSeller.View.SellerTentacleGripSoundView
+  m_View: {fileID: 8941651751648586951}
+  m_GripClips:
+  - {fileID: 8300000, guid: 27dd5617e81901d499bbac6326d93ce3, type: 3}
+  - {fileID: 8300000, guid: fde70d19035bdd7448cdb70c4c8a634d, type: 3}
+  - {fileID: 8300000, guid: bca264a1c64dd9c469bdf4b24bd6038b, type: 3}
+  - {fileID: 8300000, guid: 564c1e148e3c4d44da984d1c8a5364fc, type: 3}
+  - {fileID: 8300000, guid: 0bff412169e7f624cb0cbe7e379c9477, type: 3}
+  - {fileID: 8300000, guid: 8af837005ec4b6b48b7eaca6b72581fb, type: 3}
+  - {fileID: 8300000, guid: c45725e9744673349a5b6ac8e227bdb4, type: 3}
+  - {fileID: 8300000, guid: bd67fe55f43de4b4b9a5db9f2332d6d1, type: 3}
+  m_ReleaseClips:
+  - {fileID: 8300000, guid: c90d088bec6cd504eadff9bb05df7b30, type: 3}
+  - {fileID: 8300000, guid: d1d64cda60ab7144ea2a8a0e7f286d2d, type: 3}
+  - {fileID: 8300000, guid: 32d2d41d477f5214fb5c510d3aaebf66, type: 3}
+  - {fileID: 8300000, guid: f1894eadb901eef4e85950b9ce740f0e, type: 3}
+  - {fileID: 8300000, guid: d9103a2d0700f0f499cb7980745d5539, type: 3}
+  - {fileID: 8300000, guid: 5e0e2165a9d17494eb72c4b2d2d45d8f, type: 3}
+  m_GripVolume: 0.7
+  m_ReleaseVolume: 0.4
+  m_SlowVolume: 0.3
+  m_FullSpeed: 6
+  m_MaxPerSecond: 16
+  m_MaxVoices: 4
+  m_MinDistance: 1
+  m_MaxDistance: 18
+  m_MixerGroup: {fileID: 4047219049609745521, guid: ca819e38f7f8136409c8890b48b9a451, type: 2}

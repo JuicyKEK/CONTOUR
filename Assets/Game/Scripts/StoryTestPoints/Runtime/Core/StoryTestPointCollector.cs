@@ -55,7 +55,8 @@ namespace Game.Scripts.StoryTestPoints.Core
 
                     string locationId = FindLocationId(checkpointId) ?? snapshotLocationId;
 
-                    points.Add(new StoryTestPoint(graphs[i], i, node.Id, node.NodeName, checkpointId, locationId, snapshot));
+                    points.Add(new StoryTestPoint(graphs[i], i, node.Id, node.NodeName, checkpointId, locationId, snapshot,
+                        FindItems(checkpointId)));
                 }
             }
 
@@ -165,6 +166,22 @@ namespace Game.Scripts.StoryTestPoints.Core
             }
 
             return false;
+        }
+
+        private List<StoryTestItem> FindItems(string checkpointId)
+        {
+            var items = new List<StoryTestItem>();
+            var pointItems = m_Settings.PointItems;
+
+            for (int i = 0; i < pointItems.Count; i++)
+            {
+                if (!string.IsNullOrEmpty(checkpointId) && pointItems[i].CheckpointId == checkpointId)
+                {
+                    items.AddRange(pointItems[i].Items);
+                }
+            }
+
+            return items;
         }
 
         private string FindLocationId(string checkpointId)

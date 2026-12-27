@@ -9,7 +9,7 @@ namespace Game.Scripts.NPC.Runtime.Core
     /// <summary>
     /// Игрок в руках бота: отобрать у него управление (IPlayerCapture), встать к нему лицом, как начинается анимация, и вести
     /// его камеру за костью глаз игрока в скелете бота. Общее для убийства (<see cref="NpcPlayerKill"/>), броска
-    /// (<see cref="NpcGrabThrow"/>) и захвата перед ударом.
+    /// (<see cref="NpcGrabThrow"/>), захвата перед ударом и удара его глазами (<see cref="NpcPlayerHit"/>).
     /// </summary>
     public sealed class NpcPlayerHold
     {
@@ -31,7 +31,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_Animator = animator;
         }
 
-        /// <summary>Идёт анимация убийства или броска от первого лица: камера игрока - в его глазах в ней.</summary>
+        /// <summary>Идёт анимация убийства, броска или удара от первого лица: камера игрока - в его глазах в ней.</summary>
         public ReadOnlyReactiveProperty<bool> IsClipPlaying => m_IsClipPlaying;
 
         /// <summary>У игрока есть поимка (PlayerCaptureController).</summary>
@@ -89,6 +89,18 @@ namespace Game.Scripts.NPC.Runtime.Core
         public void AttachView(Transform eye, float blendDuration = 0f)
         {
             m_Capture.AttachView(eye, blendDuration);
+        }
+
+        /// <summary>Камера игрока сейчас идёт за костью eye.</summary>
+        public bool IsViewAttachedTo(Transform eye)
+        {
+            return m_Capture != null && eye != null && m_Capture.ViewAnchor.CurrentValue == eye;
+        }
+
+        /// <summary>Обычная камера игрока, сразу. Управление не возвращает - это <see cref="Release"/>.</summary>
+        public void DetachView()
+        {
+            m_Capture?.AttachView(null);
         }
 
         /// <summary>Кость глаз игрока в скелете бота. Null - нет такой кости, профиля или аниматора.</summary>

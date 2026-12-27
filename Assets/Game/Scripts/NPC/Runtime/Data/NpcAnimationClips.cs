@@ -79,6 +79,9 @@ namespace Game.Scripts.NPC.Runtime.Data
                  "Пусто - звучит общее действие 'Kill' из профиля звуков.")]
         public NpcActionSound[] Sounds;
 
+        [Tooltip("Картинка, которая на миг мелькает во весь экран поверх затемнения. Нет текстуры - нет картинки.")]
+        public NpcKillPicture Picture;
+
         public bool IsUsed => Use && Clip != null;
         public string AnimatorState => NpcClipInfo.StateName(Clip);
         public float Duration => NpcClipInfo.Length(Clip);

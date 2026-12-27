@@ -34,7 +34,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         {
             m_Context.IsSeated = false;
             m_CheckTimer = 0f;
-            var query = m_Context.CreateQuery(blackboard);
+            var query = m_Context.CreateSeatQuery(blackboard);
             m_Seat = default;
             m_Seat.Corner = m_Picker.Pick(query);
             if (!CornerPaths.TryGetApproach(blackboard.Agent, m_Seat.Corner, out m_Seat.Target))
@@ -137,7 +137,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                         else if (m_Seat.Via.HasValue)
                         {
                             m_Seat.Via = null;
-                            if (!CornerPaths.TryGetSafePath(m_Context.CreateQuery(blackboard), m_Seat.Target, out _) ||
+                            if (!CornerPaths.TryGetSafePath(m_Context.CreateSeatQuery(blackboard), m_Seat.Target, out _) ||
                                 !StartLeg(blackboard))
                             {
                                 TurnInPlace(blackboard);
@@ -187,9 +187,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
             var query = m_Context.CreateQuery(blackboard);
             var area = query.CurrentArea;
-            return area != null
-                ? m_Context.Escape.CanLeave(query, area)
-                : !m_Context.Senses.CanSeePlayer || m_Context.Escape.TryFind(query, out _);
+
+            // Сдаётся только там, где выход перегорожен креслом-каталкой.
+            return !m_Context.Passages.HasClosed(area) || m_Context.Escape.CanLeave(query, area);
         }
 
         private void SitDown(NpcBlackboard blackboard)

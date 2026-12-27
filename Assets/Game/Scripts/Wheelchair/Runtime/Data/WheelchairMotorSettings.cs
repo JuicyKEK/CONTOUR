@@ -11,11 +11,11 @@ namespace Game.Scripts.Wheelchair
     {
         [Header("Скорость")]
         [Tooltip("Вперёд, м/с (ходьба игрока - 2,5).")]
-        [Min(0.1f)] public float ForwardSpeed = 2f;
+        [Min(0.1f)] public float ForwardSpeed = 1.3f;
         [Tooltip("Назад, м/с.")]
-        [Min(0.1f)] public float BackwardSpeed = 1.4f;
+        [Min(0.1f)] public float BackwardSpeed = 0.9f;
         [Tooltip("Поворот, градусов в секунду: одинаковый на месте, на ходу и задним ходом.")]
-        [Min(1f)] public float TurnSpeed = 60f;
+        [Min(1f)] public float TurnSpeed = 45f;
         [Tooltip("За сколько секунд набирает полную скорость и останавливается.")]
         [Min(0.01f)] public float AccelerationSeconds = 0.35f;
 

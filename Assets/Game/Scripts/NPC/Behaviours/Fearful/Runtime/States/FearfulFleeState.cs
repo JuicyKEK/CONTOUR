@@ -5,11 +5,16 @@ using UnityEngine.AI;
 
 namespace Game.Scripts.NPC.Behaviours.Fearful
 {
-    /// <summary>Бегство через проходы. Перед сдачей несколько раз проверяем выходы из помещения.</summary>
+    /// <summary>
+    /// Бегство через проходы. Перед сдачей несколько раз проверяем выходы из помещения. Сдаётся только там, где выход
+    /// перегорожен креслом-каталкой (FearfulContext.IsRoomClosed), иначе проскакивает мимо игрока.
+    /// </summary>
     public class FearfulFleeState : NpcPanicState
     {
         private const float RecalcInterval = 0.5f;
         private const float BlockedInterval = 0.2f;
+        // Проскакивая ближе этого (м) к игроку, путь проверяем каждый кадр: он может шагнуть навстречу.
+        private const float SlipCheckDistance = 1.5f;
         private readonly FearfulContext m_Context;
         private EscapeRoute m_Route;
         private float m_RecalcTimer;
@@ -18,6 +23,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         private bool m_Waiting;
         private bool m_TryFirstPassage;
         private bool m_FirstRun;
+        private int m_ClosedMask;
 
         public FearfulFleeState(FearfulContext context)
         {
@@ -36,6 +42,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             m_RecalcTimer = 0f;
             m_BlockedSeconds = 0f;
             m_Moving = false;
+            m_Route = default;
+            m_ClosedMask = m_Context.Passages.ClosedMask;
             NpcNavigation.SetSpeed(blackboard.Agent, m_Context.Settings.FleeSpeed);
         }
 
@@ -102,8 +110,16 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 }
                 else if (m_Context.Senses.PlayerDistance < 4f)
                 {
-                    m_RecalcTimer = Mathf.Min(m_RecalcTimer, 0.1f);
+                    bool isPassing = m_Route.SlipRadius > 0f && m_Context.Senses.PlayerDistance < SlipCheckDistance;
+                    m_RecalcTimer = Mathf.Min(m_RecalcTimer, isPassing ? 0f : 0.1f);
                 }
+            }
+
+            // Кресло встало в проём или уехало из него - путь проверяем сразу.
+            if (m_ClosedMask != m_Context.Passages.ClosedMask)
+            {
+                m_ClosedMask = m_Context.Passages.ClosedMask;
+                m_RecalcTimer = 0f;
             }
 
             m_RecalcTimer -= deltaTime;
@@ -145,11 +161,26 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 RecalculateFleeDestination(blackboard);
                 if (!m_Moving && m_BlockedSeconds > 0f)
                 {
-                    return NpcStateId.Cower;
+                    if (m_Context.IsRoomClosed(blackboard))
+                    {
+                        return NpcStateId.Cower;
+                    }
+
+                    Slip(blackboard);
                 }
             }
 
             return null;
+        }
+
+        // Выходы свободны - сдаваться рано. Просвета мимо игрока нет - ждёт, пока он отойдёт.
+        private void Slip(NpcBlackboard blackboard)
+        {
+            m_BlockedSeconds = 0f;
+            if (m_Context.Escape.TrySlip(m_Context.CreateQuery(blackboard), out m_Route))
+            {
+                StartLeg(blackboard);
+            }
         }
 
         protected override void RecalculateFleeDestination(NpcBlackboard blackboard)
@@ -167,6 +198,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             }
 
             m_Moving = false;
+            m_Route = default;
+            query = FleeQuery(blackboard);
             if (m_TryFirstPassage)
             {
                 m_TryFirstPassage = false;
@@ -202,6 +235,12 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         {
             var query = m_Context.CreateQuery(blackboard);
             query.FirstRun = m_FirstRun;
+            if (m_Route.SlipRadius > 0f && !m_Context.Passages.HasClosed(query.CurrentArea))
+            {
+                query.FirstRun = false;
+                query.HoldRadius = m_Route.SlipRadius;
+            }
+
             return query;
         }
 

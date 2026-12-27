@@ -55,10 +55,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 0.8
+  MinDistance: 1
   MaxDistance: 12
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -279,10 +279,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 0.8
+  MinDistance: 1
   MaxDistance: 12
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -465,7 +465,7 @@ AudioSource:
   MinDistance: 1
   MaxDistance: 18
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -723,10 +723,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 0.8
+  MinDistance: 1
   MaxDistance: 12
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -950,10 +950,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 1.2
+  MinDistance: 1
   MaxDistance: 18
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -1107,7 +1107,7 @@ MonoBehaviour:
   - {fileID: 155595203597249695}
   - {fileID: 2596468200508026123}
   m_SilentSpeed: 0.1
-  m_FullSpeed: 2
+  m_FullSpeed: 1.3
   m_Volume: 0.7
   m_MinPitch: 0.75
   m_MaxPitch: 1
@@ -1136,7 +1136,7 @@ AudioSource:
   MinDistance: 1
   MaxDistance: 15
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -1264,10 +1264,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 0.8
+  MinDistance: 1
   MaxDistance: 12
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -1424,7 +1424,7 @@ NavMeshObstacle:
   m_Carve: 1
   m_CarveOnlyStationary: 1
   m_Center: {x: 0, y: 0.8, z: 0.13}
-  m_TimeToStationary: 0.3
+  m_TimeToStationary: 0.15
 --- !u!1 &5690589614532960721
 GameObject:
   m_ObjectHideFlags: 0
@@ -1480,10 +1480,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 0.8
+  MinDistance: 1
   MaxDistance: 12
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -1648,10 +1648,10 @@ AudioSource:
   SpatializePostEffects: 0
   Priority: 128
   DopplerLevel: 0
-  MinDistance: 0.8
+  MinDistance: 1
   MaxDistance: 12
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0
@@ -1773,6 +1773,7 @@ GameObject:
   - component: {fileID: 9138557329979614703}
   - component: {fileID: 5921676162495859131}
   - component: {fileID: 550591622620156015}
+  - component: {fileID: 9067894768055142932}
   m_Layer: 0
   m_Name: Medpunkt_09_Wheelchair
   m_TagString: Untagged
@@ -1862,9 +1863,9 @@ MonoBehaviour:
     LookUp: 20
     LookDown: 30
   m_MotorSettings:
-    ForwardSpeed: 2
-    BackwardSpeed: 1.4
-    TurnSpeed: 60
+    ForwardSpeed: 1.3
+    BackwardSpeed: 0.9
+    TurnSpeed: 45
     AccelerationSeconds: 0.35
     StandZ: -0.8
     RearWheel: {x: 0.272, y: -0.1}
@@ -1896,6 +1897,21 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Wheelchair.Controllers.WheelchairStateSaver
   m_StateId: 
+--- !u!114 &9067894768055142932
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6472715824427416889}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: aae06054907ad7946a26dda9bb920186, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Wheelchair.View.WheelchairFloorHearingView
+  m_FloorHearing:
+    m_FloorHeight: 3.96
+    m_NextFloorDistance: 4.5
 --- !u!1 &6967716408667775246
 GameObject:
   m_ObjectHideFlags: 0
@@ -2100,8 +2116,8 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 0.86, y: 1.6, z: 1.14}
-  m_Center: {x: 0, y: 0.82, z: 0.06}
+  m_Size: {x: 0.86, y: 1.6, z: 1.24}
+  m_Center: {x: 0, y: 0.82, z: 0.11}
 --- !u!114 &3507967532481378029
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -2224,7 +2240,7 @@ AudioSource:
   MinDistance: 1
   MaxDistance: 15
   Pan2D: 0
-  rolloffMode: 0
+  rolloffMode: 1
   BypassEffects: 0
   BypassListenerEffects: 0
   BypassReverbZones: 0

@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Game.Scripts.Inventory.Controllers;
+using Game.Scripts.Inventory.External.Data;
 using Game.Scripts.LocationScene.External.Data;
 using Game.Scripts.StoryTestPoints.Data;
 using GBS;
@@ -14,17 +16,20 @@ namespace Game.Scripts.StoryTestPoints.Core
     /// Считает сохранение тестовой точки - такое, будто игрок прошёл сюжет до неё; в файлы ничего не пишет
     /// (<see cref="StoryTestSaveWriter"/>). Основа - снимок самой точки, а если его нет - ближайший снимок предыдущих точек
     /// (нет и их - пустое сохранение). Графы до графа точки перематываются до конца, граф точки - до её ноды. Прогресс
-    /// остальных графов (следующих и NPC) остаётся как в снимке.
+    /// остальных графов (следующих и NPC) остаётся как в снимке. Предметы точки добавляются к инвентарю снимка.
     /// </summary>
     public class StoryTestSaveBuilder
     {
         private readonly IReadOnlyList<GBSGraphSO> m_Graphs;
         private readonly IReadOnlyList<StoryTestPoint> m_Points;
+        private readonly string m_InventoryFileName;
 
-        public StoryTestSaveBuilder(IReadOnlyList<GBSGraphSO> graphs, IReadOnlyList<StoryTestPoint> points)
+        public StoryTestSaveBuilder(IReadOnlyList<GBSGraphSO> graphs, IReadOnlyList<StoryTestPoint> points,
+            string inventoryFileName)
         {
             m_Graphs = graphs;
             m_Points = points;
+            m_InventoryFileName = inventoryFileName;
         }
 
         public StoryTestSave Build(StoryTestPoint point)
@@ -62,7 +67,8 @@ namespace Game.Scripts.StoryTestPoints.Core
             return new StoryTestSave(
                 snapshot != null ? snapshot.Files : Array.Empty<TextAsset>(),
                 story,
-                new PlayerCheckpointSaveData { LocationId = point.LocationId, CheckpointId = point.CheckpointId });
+                new PlayerCheckpointSaveData { LocationId = point.LocationId, CheckpointId = point.CheckpointId },
+                BuildInventory(point, snapshot));
         }
 
         private StoryTestSnapshot FindBaseSnapshot(StoryTestPoint point)
@@ -80,6 +86,44 @@ namespace Game.Scripts.StoryTestPoints.Core
             }
 
             return snapshot;
+        }
+
+        private InventorySaveData BuildInventory(StoryTestPoint point, StoryTestSnapshot snapshot)
+        {
+            if (point.Items.Count == 0)
+            {
+                return null;
+            }
+
+            InventorySaveData inventory = null;
+            snapshot?.TryRead(m_InventoryFileName, out inventory);
+            inventory ??= new InventorySaveData();
+
+            for (int i = 0; i < point.Items.Count; i++)
+            {
+                if (point.Items[i].Item == null)
+                {
+                    Debug.LogWarning($"[StoryTestPoints] Точка '{point.NodeName}': в списке предметов пустая строка - пропущена.");
+                    continue;
+                }
+
+                AddItem(inventory, point.Items[i].Item, point.Items[i].Count);
+            }
+
+            return inventory;
+        }
+
+        private static void AddItem(InventorySaveData inventory, InventoryPickup pickup, int count)
+        {
+            var entry = inventory.Items.Find(item => item.ItemKey == pickup.ObjectKey);
+
+            if (entry != null)
+            {
+                entry.Amount += count;
+                return;
+            }
+
+            inventory.Items.Add(new InventorySaveEntry(pickup.ObjectKey, pickup.IconAddress, count));
         }
 
         private void CompletePreviousGraphs(StoryTestPoint point, GBSSaveData story, StoryState state)

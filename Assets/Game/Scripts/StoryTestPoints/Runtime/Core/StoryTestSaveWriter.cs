@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using Game.Scripts.Inventory.External.Data;
 using Game.Scripts.Utilities.Save;
 using GBS.Save;
 using UnityEngine;
@@ -16,12 +17,14 @@ namespace Game.Scripts.StoryTestPoints.Core
 
         private readonly string m_FolderName;
         private readonly string m_PlayerLocationFileName;
+        private readonly string m_InventoryFileName;
 
-        public StoryTestSaveWriter(string folderName, string playerLocationFileName)
+        public StoryTestSaveWriter(string folderName, string playerLocationFileName, string inventoryFileName)
         {
             // Точки и пробелы в конце имени папки Windows отбрасывает: "Saves." для неё - та же папка "Saves".
             m_FolderName = (folderName ?? string.Empty).Trim().TrimEnd('.', ' ');
             m_PlayerLocationFileName = playerLocationFileName;
+            m_InventoryFileName = inventoryFileName;
         }
 
         /// <summary>
@@ -101,7 +104,14 @@ namespace Game.Scripts.StoryTestPoints.Core
             }
 
             GBSSaveSystem.Save(save.Story);
-            return GBSSaveSystem.Exists() && JsonSaveFile.TryWrite(m_PlayerLocationFileName, save.PlayerLocation);
+            return GBSSaveSystem.Exists()
+                   && JsonSaveFile.TryWrite(m_PlayerLocationFileName, save.PlayerLocation)
+                   && TryWriteInventory(save.Inventory);
+        }
+
+        private bool TryWriteInventory(InventorySaveData inventory)
+        {
+            return inventory == null || JsonSaveFile.TryWrite(m_InventoryFileName, inventory);
         }
     }
 }

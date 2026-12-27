@@ -1,5 +1,6 @@
 ﻿using System.Threading;
 using Cysharp.Threading.Tasks;
+using Game.Scripts.NPC.Runtime.Data;
 using GBS;
 using JuicyDI;
 using UnityEngine;
@@ -24,6 +25,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         private static CanvasGroup s_Overlay;
         private static RawImage s_Vignette;
+        private static RawImage s_Picture;
         private static Texture2D s_VignetteTexture;
 
         public static async UniTask FadeOutAsync(float duration, CancellationToken token)
@@ -98,6 +100,37 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
         }
 
+        /// <summary>
+        /// Картинка убийства своим слоем поверх затемнения. Время - из clipTime (время анимации), как у затемнения, поэтому
+        /// на паузе она тоже стоит. Анимацию прервали (isInterrupted) или бота убрали - картинки нет.
+        /// </summary>
+        public static async UniTask PlayPictureAsync(NpcKillPicture picture, System.Func<float> clipTime,
+            System.Func<bool> isInterrupted, CancellationToken token)
+        {
+            if (!picture.IsSet)
+            {
+                return;
+            }
+
+            EnsureOverlay();
+
+            try
+            {
+                float time = clipTime();
+
+                while (time < picture.EndTime && !isInterrupted())
+                {
+                    SetPicture(s_Picture, picture, time);
+                    await UniTask.Yield(PlayerLoopTiming.Update, token);
+                    time = clipTime();
+                }
+            }
+            finally
+            {
+                SetPicture(s_Picture, default, 0f);
+            }
+        }
+
         /// <summary>Текущая прозрачность своего слоя затемнения (для отладки и проверок; 0 - слоя нет).</summary>
         public static float OverlayAlpha => s_Overlay != null ? s_Overlay.alpha : 0f;
 
@@ -142,9 +175,43 @@ namespace Game.Scripts.NPC.Runtime.Core
             // приходится на radius.
             float radius = Mathf.Lerp(VignetteOpenRadius, 0f, amount);
             float scale = VignetteClear / Mathf.Max(radius, 0.0001f);
-            var size = image.rectTransform.rect.size;
-            float aspect = size.y > 0f ? size.x / size.y : (float)Screen.width / Mathf.Max(1, Screen.height);
+            float aspect = GetAspect(image);
             image.uvRect = new Rect(0.5f - scale * aspect * 0.5f, 0.5f - scale * 0.5f, scale * aspect, scale);
+        }
+
+        /// <summary>
+        /// Показать на RawImage во весь экран картинку убийства, какой она бывает на секунде time анимации (не время - её
+        /// нет). Общая для игры и сцены просмотра противников, как и виньетка.
+        /// </summary>
+        public static void SetPicture(RawImage image, NpcKillPicture picture, float time)
+        {
+            if (image == null)
+            {
+                return;
+            }
+
+            float alpha = picture.GetAlpha(time);
+            image.enabled = alpha > 0f;
+
+            if (alpha <= 0f)
+            {
+                return;
+            }
+
+            image.texture = picture.Texture;
+            image.color = new Color(picture.Brightness, picture.Brightness, picture.Brightness, alpha);
+
+            // Картинка закрывает экран целиком: шире экрана - видна её середина по ширине, уже - по высоте.
+            float ratio = GetAspect(image) * picture.Texture.height / picture.Texture.width;
+            var size = new Vector2(Mathf.Min(1f, ratio), Mathf.Min(1f, 1f / ratio));
+            image.uvRect = new Rect((Vector2.one - size) * 0.5f, size);
+        }
+
+        // Ширина слоя к высоте; слой только что создан и размера ещё нет - экрана.
+        private static float GetAspect(RawImage image)
+        {
+            var size = image.rectTransform.rect.size;
+            return size.x > 0f && size.y > 0f ? size.x / size.y : (float)Screen.width / Mathf.Max(1, Screen.height);
         }
 
         /// <summary>Текстура виньетки: чёрная, прозрачная в центре, по краю (и за краем) непрозрачная.</summary>
@@ -220,7 +287,7 @@ namespace Game.Scripts.NPC.Runtime.Core
                 return s_Overlay;
             }
 
-            // Свой слой: виньетка (под ним) и чёрный экран (сверху, прозрачность - CanvasGroup).
+            // Свой слой: виньетка, над ней чёрный экран (прозрачность - CanvasGroup), сверху картинка убийства.
             var root = new GameObject("NpcDeathFade");
             var canvas = root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
@@ -241,6 +308,10 @@ namespace Game.Scripts.NPC.Runtime.Core
             s_Overlay.alpha = 0f;
             s_Overlay.blocksRaycasts = false;
             s_Overlay.interactable = false;
+
+            s_Picture = Stretch(new GameObject("Picture", typeof(RectTransform), typeof(RawImage)), root).GetComponent<RawImage>();
+            s_Picture.raycastTarget = false;
+            s_Picture.enabled = false;
             return s_Overlay;
         }
 

@@ -9,7 +9,7 @@ namespace Game.Scripts.ShopMiniGame.Controllers
     /// <summary>
     /// Режиссёр монстров магазина по ходу мини-игры (слова владельца). HoleFace: игра началась - оживает и ходит по залу;
     /// нагнетание - замирает; проиграл - пропадает, когда гаснет свет; выиграл - уходит за угол и пропадает. Мини-игра
-    /// уже выиграна (из сохранения) - HoleFace в магазине нет.
+    /// уже выиграна (из сохранения) - HoleFace в магазине нет. С каждым букетом на столе HoleFace опаснее.
     /// </summary>
     [JDIMonoController]
     public class ShopMonstersDirector : MonoBehaviour, ISequence
@@ -37,6 +37,18 @@ namespace Game.Scripts.ShopMiniGame.Controllers
             m_MiniGame.Phase
                 .Subscribe(OnPhaseChanged)
                 .AddTo(m_Disposables);
+
+            m_MiniGame.DeliveredCount
+                .Subscribe(OnDeliveredCountChanged)
+                .AddTo(m_Disposables);
+        }
+
+        private void OnDeliveredCountChanged(int count)
+        {
+            if (m_HoleFace != null)
+            {
+                m_HoleFace.SetDeliveredBouquets(count);
+            }
         }
 
         private void OnPhaseChanged(ShopMiniGamePhase phase)

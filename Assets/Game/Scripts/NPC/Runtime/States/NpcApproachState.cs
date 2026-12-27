@@ -1,4 +1,5 @@
-﻿using Game.Scripts.NPC.Runtime.Core;
+﻿using System;
+using Game.Scripts.NPC.Runtime.Core;
 using Game.Scripts.NPC.Runtime.Interfaces;
 
 namespace Game.Scripts.NPC.Runtime.States
@@ -19,12 +20,14 @@ namespace Game.Scripts.NPC.Runtime.States
         private readonly INpcPlayerCheck m_Check;
         private readonly NpcCheckWindow m_Window;
         private readonly float m_InspectDistance;
-        private readonly float m_Speed;
+        private readonly Func<float> m_Speed;
         private readonly string m_ActionKey;
         private float m_RepathTimer;
         private bool m_IsGoingToLastSeen;
 
-        public NpcApproachState(INpcPlayerCheck check, NpcCheckWindow window, float inspectDistance, float speed, string actionKey)
+        /// <param name="speed">С какой скоростью идёт, м/с: спрашивается в начале каждого подхода.</param>
+        public NpcApproachState(INpcPlayerCheck check, NpcCheckWindow window, float inspectDistance, Func<float> speed,
+            string actionKey)
         {
             m_Check = check;
             m_Window = window;
@@ -40,7 +43,7 @@ namespace Game.Scripts.NPC.Runtime.States
             m_Window.Restart();
             m_RepathTimer = 0f;
             m_IsGoingToLastSeen = false;
-            NpcNavigation.SetSpeed(blackboard.Agent, m_Speed);
+            NpcNavigation.SetSpeed(blackboard.Agent, m_Speed());
             NpcNavigation.SetStopped(blackboard.Agent, false);
             blackboard.Controller.PlayMovingAnimationSound(m_ActionKey);
         }

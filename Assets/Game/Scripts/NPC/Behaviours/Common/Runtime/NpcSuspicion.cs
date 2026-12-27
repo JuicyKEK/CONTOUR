@@ -34,13 +34,19 @@ namespace Game.Scripts.NPC.Behaviours.Common
         /// <summary>Сколько шагов накоплено.</summary>
         public ReadOnlyReactiveProperty<int> Steps => m_Steps;
 
+        /// <summary>
+        /// Доля полного времени без подозрения (бот сам по себе стал нетерпеливее); шаги сокращают уже её. Действует со
+        /// следующей встречи.
+        /// </summary>
+        public float BaseScale { get; set; } = 1f;
+
         /// <summary>Доля полного времени на текущей встрече. От начала встречи до следующей не меняется.</summary>
         public float WindowScale { get; private set; } = 1f;
 
         /// <summary>Новая встреча: время на неё - по прошлым шагам, сама она сократит следующие.</summary>
         public void BeginEncounter()
         {
-            WindowScale = Mathf.Max(m_MinScale, 1f - m_Steps.Value * m_StepShare);
+            WindowScale = Mathf.Max(m_MinScale, BaseScale * (1f - m_Steps.Value * m_StepShare));
             AddStep();
         }
 

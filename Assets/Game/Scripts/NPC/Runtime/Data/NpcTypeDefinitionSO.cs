@@ -188,6 +188,13 @@ namespace Game.Scripts.NPC.Runtime.Data
         [Tooltip("Пауза перед следующей атакой (после промаха или при 'продолжить погоню').")]
         [SerializeField, Min(0f)] private float m_AttackCooldown = 1.5f;
         [SerializeField] private NpcAfterHitBehaviour m_AfterHit = NpcAfterHitBehaviour.StandStill;
+        [Tooltip("Удар глазами игрока, как на витрине противников (атака 'Удар', у бота отмечено 'схватить перед ударом'): вид " +
+                 "игрока переезжает в кость его глаз в анимации удара, а бот встаёт лицом к нему на её Distance. Анимация " +
+                 "действия 'Attack' должна быть и среди анимаций убийства профиля - оттуда расстояние и кость. Выключено - " +
+                 "как раньше: игрок смотрит на бота со своего места.")]
+        [SerializeField] private bool m_HitFromPlayerEyes;
+        [Tooltip("Удар глазами игрока: за сколько секунд вид переезжает и бот встаёт на место. 0 - сразу.")]
+        [SerializeField, Min(0f)] private float m_HitViewBlendDuration = 0.15f;
 
         [Header("Преследование")]
         [Tooltip("Потеряв игрока из виду, бот бежит к месту, где видел его последним; если не добежал за столько секунд - " +
@@ -212,6 +219,9 @@ namespace Game.Scripts.NPC.Runtime.Data
         [SerializeField, Min(0f)] private float m_ZoneSearchDuration = 60f;
         [Tooltip("Если зону бота определить не удалось (нет триггеров зоны и NpcSearchArea) - поиск 'по всей зоне' идёт в этом радиусе.")]
         [SerializeField, Min(1f)] private float m_ZoneSearchFallbackRadius = 25f;
+        [Tooltip("Увидел игрока во время поиска - сколько секунд стоит лицом к нему, прежде чем броситься в погоню: игрок " +
+                 "успевает спрятаться. Спрятался - погони нет, бот ищет дальше. 0 - бросается сразу.")]
+        [SerializeField, Min(0f)] private float m_SearchNoticeSeconds = 1f;
 
         [Header("Двери")]
         [Tooltip("Может ли бот открывать незапертые двери на своём пути (IsLocked == false). Если нет - закрытая дверь для него как запертая.")]
@@ -298,6 +308,8 @@ namespace Game.Scripts.NPC.Runtime.Data
         public float AttackDuration => Mathf.Max(m_AttackDuration, m_AttackHitDelay);
         public float AttackCooldown => m_AttackCooldown;
         public NpcAfterHitBehaviour AfterHit => m_AfterHit;
+        public bool HitFromPlayerEyes => m_HitFromPlayerEyes;
+        public float HitViewBlendDuration => m_HitViewBlendDuration;
 
         public float LoseSightGiveUpDelay => m_LoseSightGiveUpDelay;
         public bool ChaseStopsOnlyByStory => m_ChaseStopsOnlyByStory;
@@ -309,6 +321,7 @@ namespace Game.Scripts.NPC.Runtime.Data
         public float ZoneSearchInfectionLevel => m_ZoneSearchInfectionLevel;
         public float ZoneSearchDuration => m_ZoneSearchDuration;
         public float ZoneSearchFallbackRadius => m_ZoneSearchFallbackRadius;
+        public float SearchNoticeSeconds => m_SearchNoticeSeconds;
 
         public bool CanOpenDoors => m_CanOpenDoors;
         public float KnockInterval => m_KnockInterval;

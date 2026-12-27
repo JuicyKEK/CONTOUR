@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using Game.Scripts.Audio;
 using Game.Scripts.NPC.Runtime.Core;
 using UnityEngine;
 
@@ -107,6 +108,19 @@ namespace Game.Scripts.NPC.Runtime.Data
     }
 
     /// <summary>
+    /// Длина спокойного шага на одной скорости: у медленной походки шаг короче.
+    /// </summary>
+    [Serializable]
+    public struct NpcStepLength
+    {
+        [Tooltip("Скорость бота, м/с.")]
+        [Min(0f)] public float Speed;
+
+        [Tooltip("Длина шага на этой скорости, м: скорость, умноженная на время между касаниями пола в клипе.")]
+        [Min(0.1f)] public float Distance;
+    }
+
+    /// <summary>
     /// Звуки одного типа бота (или одного его облика - см. NpcAppearance):
     ///  - действия по логическому ключу ("Chase", "Attack", "Transform"...);
     ///  - шаги: свои для спокойного шага и для бега;
@@ -132,6 +146,9 @@ namespace Game.Scripts.NPC.Runtime.Data
         [Tooltip("Длина шага (метры) спокойным шагом и бегом.")]
         [SerializeField, Min(0.1f)] private float m_WalkStepDistance = 0.7f;
         [SerializeField, Min(0.1f)] private float m_RunStepDistance = 1.3f;
+        [Tooltip("Длина спокойного шага по скоростям, если походок несколько: между скоростями списка - плавно, медленнее и " +
+                 "быстрее - как у крайней. Порядок любой. Пусто - всегда Walk Step Distance. На шаги бега не влияет.")]
+        [SerializeField] private NpcStepLength[] m_WalkStepLengths = Array.Empty<NpcStepLength>();
         [SerializeField, Range(0f, 1f)] private float m_StepVolume = 0.8f;
 
         [Header("Голос по состояниям")]
@@ -142,6 +159,8 @@ namespace Game.Scripts.NPC.Runtime.Data
         [SerializeField, Min(0.1f)] private float m_MinDistance = 1f;
         [Tooltip("...и затихает к этому расстоянию. Звук действий берёт дальность из AudioSource на боте.")]
         [SerializeField, Min(0.2f)] private float m_MaxDistance = 20f;
+        [Tooltip("Слышно ли бота с других этажей: действия, шаги и голос.")]
+        [SerializeField] private FloorHearingSettings m_FloorHearing = new();
 
         private Dictionary<string, NpcActionSound[]> m_Lookup;
 
@@ -149,11 +168,10 @@ namespace Game.Scripts.NPC.Runtime.Data
         public AudioClip[] WalkSteps => m_WalkSteps ?? Array.Empty<AudioClip>();
         public AudioClip[] RunSteps => m_RunSteps != null && m_RunSteps.Length > 0 ? m_RunSteps : WalkSteps;
         public float RunSpeedThreshold => m_RunSpeedThreshold;
-        public float WalkStepDistance => m_WalkStepDistance;
-        public float RunStepDistance => m_RunStepDistance;
         public float StepVolume => m_StepVolume;
         public float MinDistance => m_MinDistance;
         public float MaxDistance => Mathf.Max(m_MaxDistance, m_MinDistance + 0.1f);
+        public FloorHearingSettings FloorHearing => m_FloorHearing;
 
         private void OnEnable()
         {
@@ -180,6 +198,43 @@ namespace Game.Scripts.NPC.Runtime.Data
             }
 
             return m_Lookup.TryGetValue(key, out sounds);
+        }
+
+        /// <summary>Сколько метров от шага до шага на этой скорости.</summary>
+        public float GetStepDistance(float speed)
+        {
+            if (speed >= m_RunSpeedThreshold)
+            {
+                return m_RunStepDistance;
+            }
+
+            if (m_WalkStepLengths == null || m_WalkStepLengths.Length == 0)
+            {
+                return m_WalkStepDistance;
+            }
+
+            // Ближайшие к скорости точки списка: снизу и сверху.
+            int slower = -1;
+            int faster = -1;
+
+            for (int i = 0; i < m_WalkStepLengths.Length; i++)
+            {
+                float pointSpeed = m_WalkStepLengths[i].Speed;
+
+                if (pointSpeed <= speed && (slower < 0 || pointSpeed > m_WalkStepLengths[slower].Speed))
+                {
+                    slower = i;
+                }
+
+                if (pointSpeed >= speed && (faster < 0 || pointSpeed < m_WalkStepLengths[faster].Speed))
+                {
+                    faster = i;
+                }
+            }
+
+            var from = m_WalkStepLengths[slower >= 0 ? slower : faster];
+            var to = m_WalkStepLengths[faster >= 0 ? faster : slower];
+            return Mathf.Max(0.1f, Mathf.Lerp(from.Distance, to.Distance, Mathf.InverseLerp(from.Speed, to.Speed, speed)));
         }
 
         public bool TryGetVoice(NpcStateId state, out NpcVoiceEntry voice)

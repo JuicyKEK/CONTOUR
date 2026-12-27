@@ -10,20 +10,20 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
     /// останавливается и даёт ему время (Notice); игрок смотрит на букет - обход продолжается. Не видит игрока, но услышал
     /// его - бежит на звук (GoToLastSeen). Агрессивный (погоня ещё не снята) - как стандартный обход.
     /// С точки маршрута с вероятностью NearPlayerChance идёт не к следующей по кругу, а к той, что ближе всех к игроку по
-    /// пути NavMesh, и дальше обходит маршрут от неё.
+    /// пути NavMesh, и дальше обходит маршрут от неё. Вероятность - по текущей ступени (HoleFaceEscalation).
     /// </summary>
     public class HoleFacePatrolState : NpcPatrolState
     {
         private readonly INpcPlayerCheck m_Check;
         private readonly INpcHearing m_Hearing;
-        private readonly float m_NearPlayerChance;
+        private readonly HoleFaceEscalation m_Escalation;
         private readonly NpcPathMeter m_PathMeter = new();
 
-        public HoleFacePatrolState(INpcPlayerCheck check, INpcHearing hearing, float nearPlayerChance)
+        public HoleFacePatrolState(INpcPlayerCheck check, INpcHearing hearing, HoleFaceEscalation escalation)
         {
             m_Check = check;
             m_Hearing = hearing;
-            m_NearPlayerChance = nearPlayerChance;
+            m_Escalation = escalation;
         }
 
         protected override NpcStateId? ReactToPlayer(NpcBlackboard blackboard)
@@ -43,7 +43,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
 
         protected override int SelectNextIndex(NpcBlackboard blackboard, int defaultNext)
         {
-            if (blackboard.PlayerTransform == null || Random.value >= m_NearPlayerChance)
+            if (blackboard.PlayerTransform == null || Random.value >= m_Escalation.Current.NearPlayerChance)
             {
                 return defaultNext;
             }

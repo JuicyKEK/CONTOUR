@@ -160,6 +160,17 @@ namespace Game.Scripts.NPC.Runtime.Core
             return door != null;
         }
 
+        /// <summary>
+        /// Между точками стоит дверь, которую бот не откроет (запертая; если открывать не умеет - любая закрытая).
+        /// </summary>
+        public static bool IsBlockedByDoor(NpcBlackboard blackboard, Vector3 from, Vector3 to)
+        {
+            IInteractionDoor door = null;
+            Vector3 faceNormal = default;
+            float stopDistance = float.MaxValue;
+            return CastPathSegment(blackboard, from, to, 0f, float.MaxValue, 0f, ref door, ref faceNormal, ref stopDistance);
+        }
+
         private static bool CastPathSegment(NpcBlackboard blackboard, Vector3 from, Vector3 to, float travelled, float castDistance,
             float stopGap, ref IInteractionDoor door, ref Vector3 faceNormal, ref float stopDistance)
         {

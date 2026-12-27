@@ -2,6 +2,7 @@
 using AZE.AdvancedFirstPerson;
 using Game.Scripts.NPC.Behaviours.Common.Controllers;
 using Game.Scripts.NPC.Behaviours.Fearful;
+using Game.Scripts.NPC.Behaviours.LeopardSeller.View;
 using Game.Scripts.NPC.Runtime.Controllers;
 using Game.Scripts.NPC.Runtime.Core;
 using Game.Scripts.NPC.Runtime.Data;
@@ -123,6 +124,11 @@ namespace Game.Scripts.NPC.Behaviours.LeopardSeller.Controllers
         [SerializeField] private Animator m_PlayerDummy;
 
         private NpcShelfHuntState m_Hunt;
+        private NpcShelfLane[] m_HuntLanes = Array.Empty<NpcShelfLane>();
+        // Щупальца по полкам «как осьминог»: вид на модели (SellerTentacleView), берётся с модели один раз.
+        // Вида нет или он в режиме «Клипы» - всё как было.
+        private SellerTentacleView m_TentacleView;
+        private bool m_TentacleViewLooked;
         private PlayerMovementStateMachine m_PlayerMovement;
         private bool m_IsPuttingKey;
         private bool m_IsKeyReleased;
@@ -164,6 +170,9 @@ namespace Game.Scripts.NPC.Behaviours.LeopardSeller.Controllers
         protected override void RegisterOwnStates(NpcStateMachine stateMachine, NpcBlackboard blackboard)
         {
             var lanes = m_Lanes != null ? m_Lanes.GetComponentsInChildren<NpcShelfLane>(true) : Array.Empty<NpcShelfLane>();
+            m_HuntLanes = lanes;
+            m_TentacleView = null;
+            m_TentacleViewLooked = false;
 
             if (lanes.Length == 0)
             {
@@ -174,6 +183,13 @@ namespace Game.Scripts.NPC.Behaviours.LeopardSeller.Controllers
             {
                 Debug.LogWarning($"[NPC] '{name}': у продавщицы не задан угол под потолком - охота начнётся с того места, где она стоит.", this);
             }
+
+            // Быстрая охота (заказ владельца 26.12): галочка и числа - в настройках щупалец на модели (SellerTentacleSettings), только при режиме
+            // вида «Щупальца». Выключена - всё из сцены, как было.
+            var view = m_Model != null ? m_Model.GetComponent<SellerTentacleView>() : null;
+            var fast = view != null && view.Mode == SellerTentacleView.TentacleMode.Tentacles && view.Settings != null && view.Settings.FastHunt
+                ? view.Settings
+                : null;
 
             var settings = new NpcShelfHuntState.Settings
             {
@@ -188,7 +204,7 @@ namespace Game.Scripts.NPC.Behaviours.LeopardSeller.Controllers
                 StepMax = m_StepMax,
                 PounceMaxDistance = m_PounceMaxDistance,
                 PounceMaxDrop = m_PounceMaxDrop,
-                PounceFlightSeconds = m_PounceFlightSeconds,
+                PounceFlightSeconds = fast != null ? fast.PounceFlightSeconds : m_PounceFlightSeconds,
                 PounceArcHeight = m_PounceArcHeight,
                 PounceHomingSpeed = m_PounceHomingSpeed,
                 PounceHomingMaxOffset = m_PounceHomingMaxOffset,
@@ -200,10 +216,21 @@ namespace Game.Scripts.NPC.Behaviours.LeopardSeller.Controllers
                 KillSlideMax = m_KillSlideMax,
                 KillSlideSeconds = m_KillSlideSeconds,
                 KillTurnMax = m_KillTurnMax,
-                KillForceSeconds = m_KillForceSeconds,
+                KillForceSeconds = fast != null ? fast.WaitForceSeconds : m_KillForceSeconds,
                 PlayerSpeed = PlayerRunSpeed,
                 KillStarting = ShowPlayerDummy
             };
+
+            if (fast != null)
+            {
+                settings.FastHunt = true;
+                settings.Tempo = fast.HuntTempo;
+                settings.PounceStartSeconds = fast.PounceStartSeconds;
+                settings.PounceFlightTempo = m_PounceFlightSeconds / Mathf.Max(0.05f, fast.PounceFlightSeconds);
+                settings.LandSlideSeconds = fast.LandSlideSeconds;
+                settings.LandSlideMax = fast.LandSlideMax;
+                settings.LandRestMax = fast.LandRestMax;
+            }
 
             m_Hunt = new NpcShelfHuntState(settings);
             stateMachine.Register(m_Hunt);
@@ -296,6 +323,27 @@ namespace Game.Scripts.NPC.Behaviours.LeopardSeller.Controllers
         private void LateUpdate()
         {
             TickRootSettle();
+            // Щупальца - после поправки корня: таз вид пишет в мировых координатах поверх уже выправленной модели.
+            TickTentacles();
+        }
+
+        private void TickTentacles()
+        {
+            if (!m_TentacleViewLooked && m_Hunt != null)
+            {
+                m_TentacleViewLooked = true;
+                m_TentacleView = m_Model != null ? m_Model.GetComponent<SellerTentacleView>() : null;
+
+                if (m_TentacleView != null)
+                {
+                    m_TentacleView.Init(m_Hunt, m_HuntLanes, m_Animator);
+                }
+            }
+
+            if (m_TentacleView != null)
+            {
+                m_TentacleView.LateTick(Time.deltaTime);
+            }
         }
 
         private void TickRootSettle()

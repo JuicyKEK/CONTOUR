@@ -45,9 +45,9 @@ namespace Game.Scripts.NPC.Runtime.Controllers
     /// Здесь - запуск бота, порядок кадра, команды и события. Остальное делают: что бот знает об игроке - <see cref="NpcPlayerTracker"/>,
     /// агрессию - <see cref="NpcAggression"/>, проходы (проём, перелезание, связь) - <see cref="NpcPassages"/>, позу на точке -
     /// <see cref="NpcPose"/>, осмотр по сторонам - <see cref="NpcLookAround"/>, двери - <see cref="NpcDoorActions"/>, игрока в
-    /// руках - <see cref="NpcPlayerHold"/>, бросок - <see cref="NpcGrabThrow"/>, убийство - <see cref="NpcPlayerKill"/>, возврат к
-    /// сохранению - <see cref="NpcDeathReturn"/>, звук - <see cref="NpcAudioPlayer"/>, поворот головы и рук к игроку -
-    /// <see cref="NpcBodyAimView"/>, отладку в окне сцены - <see cref="NpcGizmosView"/>.
+    /// руках - <see cref="NpcPlayerHold"/>, бросок - <see cref="NpcGrabThrow"/>, убийство - <see cref="NpcPlayerKill"/>, удар глазами
+    /// игрока - <see cref="NpcPlayerHit"/>, возврат к сохранению - <see cref="NpcDeathReturn"/>, звук - <see cref="NpcAudioPlayer"/>,
+    /// поворот головы и рук к игроку - <see cref="NpcBodyAimView"/>, отладку в окне сцены - <see cref="NpcGizmosView"/>.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(150)]
@@ -181,6 +181,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         private NpcPlayerHold m_PlayerHold;
         private NpcGrabThrow m_GrabThrow;
         private NpcPlayerKill m_PlayerKill;
+        private NpcPlayerHit m_PlayerHit;
         private NpcDeathReturn m_DeathReturn;
         private NpcAudioPlayer m_Audio;
         private NpcBodyAimView m_BodyAim;
@@ -209,6 +210,9 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         /// <summary>Игрока уже схватили (этот или другой бот) - новых атак нет.</summary>
         public bool IsPlayerCaptured => m_PlayerCapture != null && m_PlayerCapture.IsCaptured;
+
+        /// <summary>Идёт удар глазами игрока: его вид - в анимации удара (NpcTypeDefinitionSO.HitFromPlayerEyes).</summary>
+        public bool IsHittingFromPlayerEyes => m_PlayerHit != null && m_PlayerHit.IsActive;
 
         /// <summary>Галочка "Хватать сразу" (m_GrabAtOnce).</summary>
         public bool GrabAtOnce => m_GrabAtOnce;
@@ -353,7 +357,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_StateMachine.Start(m_InitialState);
         }
 
-        // Всё, что бот играет одной анимацией от начала до конца: двери, бросок, убийство.
+        // Всё, что бот играет одной анимацией от начала до конца: двери, бросок, убийство, удар глазами игрока.
         private void CreateClipActions()
         {
             var clipAction = new NpcClipAction(this, m_StateMachine, m_AnimatorDriver, m_Pose, m_Animator);
@@ -362,6 +366,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_Doors = new NpcDoorActions(this, m_Blackboard, m_StateMachine, m_Pose, clipAction);
             m_GrabThrow = new NpcGrabThrow(this, m_Blackboard, m_PlayerHold, m_Pose, clipAction, stepPlanner, m_PlayerThrow);
             m_PlayerKill = new NpcPlayerKill(this, m_Blackboard, m_PlayerHold, m_Pose, clipAction, clipPicker, m_Audio);
+            m_PlayerHit = new NpcPlayerHit(this, m_Blackboard, m_PlayerHold, clipAction, m_AnimatorDriver);
             m_DeathReturn = new NpcDeathReturn(this, m_CheckpointService);
         }
 
@@ -387,6 +392,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         private void OnDisable()
         {
             m_Audio?.StopAll();
+            // Бота убрали посреди удара - вид игрока не остаётся в его скелете.
+            m_PlayerHit?.End();
         }
 
         private void OnDestroy()
@@ -467,15 +474,24 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             }
 
             m_LookAround.Tick(deltaTime);
+            m_PlayerHit.Tick(deltaTime);
 
-            // В позе и в проёме бота ведут они сами.
-            if (m_FaceMoveDirection && !IsPosed && !m_Doorway.IsActive && !m_Climb.IsActive)
+            // В позе, в проёме и в ударе глазами игрока бота ведут они сами.
+            if (m_FaceMoveDirection && !IsPosed && !m_Doorway.IsActive && !m_Climb.IsActive && !m_PlayerHit.IsActive)
             {
                 NpcNavigation.FaceVelocity(transform, m_Agent, deltaTime);
             }
 
             m_CurrentSpeed = m_Passages.GetSpeed(deltaTime);
+
+            // Бот пододвигается к игроку под анимацию удара - это не ходьба: анимация удара не прерывается.
+            if (m_PlayerHit.IsActive)
+            {
+                m_CurrentSpeed = 0f;
+            }
+
             m_AnimatorDriver.Update(m_CurrentSpeed, m_StateMachine.CurrentStateId, m_Blackboard.IsAggressive, Anger);
+            m_Audio.UpdateFloor(transform.position, m_Blackboard.PlayerTransform);
             m_Audio.Tick(transform.position, FootstepSpeed, deltaTime);
             m_Pose.Tick(deltaTime);
             m_BodyAim.UpdateHeadLook(m_StateMachine.CurrentStateId);
@@ -561,6 +577,12 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             if (from == NpcStateId.Perform && to != NpcStateId.Perform)
             {
                 m_PlayerHold.SetClipPlaying(false);
+            }
+
+            // После удара бот стоит и ждёт (Idle) - анимация удара доигрывает; другая команда её заканчивает.
+            if (to != NpcStateId.Attack && to != NpcStateId.Idle)
+            {
+                m_PlayerHit?.End();
             }
 
             m_Audio?.OnStateChanged(to);
@@ -1153,16 +1175,28 @@ namespace Game.Scripts.NPC.Runtime.Controllers
 
         /// <summary>
         /// Бот начинает удар (атака 'Удар', вызывает состояние атаки): если отмечено m_CapturePlayerOnHit - игрок схвачен,
-        /// как при убийстве. true - игрок схвачен этим ударом.
+        /// как при убийстве; отмечено NpcTypeDefinitionSO.HitFromPlayerEyes - удар он видит, как на витрине.
+        /// true - игрок схвачен этим ударом.
         /// </summary>
         public bool TryCapturePlayerOnHit()
         {
-            return m_CapturePlayerOnHit && m_Definition.AttackKind == NpcAttackKind.Hit && m_PlayerHold.TryCaptureBeforeHit();
+            if (!m_CapturePlayerOnHit || m_Definition.AttackKind != NpcAttackKind.Hit || !m_PlayerHold.TryCaptureBeforeHit())
+            {
+                return false;
+            }
+
+            if (m_Definition.HitFromPlayerEyes)
+            {
+                m_PlayerHit.TryBegin(CurrentAnimations);
+            }
+
+            return true;
         }
 
         /// <summary>Бота перебили до удара - отпустить игрока, схваченного в начале удара.</summary>
         public void ReleaseCapturedPlayer()
         {
+            m_PlayerHit.End();
             m_PlayerHold.Release();
             LogDebug("удара не было - отпустил игрока");
         }
@@ -1291,7 +1325,11 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 m_AnimatorDriver.Bind(m_Animator);
             }
 
-            m_AnimatorDriver.TrySetTrigger(state, isMovingAction: isMovingAction);
+            // Вид игрока ещё в анимации удара - она доигрывает, эта начнётся после неё. Звук - сразу.
+            if (m_PlayerHit == null || !m_PlayerHit.TryDefer(state))
+            {
+                m_AnimatorDriver.TrySetTrigger(state, isMovingAction: isMovingAction);
+            }
 
             if (sounds != null && sounds.TryGetAction(key, out var action))
             {

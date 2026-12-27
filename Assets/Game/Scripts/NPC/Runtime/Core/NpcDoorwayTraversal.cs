@@ -16,6 +16,8 @@ namespace Game.Scripts.NPC.Runtime.Core
     {
         private const float SearchRadius = 3.5f;
         private const float MinSpeed = 0.15f;
+        // Проёмы этажей стоят точно друг над другом (этаж - около 4 м): проём не ближе этого по высоте (м) - на другом этаже.
+        private const float SameFloorHeight = 1.5f;
         private const float AlignSeconds = 0.3f;
         // Run -> doorway clip blend: the pass often starts right at the door, and a long blend keeps the run pose in the opening.
         private const float AnimatorFadeSeconds = 0.1f;
@@ -74,6 +76,13 @@ namespace Game.Scripts.NPC.Runtime.Core
             foreach (var doorway in NpcDoorway.All)
             {
                 var rel = doorway.Centre - position;
+
+                // Иначе открытая дверь этажом выше или ниже провела бы бота сквозь запертую на его этаже.
+                if (Mathf.Abs(rel.y) >= SameFloorHeight)
+                {
+                    continue;
+                }
+
                 rel.y = 0f;
 
                 if (rel.sqrMagnitude > SearchRadius * SearchRadius || !doorway.IsPassable)
@@ -268,7 +277,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             foreach (var other in NpcDoorway.All)
             {
-                if (other == m_Doorway || Mathf.Abs(other.Centre.y - centre.y) >= 1.5f)
+                if (other == m_Doorway || Mathf.Abs(other.Centre.y - centre.y) >= SameFloorHeight)
                 {
                     continue;
                 }

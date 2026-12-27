@@ -10,6 +10,7 @@ namespace Game.Scripts.NPC.Runtime.States
     ///  - Удар: через AttackHitDelay (замах) удар попадает, если игрок всё ещё рядом; отбежал - промах, погоня дальше.
     ///    После удара бот по AfterHit стоит и ждёт команды, возвращается к спокойному поведению или гонится дальше.
     ///    С галочкой бота "схватить перед ударом" игрок схвачен с начала замаха, как при убийстве, и удар попадает.
+    ///    С галочкой типа "удар глазами игрока" схваченный игрок видит удар, как на витрине (NpcPlayerHit).
     /// </summary>
     public class NpcAttackState : NpcState
     {
@@ -55,7 +56,8 @@ namespace Game.Scripts.NPC.Runtime.States
 
             m_Time += deltaTime;
 
-            if (blackboard.PlayerTransform != null && !m_IsLanded)
+            // Удар глазами игрока: бота к игроку уже повернул сам удар, а вид игрока - в скелете бота.
+            if (blackboard.PlayerTransform != null && !m_IsLanded && !blackboard.Controller.IsHittingFromPlayerEyes)
             {
                 NpcNavigation.FaceTowards(blackboard.Self, blackboard.PlayerTransform.position, FaceDegreesPerSecond, deltaTime);
             }

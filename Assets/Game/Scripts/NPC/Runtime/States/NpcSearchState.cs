@@ -12,8 +12,10 @@ namespace Game.Scripts.NPC.Runtime.States
     ///     зоне (её триггерам InfectionZoneAreaTrigger или NpcSearchArea бота) ZoneSearchDuration секунд
     ///     (0 - пока не найдёт); иначе - возвращается к спокойному поведению (мимик - к своей роли,
     ///     монстр - к обходу).
-    /// Увидел игрока (и агрессивен) - снова погоня. Двери: незапертые открывает (если умеет), от запертых
-    /// отворачивает к другой точке.
+    /// Увидел игрока (и агрессивен) - останавливается лицом к нему и даёт ему SearchNoticeSeconds секунд спрятаться
+    /// (отсчёт - с момента, как заметил, и не продлевается). Время вышло: видит игрока - снова погоня, не видит - ищет
+    /// дальше, вокруг места, где видел его последним. Двери: незапертые открывает (если умеет), от запертых отворачивает к
+    /// другой точке.
     /// </summary>
     public class NpcSearchState : NpcState
     {
@@ -27,6 +29,8 @@ namespace Game.Scripts.NPC.Runtime.States
         }
 
         private const float RepickAfterBlockDelay = 0.3f;
+        private const float NoticeFaceDegreesPerSecond = 240f;
+        private const string NoticeKey = "Notice";
 
         private readonly List<Collider> m_ZoneAreas = new();
         private readonly NpcLockedDoorAttempts m_DoorAttempts = new();
@@ -38,6 +42,8 @@ namespace Game.Scripts.NPC.Runtime.States
         private bool m_IsLookingAround;
         private float m_StuckTimer;
         private Vector3 m_StuckCheckPosition;
+        private bool m_IsNoticing;
+        private float m_NoticeTimer;
 
         public override NpcStateId Id => NpcStateId.Search;
 
@@ -45,17 +51,15 @@ namespace Game.Scripts.NPC.Runtime.States
         {
             NpcNavigation.SetSpeed(blackboard.Agent, blackboard.Definition.SearchSpeed);
             NpcNavigation.SetStopped(blackboard.Agent, false);
-            m_Phase = Phase.Local;
-            m_PhaseTime = 0f;
-            m_IsLookingAround = false;
-            m_StuckTimer = 0f;
-            m_StuckCheckPosition = blackboard.Self.position;
-            m_RepickAfterBlockTimer = -1f;
-            m_DoorAttempts.Reset();
+            m_IsNoticing = false;
             blackboard.Controller.PlayAnimationSound("Search");
-            PickNextPoint(blackboard);
+            StartLocalSearch(blackboard);
         }
 
+        /// <summary>
+        /// Что бот делает, увидев игрока. Погоня (Chase) начинается не сразу, а через SearchNoticeSeconds секунд, если он
+        /// всё ещё видит игрока; другое состояние - сразу.
+        /// </summary>
         protected virtual NpcStateId? ReactToPlayer(NpcBlackboard blackboard)
         {
             if ((blackboard.IsAggressive || blackboard.IsHunting) && blackboard.CanSeePlayer)
@@ -78,6 +82,11 @@ namespace Game.Scripts.NPC.Runtime.States
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
         {
+            if (m_IsNoticing)
+            {
+                return TickNotice(blackboard, deltaTime);
+            }
+
             if (blackboard.ChaseReentrySuppressTimer > 0f)
             {
                 blackboard.ChaseReentrySuppressTimer -= deltaTime;
@@ -85,6 +94,12 @@ namespace Game.Scripts.NPC.Runtime.States
             else
             {
                 var reaction = ReactToPlayer(blackboard);
+
+                if (reaction == NpcStateId.Chase && blackboard.Definition.SearchNoticeSeconds > 0f)
+                {
+                    StartNotice(blackboard);
+                    return null;
+                }
 
                 if (reaction.HasValue)
                 {
@@ -172,6 +187,54 @@ namespace Game.Scripts.NPC.Runtime.States
         public override void Exit(NpcBlackboard blackboard)
         {
             NpcNavigation.SetStopped(blackboard.Agent, false);
+        }
+
+        private void StartNotice(NpcBlackboard blackboard)
+        {
+            m_IsNoticing = true;
+            m_NoticeTimer = blackboard.Definition.SearchNoticeSeconds;
+            NpcNavigation.Halt(blackboard.Agent);
+            // Ключа нет в профилях бота - он просто стоит.
+            blackboard.Controller.PlayAnimationSound(NoticeKey);
+            blackboard.Controller.LogDebug($"заметил игрока в поиске - ждёт {m_NoticeTimer:0.#} с");
+        }
+
+        private NpcStateId? TickNotice(NpcBlackboard blackboard, float deltaTime)
+        {
+            // Пока бот видит игрока, это место - сам игрок.
+            NpcNavigation.FaceTowards(blackboard.Self, blackboard.LastKnownPlayerPosition, NoticeFaceDegreesPerSecond, deltaTime);
+            m_NoticeTimer -= deltaTime;
+
+            if (m_NoticeTimer > 0f)
+            {
+                return null;
+            }
+
+            m_IsNoticing = false;
+            var reaction = ReactToPlayer(blackboard);
+
+            if (reaction.HasValue)
+            {
+                return reaction;
+            }
+
+            blackboard.Controller.LogDebug("игрок спрятался - ищет там, где видел его последним");
+            blackboard.SearchCenter = blackboard.LastKnownPlayerPosition;
+            StartLocalSearch(blackboard);
+            return null;
+        }
+
+        // Поиск вокруг SearchCenter с начала.
+        private void StartLocalSearch(NpcBlackboard blackboard)
+        {
+            m_Phase = Phase.Local;
+            m_PhaseTime = 0f;
+            m_IsLookingAround = false;
+            m_StuckTimer = 0f;
+            m_StuckCheckPosition = blackboard.Self.position;
+            m_RepickAfterBlockTimer = -1f;
+            m_DoorAttempts.Reset();
+            PickNextPoint(blackboard);
         }
 
         private NpcStateId? UpdatePhase(NpcBlackboard blackboard)

@@ -106,6 +106,7 @@ MonoBehaviour:
   m_RunSpeedThreshold: 2.5
   m_WalkStepDistance: 0.91
   m_RunStepDistance: 1.69
+  m_WalkStepLengths: []
   m_StepVolume: 0.6
   m_Voices:
   - State: 3
@@ -125,9 +126,9 @@ MonoBehaviour:
     - {fileID: 8300000, guid: 52ffb604f6694d549a1e54b84c94283a, type: 3}
     - {fileID: 8300000, guid: becfc84369ff47e4e9f2be29b954620b, type: 3}
     Loop: 0
-    MinInterval: 2
-    MaxInterval: 5
-    Volume: 0.45
+    MinInterval: 1.2
+    MaxInterval: 3
+    Volume: 0.6
   - State: 9
     Clips:
     - {fileID: 8300000, guid: d7fbfa6ea3eda0541bb32b2e19f946b0, type: 3}
@@ -148,5 +149,22 @@ MonoBehaviour:
     MinInterval: 1.2
     MaxInterval: 3.5
     Volume: 0.65
+  - State: 2
+    Clips:
+    - {fileID: 8300000, guid: 17bae49b11add4a4fa38bcb5095fd861, type: 3}
+    - {fileID: 8300000, guid: 71f081a431a90f64c85cf747a2293629, type: 3}
+    - {fileID: 8300000, guid: 52ffb604f6694d549a1e54b84c94283a, type: 3}
+    - {fileID: 8300000, guid: becfc84369ff47e4e9f2be29b954620b, type: 3}
+    - {fileID: 8300000, guid: 6e9f6cb72928c9346bd1ae8af44c7480, type: 3}
+    - {fileID: 8300000, guid: cf66f56a12108f0428a61ae60b0d1e87, type: 3}
+    - {fileID: 8300000, guid: f8c306d86a290bd409bda34d458aab68, type: 3}
+    - {fileID: 8300000, guid: 2dd6dea4081b96d4194f4bec26c598c1, type: 3}
+    Loop: 0
+    MinInterval: 1
+    MaxInterval: 2.5
+    Volume: 0.6
   m_MinDistance: 1
   m_MaxDistance: 18
+  m_FloorHearing:
+    m_FloorHeight: 3.96
+    m_NextFloorDistance: 9

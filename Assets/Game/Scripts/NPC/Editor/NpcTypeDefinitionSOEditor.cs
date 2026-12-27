@@ -114,6 +114,12 @@ namespace Game.Scripts.NPC.Editor
                 if (attackKind == NpcAttackKind.Hit)
                 {
                     Field("m_AfterHit", "После удара");
+                    var hitFromEyes = Field("m_HitFromPlayerEyes", "Удар глазами игрока (как на витрине)");
+
+                    if (hitFromEyes.boolValue)
+                    {
+                        Field("m_HitViewBlendDuration", "Вид переезжает в удар за, с");
+                    }
                 }
             }
 
@@ -129,6 +135,7 @@ namespace Game.Scripts.NPC.Editor
                 Field("m_LocalSearchDuration", "Сколько ищет вокруг, с");
                 Field("m_SearchLookAroundMin", "Осматривается на точке от, с");
                 Field("m_SearchLookAroundMax", "Осматривается на точке до, с");
+                Field("m_SearchNoticeSeconds", "Увидел игрока - ждёт перед погоней, с (0 - сразу)");
                 var zoneLevel = Field("m_ZoneSearchInfectionLevel", "Ищет по всей зоне с заражения");
 
                 if (zoneLevel.floatValue <= 100f)

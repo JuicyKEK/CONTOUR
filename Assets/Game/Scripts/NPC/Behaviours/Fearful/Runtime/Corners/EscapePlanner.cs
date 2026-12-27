@@ -10,6 +10,10 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public INpcCorner Corner;
         public Vector3 Target;
         public Vector3? Via;
+
+        /// <summary>Проскакивает мимо игрока: насколько близко (м). 0 - обычный путь.</summary>
+        public float SlipRadius;
+
         public Vector3 Next => Via ?? Target;
     }
 
@@ -27,6 +31,10 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         }
 
         private const float PlayerRunSpeed = 5f;
+        // За столько попыток просвет, в который монстр проскакивает мимо игрока, сужается до Slip Radius.
+        private const int SlipSteps = 2;
+        // Точка сбоку от игрока - на столько (м) дальше просвета: по дороге к ней путь проходит чуть ближе.
+        private const float SlipMargin = 0.25f;
         private readonly FearfulSettings m_Settings;
         private readonly EscapePointFinder m_OpenSpace;
         private readonly List<Passage> m_Passages = new();
@@ -116,25 +124,65 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             return TryExit(query, area, out _);
         }
 
+        /// <summary>
+        /// Выходы свободны, но за спиной у игрока: проскочить мимо него там, где просвет шире.
+        /// </summary>
+        public bool TrySlip(CornerQuery query, out EscapeRoute route)
+        {
+            route = default;
+            var area = query.CurrentArea;
+
+            for (int i = 1; i <= SlipSteps; i++)
+            {
+                query.HoldRadius = Mathf.Lerp(m_Settings.MinPassRadius, m_Settings.SlipRadius, i / (float)SlipSteps);
+                bool isFound;
+
+                if (area != null)
+                {
+                    FindPassages(query, query.Self.position);
+                    isFound = TryExit(query, area, out route);
+                }
+                else
+                {
+                    isFound = TryFind(query, out route);
+                }
+
+                if (isFound)
+                {
+                    route.SlipRadius = query.HoldRadius;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        // Первый выход, у которого нет игрока. Все рядом с ним - любой из них.
         private bool TryExit(CornerQuery query, FearfulEscapeArea area, out EscapeRoute exit)
         {
             exit = default;
+            bool isFound = false;
             var space = m_Settings.RouteSpace;
             foreach (var local in area.Exits)
             {
                 var point = space.TransformPoint(new Vector3(local.x, 0f, local.y));
                 if (!NavMesh.SamplePosition(point, out var hit, 0.45f, query.Filter) ||
                     area.LocalBounds.Contains(space.InverseTransformPoint(hit.position)) ||
-                    !TryRoute(query, hit.position, out var via, out _, out _))
+                    !TryRoute(query, hit.position, out var via, out _, out bool tight) || (tight && isFound))
                 {
                     continue;
                 }
 
                 exit = new EscapeRoute { Target = hit.position, Via = via };
-                return true;
+                isFound = true;
+
+                if (!tight)
+                {
+                    break;
+                }
             }
 
-            return false;
+            return isFound;
         }
 
         // В узком углу прямой путь к позе может проходить через игрока.
@@ -195,13 +243,22 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             if (offset.sqrMagnitude > 0.01f && offset.sqrMagnitude < 64f)
             {
                 var side = Vector3.Cross(Vector3.up, offset.normalized);
-                for (int sign = -1; sign <= 1; sign += 2)
+                AddSides(query, origin, side * m_Settings.PassRadius);
+
+                if (query.HoldRadius < m_Settings.MinPassRadius)
                 {
-                    var point = query.PlayerPosition + side * (sign * m_Settings.PassRadius);
-                    if (NavMesh.SamplePosition(point, out var hit, 0.8f, query.Filter))
-                    {
-                        AddPassage(query, origin, hit.position);
-                    }
+                    AddSides(query, origin, side * (query.HoldRadius + SlipMargin));
+                }
+            }
+        }
+
+        private void AddSides(CornerQuery query, Vector3 origin, Vector3 side)
+        {
+            for (int sign = -1; sign <= 1; sign += 2)
+            {
+                if (NavMesh.SamplePosition(query.PlayerPosition + side * sign, out var hit, 0.8f, query.Filter))
+                {
+                    AddPassage(query, origin, hit.position);
                 }
             }
         }

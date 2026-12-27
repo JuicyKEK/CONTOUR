@@ -22,7 +22,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
         public INpcCorner Exclude;
         public FearfulSettings Settings;
+        public EscapePassages Passages;
         public bool FirstRun;
+
+        /// <summary>Путь ближе этого к игроку (м, без стены между ними) закрыт.</summary>
+        public float HoldRadius;
 
         public FearfulEscapeArea CurrentArea
         {
@@ -151,6 +155,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 return false;
             }
 
+            if (query.Passages.IsPathBlocked(s_Corners, count))
+            {
+                return false;
+            }
+
             for (int i = 1; i < count; i++)
             {
                 Vector3 a = s_Corners[i - 1], b = s_Corners[i];
@@ -162,7 +171,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
                 float distance = DistanceToSegment(query.PlayerPosition, a, b, out float along);
                 // Если игрок уже рядом, разрешаем начать движение от него.
-                if (distance >= query.Settings.PassRadius || (first && i == 1 && along <= 0.001f))
+                if (distance >= Mathf.Max(query.Settings.PassRadius, query.HoldRadius) || (first && i == 1 && along <= 0.001f))
                 {
                     continue;
                 }
@@ -173,7 +182,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                     continue;
                 }
 
-                if (distance < query.Settings.MinPassRadius)
+                if (distance < query.HoldRadius)
                 {
                     return false;
                 }

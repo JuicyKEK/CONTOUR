@@ -27,6 +27,7 @@ MonoBehaviour:
   - rid: 272131855289679972
   - rid: 272131855289679973
   - rid: 272131855289680009
+  - rid: 272131855289680010
   m_Edges:
   - m_FromNodeId: 41432520-3bf9-4c80-901a-bf60e53cef51
     m_FromPortId: out
@@ -42,6 +43,10 @@ MonoBehaviour:
     m_ToPortId: in
   - m_FromNodeId: ca8f1e93-6c1e-4f2c-a99e-893d6de26f7a
     m_FromPortId: 19b75f60-16a3-43c7-ab18-4e6172e917b7
+    m_ToNodeId: 6d0f7c52-3b1e-4a86-9f27-5c8e14b7a390
+    m_ToPortId: in
+  - m_FromNodeId: 6d0f7c52-3b1e-4a86-9f27-5c8e14b7a390
+    m_FromPortId: e2a94d17-80c6-4f3b-b5d1-7a3f62c9084e
     m_ToNodeId: 8561818b-8e57-4faa-8a62-c26271c9e265
     m_ToPortId: in
   - m_FromNodeId: 8561818b-8e57-4faa-8a62-c26271c9e265
@@ -145,6 +150,7 @@ MonoBehaviour:
         - rid: 272131855289679988
         - rid: 272131855289679989
         - rid: 272131855289679990
+        - rid: 272131855289680011
         m_Branches:
         - m_Id: 19b75f60-16a3-43c7-ab18-4e6172e917b7
           m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
@@ -408,3 +414,38 @@ MonoBehaviour:
         m_Position: {x: 4757, y: 673}
         m_OutcomeKey: 
         m_OnCompleteActions: []
+    - rid: 272131855289680010
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 6d0f7c52-3b1e-4a86-9f27-5c8e14b7a390
+        m_NodeName: "2.2.1 \u0421\u0435\u0439\u0432: \u0434\u0432\u0435\u0440\u044C \u0432\u044B\u0431\u0438\u0442\u0430"
+        m_Position: {x: 1680, y: -360}
+        m_Actions:
+        - rid: 272131855289680012
+        - rid: 272131855289680013
+        - rid: 272131855289680014
+        - rid: 272131855289680015
+        m_Branches:
+        - m_Id: e2a94d17-80c6-4f3b-b5d1-7a3f62c9084e
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 272131855289680011
+      type: {class: WaitSeconds, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Seconds: 1.5
+    - rid: 272131855289680012
+      type: {class: SetPlayerCheckpoint, ns: Game.Scripts.LocationScene.Story, asm: Assembly-CSharp}
+      data:
+        m_CheckpointId: Transition_1_2/Floor6_RedDoor
+    - rid: 272131855289680013
+      type: {class: SaveGame, ns: Game.Scripts.Utilities.Save.Story, asm: Assembly-CSharp}
+      data: 
+    - rid: 272131855289680014
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/Monster/Spawn
+    - rid: 272131855289680015
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/PipeHead/Chew
