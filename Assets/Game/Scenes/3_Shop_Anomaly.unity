@@ -8233,6 +8233,8 @@ MonoBehaviour:
   m_InspectSeconds: 7
   m_InspectKey: Inspect
   m_LoseAfterSeconds: 30
+  m_ChaseLookSeconds: 0.6
+  m_ChaseHiddenSeconds: 0.25
   m_MemorySeconds: 1.5
   m_LookAroundSeconds: 5
   m_LookAroundAngle: 60
@@ -8244,16 +8246,19 @@ MonoBehaviour:
   m_SuspicionMinScale: 0.7
   m_SuspicionDecaySeconds: 50
   m_HearingMaxHeight: 2
-  m_NearPlayerChance: 0.5
+  m_ProwlSettings:
+    NearDistance: 7
+    NearShare: 0.8
+    SightSeconds: 15
+    VisitSeconds: 60
+    Spread: 0.2
   m_BouquetAwaySeconds: 0.5
   m_Stages:
   - WindowScale: 0.93
     ApproachSpeed: 0.45
-    NearPlayerChance: 0.6
     ChaseSpeed: 4.5
   - WindowScale: 0.87
     ApproachSpeed: 0.55
-    NearPlayerChance: 0.7
     ChaseSpeed: 4.7
   m_LeaveRadius: 12
 --- !u!136 &470645734
