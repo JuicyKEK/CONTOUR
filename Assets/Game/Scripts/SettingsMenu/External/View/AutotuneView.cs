@@ -16,7 +16,7 @@ namespace Game.Scripts.SettingsMenu.View
         [SerializeField] private TMP_Text m_Result;
 
         [Header("Во время замера")]
-        [Tooltip("Закрывает всё окно, чтобы настройки не меняли посреди замера.")]
+        [Tooltip("Закрывает всё окно, чтобы настройки не меняли посреди замера. Само окно закрывает место замера.")]
         [SerializeField] private GameObject m_ProgressRoot;
         [SerializeField] private TMP_Text m_ProgressText;
         [SerializeField] private Image m_ProgressBar;
@@ -31,7 +31,7 @@ namespace Game.Scripts.SettingsMenu.View
             m_CancelButton.onClick.AddListener(viewModel.Cancel);
 
             viewModel.IsRunning
-                .Subscribe(isRunning => m_ProgressRoot.SetActive(isRunning))
+                .Subscribe(ShowRunning)
                 .AddTo(m_Disposables);
 
             viewModel.Progress
@@ -41,6 +41,23 @@ namespace Game.Scripts.SettingsMenu.View
             viewModel.Status
                 .Subscribe(ShowStatus)
                 .AddTo(m_Disposables);
+        }
+
+        private void ShowRunning(bool isRunning)
+        {
+            bool wasRunning = m_ProgressRoot.activeSelf;
+            m_ProgressRoot.SetActive(isRunning);
+
+            // С клавиатуры или геймпада под заставкой можно было бы дойти до "Назад", закрыть окно и увидеть место замера.
+            // Поэтому выбрана "Отмена": навигация у неё выключена, с неё не уйти.
+            if (isRunning)
+            {
+                m_CancelButton.Select();
+            }
+            else if (wasRunning)
+            {
+                m_RunButton.Select();
+            }
         }
 
         private void ShowStatus(string status)

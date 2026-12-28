@@ -22,6 +22,10 @@ namespace Game.Scripts.NPC.Runtime.Core
     /// Между состояниями может быть промежуточная анимация (профиль бота, TransitionClips: встаёт из-за стола, садится):
     /// сначала играет она, потом само состояние. Новая команда или движение бота её прерывает. Аниматор только что
     /// включился (начало сцены, загрузка) - первое действие без неё: бот сразу сидит за столом, а не садится.
+    /// Тело в ней стоит (HoldsBody) - бот не идёт, пока она не доиграет: IsHoldingBody, держит его NpcBodyHold.
+    ///
+    /// Заданы состояния ходьбы (профиль бота, WalkStates) - стоящий бот трогается, когда переход в такое состояние прошёл
+    /// наполовину (тоже IsHoldingBody), пойдя, из него не возвращается, а Speed не падает на развороте.
     ///
     /// Задана скорость клипа бега (профиль бота, RunClipSpeed) - каждый кадр выставляется и RunSpeedMultiplier =
     /// скорость / (скорость клипа × масштаб модели): в контроллере он - множитель скорости состояния бега, ноги не скользят.
@@ -42,8 +46,11 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         private const float StateFadeSeconds = 0.25f;
         private const float MovingSpeed = 0.1f;
+        // Какую долю перехода в ходьбу бот ещё стоит: дальше шаг уже виден.
+        private const float WalkHoldFade = 0.5f;
 
         private readonly Dictionary<int, AnimatorControllerParameterType> m_Parameters = new();
+        private readonly HashSet<int> m_WalkStates = new();
         private Animator m_Animator;
         private RuntimeAnimatorController m_BoundController;
         private int m_ReturnStateHash; // куда вернуться, когда бот пойдёт после действия-состояния (0 - некуда)
@@ -62,6 +69,7 @@ namespace Game.Scripts.NPC.Runtime.Core
         private float m_NextStateOffset;
         private float m_NextStateFade;
         private bool m_IsJustStarted = true; // аниматор включился, бот ещё не ходил и ничего не играл
+        private float m_BodyHoldTime; // столько секунд тело ещё стоит
 
         /// <summary>Началась промежуточная анимация (имя её состояния) - у неё может быть свой звук.</summary>
         public event Action<string> TransitionStarted;
@@ -70,6 +78,9 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         /// <summary>Сколько секунд ещё идёт промежуточная анимация до состояния, в которое бот переходит (0 - он уже в нём).</summary>
         public float SecondsToNextState => m_NextStateHash != 0 ? m_NextStateTime : 0f;
+
+        /// <summary>Анимация сейчас стоит на месте - тело не должно ехать.</summary>
+        public bool IsHoldingBody => m_BodyHoldTime > 0f;
 
         public void Bind(Animator animator)
         {
@@ -89,6 +100,7 @@ namespace Game.Scripts.NPC.Runtime.Core
         public void Restart()
         {
             m_NextStateHash = 0;
+            m_BodyHoldTime = 0f;
             m_IsJustStarted = true;
         }
 
@@ -108,8 +120,31 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_RunClipSpeed = Mathf.Max(0f, clipSpeed);
         }
 
-        public void Update(float speed, NpcStateId state, bool isAggressive, float anger)
+        /// <summary>
+        /// Состояния ходьбы из профиля бота. Нет - бот трогается сразу, а аниматор следует за его скоростью.
+        /// </summary>
+        public void SetWalkStates(IReadOnlyList<string> states)
         {
+            m_WalkStates.Clear();
+
+            if (states == null)
+            {
+                return;
+            }
+
+            foreach (string state in states)
+            {
+                m_WalkStates.Add(Animator.StringToHash(state));
+            }
+        }
+
+        /// <param name="speed">С какой скоростью бот движется, м/с.</param>
+        /// <param name="desiredSpeed">С какой он хочет двигаться: на развороте и на разгоне его скорость меньше.</param>
+        public void Update(float speed, float desiredSpeed, NpcStateId state, bool isAggressive, float anger)
+        {
+            // Первым делом: что бы ни было с аниматором, тело не стоит дольше положенного.
+            m_BodyHoldTime = Mathf.Max(0f, m_BodyHoldTime - Time.deltaTime);
+
             if (!EnsureParameters())
             {
                 return;
@@ -121,9 +156,17 @@ namespace Game.Scripts.NPC.Runtime.Core
                 {
                     m_HasStoppedSinceAction = true;
                 }
-                else if (m_HasStoppedSinceAction && !m_IsMovingAction)
+                else if (m_HasStoppedSinceAction && !m_IsMovingAction && !IsHoldingBody)
                 {
-                    m_Animator.CrossFadeInFixedTime(m_ReturnStateHash != 0 ? m_ReturnStateHash : m_NextStateHash, StateFadeSeconds, 0);
+                    int returnHash = m_ReturnStateHash != 0 ? m_ReturnStateHash : m_NextStateHash;
+                    m_Animator.CrossFadeInFixedTime(returnHash, StateFadeSeconds, 0);
+
+                    // Стоял и пошёл - трогается, когда шаг виден.
+                    if (!m_IsMoving && m_WalkStates.Contains(returnHash))
+                    {
+                        m_BodyHoldTime = StateFadeSeconds * WalkHoldFade;
+                    }
+
                     m_ReturnStateHash = 0;
                     m_NextStateHash = 0;
                 }
@@ -137,7 +180,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             UpdateNextState();
-            SetFloat(s_SpeedHash, speed);
+            SetFloat(s_SpeedHash, m_WalkStates.Count > 0 ? Mathf.Max(speed, desiredSpeed) : speed);
             SetInt(s_StateHash, (int)state);
             SetBool(s_AggressiveHash, isAggressive);
             SetFloat(s_AngerHash, anger);
@@ -200,6 +243,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             m_ReturnStateHash = 0;
             m_NextStateHash = 0;
+            m_BodyHoldTime = 0f;
             m_IsMovingAction = false;
             m_IsJustStarted = false;
             m_Animator.SetTrigger(hash);
@@ -242,6 +286,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             m_ReturnStateHash = 0;
             m_NextStateHash = 0;
+            m_BodyHoldTime = 0f;
             m_IsMovingAction = false;
             m_IsJustStarted = false;
             m_Animator.Play(hash, 0, 0f);
@@ -292,6 +337,16 @@ namespace Game.Scripts.NPC.Runtime.Core
                 m_ReturnStateHash = 0;
             }
 
+            bool isWalk = m_WalkStates.Contains(stateHash);
+
+            // Пойдёт он уже в ходьбе: возвращаться из неё некуда.
+            if (isWalk)
+            {
+                m_ReturnStateHash = 0;
+            }
+
+            // Стоит или ещё стоял бы - трогается, когда шаг виден.
+            m_BodyHoldTime = isWalk && (!m_IsMoving || IsHoldingBody) ? fadeSeconds * WalkHoldFade : 0f;
             m_NextStateHash = 0;
 
             string transitionState = null;
@@ -302,6 +357,7 @@ namespace Game.Scripts.NPC.Runtime.Core
                 m_NextStateTime = clip.Duration;
                 m_NextStateOffset = fixedTimeOffset;
                 m_NextStateFade = fadeSeconds;
+                m_BodyHoldTime = clip.HoldsBody ? clip.Duration + fadeSeconds * WalkHoldFade : 0f;
                 transitionState = clip.AnimatorState;
                 stateHash = Animator.StringToHash(transitionState);
                 fixedTimeOffset = 0f;

@@ -2,23 +2,37 @@ namespace Game.Scripts.SettingsMenu.Core
 {
     public readonly struct AutotuneProgress
     {
-        public AutotuneProgress(string title, int step, int stepCount)
+        /// <summary>
+        /// Какую часть полосы хода занимает загрузка места замера.
+        /// </summary>
+        private const float LoadingShare = 0.5f;
+
+        private AutotuneProgress(string title, float value)
         {
             Title = title;
-            Step = step;
-            StepCount = stepCount;
+            Value = value;
         }
 
         /// <summary>
-        /// Что меряется сейчас.
+        /// Что меряется сейчас. Null - место замера ещё загружается.
         /// </summary>
         public string Title { get; }
 
-        public int Step { get; }
-
         /// <summary>
-        /// Сколько шагов будет, если не подойдёт ни один набор, кроме последнего.
+        /// Сколько сделано, от 0 до 1. Считается, что не подойдёт ни один набор, кроме последнего.
         /// </summary>
-        public int StepCount { get; }
+        public float Value { get; }
+
+        /// <param name="loaded">Ход загрузки, от 0 до 1.</param>
+        public static AutotuneProgress CreateLoading(float loaded)
+        {
+            return new AutotuneProgress(null, loaded * LoadingShare);
+        }
+
+        /// <param name="measuredCount">Сколько наборов уже измерено.</param>
+        public static AutotuneProgress CreateMeasuring(string title, int measuredCount, int candidateCount)
+        {
+            return new AutotuneProgress(title, LoadingShare + (1f - LoadingShare) * measuredCount / candidateCount);
+        }
     }
 }

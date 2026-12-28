@@ -19,6 +19,9 @@ namespace Game.Scripts.NPC.Runtime.States
     /// "стучит" (Knock) и ждёт, периодически повторяя, пока дверь не откроют.
     /// Мирные боты не реагируют на игрока; агрессивные при виде игрока уходят в Chase.
     ///
+    /// Наследник на зацикленном маршруте может сам выбирать, куда идти дальше (SelectNext): к любой его точке или в место на
+    /// полу вне маршрута (там бот ничего не делает), - и передумать по пути (SelectAgain).
+    ///
     /// Если маршрут НЕ зациклен (NpcPatrolRoute.Loop == false) - по достижении
     /// последней точки бот один раз сообщает об этом (NpcController.RaisePatrolRouteCompleted)
     /// и останавливается, больше не пытаясь двигаться дальше по маршруту.
@@ -38,11 +41,15 @@ namespace Game.Scripts.NPC.Runtime.States
 
         private bool m_HasRaisedRouteCompleted;
         private bool m_IsDwelling;
+        private bool m_IsOffRoute; // идёт в место вне маршрута
         private float m_DwellTimer;
         private float m_RerouteTimer = -1f;
         private float m_UnreachableRetryTimer = -1f;
         private bool m_IsCheckingReachability;
         private int m_SkippedPoints;
+
+        /// <summary>Бот стоит на точке маршрута с её действием.</summary>
+        protected bool IsDwelling => m_IsDwelling;
 
         public override void Enter(NpcBlackboard blackboard)
         {
@@ -66,7 +73,17 @@ namespace Game.Scripts.NPC.Runtime.States
                 blackboard.CurrentPatrolIndex = 0;
             }
 
-            MoveToCurrentPoint(blackboard);
+            var route = blackboard.PatrolRoute;
+
+            if (route != null && route.Loop && route.Points.Count > 0)
+            {
+                MoveTo(blackboard, SelectNext(blackboard, blackboard.CurrentPatrolIndex));
+            }
+            else
+            {
+                MoveToCurrentPoint(blackboard);
+            }
+
             blackboard.Controller.PlayAnimationSound("Patrol");
         }
 
@@ -87,12 +104,23 @@ namespace Game.Scripts.NPC.Runtime.States
         }
 
         /// <summary>
-        /// Куда идти с текущей точки зацикленного маршрута: индекс точки, дальше обход идёт от неё. defaultNext - следующая по
-        /// кругу. Незацикленный маршрут всегда проходится по порядку.
+        /// Куда идти дальше на зацикленном маршруте. defaultNext - точка, к которой бот пошёл бы сам: следующая по кругу, а в
+        /// начале обхода - та, с которой он начинается. Незацикленный маршрут всегда проходится по порядку.
         /// </summary>
-        protected virtual int SelectNextIndex(NpcBlackboard blackboard, int defaultNext)
+        protected virtual NpcPatrolTarget SelectNext(NpcBlackboard blackboard, int defaultNext)
         {
-            return defaultNext;
+            return NpcPatrolTarget.RoutePoint(defaultNext);
+        }
+
+        /// <summary>
+        /// Идти, куда бот шёл, больше незачем - выбрать снова, с того места, где он сейчас. Только зацикленный маршрут.
+        /// </summary>
+        protected void SelectAgain(NpcBlackboard blackboard)
+        {
+            if (blackboard.PatrolRoute != null && blackboard.PatrolRoute.Loop)
+            {
+                MoveToNextPoint(blackboard, false);
+            }
         }
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
@@ -156,12 +184,21 @@ namespace Game.Scripts.NPC.Runtime.States
                 return null;
             }
 
-            if (HandleDoor(blackboard, currentPoint, deltaTime))
+            if (HandleDoor(blackboard, m_IsOffRoute ? default : currentPoint, deltaTime))
             {
                 return null;
             }
 
-            if (NpcNavigation.HasArrived(blackboard.Agent))
+            if (!NpcNavigation.HasArrived(blackboard.Agent))
+            {
+                return null;
+            }
+
+            if (m_IsOffRoute)
+            {
+                MoveToNextPoint(blackboard, false);
+            }
+            else
             {
                 OnArrived(blackboard);
             }
@@ -409,20 +446,16 @@ namespace Game.Scripts.NPC.Runtime.States
                 }
             }
 
-            if (route.Loop)
-            {
-                nextIndex = SelectNextIndex(blackboard, nextIndex);
-            }
+            var target = route.Loop ? SelectNext(blackboard, nextIndex) : NpcPatrolTarget.RoutePoint(nextIndex);
 
             // Следующая точка - другое место: если бот стоял в позе (в ванне, на стуле), сначала вернуть его на NavMesh.
-            if (route.Points[nextIndex].Point != route.Points[blackboard.CurrentPatrolIndex].Point)
+            if (!target.IsRoutePoint || route.Points[target.Index].Point != route.Points[blackboard.CurrentPatrolIndex].Point)
             {
                 blackboard.Controller.ClearPose();
             }
 
-            blackboard.CurrentPatrolIndex = nextIndex;
             NpcNavigation.SetStopped(blackboard.Agent, false);
-            MoveToCurrentPoint(blackboard);
+            MoveTo(blackboard, target);
 
             // После действия на точке - снова походка (а не застывшая анимация действия).
             if (isAfterAction)
@@ -431,8 +464,23 @@ namespace Game.Scripts.NPC.Runtime.States
             }
         }
 
+        private void MoveTo(NpcBlackboard blackboard, NpcPatrolTarget target)
+        {
+            if (target.IsRoutePoint)
+            {
+                blackboard.CurrentPatrolIndex = target.Index;
+                MoveToCurrentPoint(blackboard);
+                return;
+            }
+
+            m_IsOffRoute = true;
+            m_IsCheckingReachability = false;
+            NpcNavigation.TrySetDestination(blackboard.Agent, target.Place);
+        }
+
         private void MoveToCurrentPoint(NpcBlackboard blackboard)
         {
+            m_IsOffRoute = false;
             var route = blackboard.PatrolRoute;
 
             if (route == null || route.Points.Count == 0)

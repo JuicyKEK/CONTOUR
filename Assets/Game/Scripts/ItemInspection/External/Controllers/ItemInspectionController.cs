@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using AZE.AdvancedFirstPerson;
 using Game.Scripts.Contracts;
 using Game.Scripts.ItemInspection.View;
+using Game.Scripts.Player.External.Controllers;
 using JuicyDI;
 using JuicyDI.Attributes;
 using UnityEngine;
@@ -30,23 +31,23 @@ namespace Game.Scripts.ItemInspection.Controllers
     ///    Осмотр через <see cref="TryInspectAndReturn"/> (документы в руке бота) - предмет не улетает, а возвращается
     ///    туда, откуда его взяли: копия летит обратно к объекту и встаёт точно на него.
     ///    Осмотр через <see cref="TryInspectWithChoice"/> - вместо "Принять" кнопки "Взять" (предмет улетает) и
-    ///    "Отказаться" (возвращается на место, как документы); Esc здесь - то же, что "Отказаться".
+    ///    "Отказаться" (возвращается на место, как документы); E здесь - то же, что "Взять", Esc - "Отказаться".
     ///
     /// Если на объекте есть <see cref="IItemInspectionAnimationSource"/>, копия его модели не застывшая, а проигрывает
     /// клип осмотра (<see cref="ItemInspectionAnimatedCopy"/>); улетая или возвращаясь, она плавно приходит в позу
     /// самого предмета. Размер предмета на экране общий, но предмет может попросить свой
     /// (<see cref="IItemInspectionSizeSource"/>). О начале осмотра и закрытии окна узнают <see cref="IItemInspectionListener"/>
     /// на предмете и его дочерних объектах. Предмет может и сам вести окно (<see cref="IItemInspectionTakeover"/>): тогда
-    /// кнопки, Esc, вращение и приближение не работают, а копию двигает и окно закрывает он.
+    /// кнопки, E, Esc, вращение и приближение не работают, а копию двигает и окно закрывает он.
     ///
-    /// На время осмотра: курсор виден, движение и поворот камеры выключены, клавиши E/F/R/TAB/цифры не действуют,
-    /// игра по желанию на паузе (Time.timeScale = 0, сам осмотр анимируется по реальному времени).
+    /// На время осмотра: курсор виден, движение и поворот камеры выключены, клавиши E/F/R/TAB/цифры в игре не
+    /// действуют, игра по желанию на паузе (Time.timeScale = 0, сам осмотр анимируется по реальному времени).
     ///
     /// Здесь - порядок осмотра: когда открыть и закрыть окно и кого об этом известить. Остальное делают: копию предмета -
     /// <see cref="ItemInspectionCopy"/>, предмет на сцене - <see cref="ItemInspectionSource"/>, камеры и размытие -
     /// <see cref="ItemInspectionCameras"/>, полёт - <see cref="ItemInspectionFlight"/>, место на панели, куда улетает
     /// предмет, - <see cref="ItemInspectionFlyTarget"/>, вращение и приближение - <see cref="ItemInspectionMouse"/>, пауза,
-    /// курсор и управление игроком - <see cref="ItemInspectionPlayerLock"/>.
+    /// курсор и управление игроком - <see cref="PlayerWindowLock"/>.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(115)]
@@ -122,7 +123,7 @@ namespace Game.Scripts.ItemInspection.Controllers
         private ItemInspectionFlight m_Flight;
         private ItemInspectionFlyTarget m_FlyTargetPoint;
         private ItemInspectionMouse m_Mouse;
-        private ItemInspectionPlayerLock m_PlayerLock;
+        private PlayerWindowLock m_PlayerLock;
 
         // Текущий осмотр: копия перед камерой, сам предмет на сцене и поза, в которую копия летит.
         private ItemInspectionCopy m_Copy;
@@ -142,7 +143,7 @@ namespace Game.Scripts.ItemInspection.Controllers
 
         public bool IsInspecting => m_Phase != Phase.None;
 
-        // Кнопки и Esc действуют: окно ещё не закрывается, и ведёт его не сам предмет.
+        // Кнопки, E и Esc действуют: окно ещё не закрывается, и ведёт его не сам предмет.
         private bool IsClosable => m_Takeover == null && (m_Phase == Phase.FlyIn || m_Phase == Phase.Inspect);
 
         Transform IItemInspectionStage.Item => m_Copy?.Root;
@@ -155,7 +156,7 @@ namespace Game.Scripts.ItemInspection.Controllers
             m_Flight = new ItemInspectionFlight(m_View, m_Cameras);
             m_FlyTargetPoint = new ItemInspectionFlyTarget(m_FlyTarget);
             m_Mouse = new ItemInspectionMouse();
-            m_PlayerLock = new ItemInspectionPlayerLock(m_PlayerMoveController, m_InputController);
+            m_PlayerLock = new PlayerWindowLock(m_PlayerMoveController, m_InputController);
 
             m_Cameras.Hide();
         }
@@ -163,6 +164,7 @@ namespace Game.Scripts.ItemInspection.Controllers
         public void MethodStart()
         {
             m_InputActions?.AddPressingMouseESCAction(OnEscPressed);
+            m_InputActions?.AddPressingButtonEWithoutControlAction(OnTakePressed);
 
             if (m_View != null)
             {
@@ -320,6 +322,17 @@ namespace Game.Scripts.ItemInspection.Controllers
         }
 
         /// <summary>
+        /// E: то же, что кнопка "Взять". У предмета без выбора такой кнопки нет - E ничего не делает.
+        /// </summary>
+        private void OnTakePressed()
+        {
+            if (m_CanRefuse)
+            {
+                Accept();
+            }
+        }
+
+        /// <summary>
         /// Кнопка "Принять" или "Взять": предмет улетает (к Fly Target).
         /// </summary>
         private void Accept()
@@ -430,7 +443,6 @@ namespace Game.Scripts.ItemInspection.Controllers
             m_Source.NotifyClosing();
             m_Source.Show();
             m_Source = null;
-            m_Cameras.Hide();
 
             if (m_View != null)
             {
@@ -439,10 +451,12 @@ namespace Game.Scripts.ItemInspection.Controllers
 
             if (restoreControls)
             {
+                m_Cameras.Hide();
                 m_PlayerLock.Unlock(m_ControlHandles);
             }
             else
             {
+                m_Cameras.Discard();
                 m_PlayerLock.ResumeGame();
             }
         }

@@ -26,6 +26,33 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_LinkWalk = linkWalk;
         }
 
+        /// <summary>Бот сейчас в проходе.</summary>
+        public bool IsActive => m_Doorway.IsActive || m_Climb.IsActive || m_LinkWalk.IsActive;
+
+        /// <summary>С какой скоростью агент хочет идти (м/с). Стоит или в проходе - 0.</summary>
+        public float DesiredSpeed
+        {
+            get
+            {
+                var agent = m_Blackboard.Agent;
+
+                if (IsActive || !NpcNavigation.IsReady(agent) || agent.isStopped)
+                {
+                    return 0f;
+                }
+
+                // Цель сменилась на ходу: путь к новой ещё считается, но бот не останавливался.
+                if (agent.pathPending)
+                {
+                    return agent.speed;
+                }
+
+                var velocity = agent.desiredVelocity;
+                velocity.y = 0f;
+                return velocity.magnitude;
+            }
+        }
+
         /// <summary>
         /// Продолжить проход или начать новый, если бот до него дошёл. False - прохода нет, бота ведёт состояние поведения.
         /// </summary>
@@ -96,7 +123,7 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// </summary>
         public void FinishToGrab()
         {
-            if (!m_Doorway.IsActive && !m_Climb.IsActive && !m_LinkWalk.IsActive)
+            if (!IsActive)
             {
                 return;
             }

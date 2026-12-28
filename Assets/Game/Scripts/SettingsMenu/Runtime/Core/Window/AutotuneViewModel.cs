@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Game.Scripts.SettingsMenu.Core
 {
     /// <summary>
-    /// Автоподбор графики во вкладке "Видео": нужная частота кадров, ход замера и итог.
+    /// Автоподбор графики во вкладке "Видео": нужная частота кадров, ход загрузки места и замера, итог.
     /// </summary>
     public class AutotuneViewModel : IDisposable
     {
@@ -52,9 +52,16 @@ namespace Game.Scripts.SettingsMenu.Core
             }
         }
 
+        /// <summary>
+        /// <see cref="IsRunning"/> остаётся true, пока место замера не закроется.
+        /// </summary>
         public void Cancel()
         {
-            m_Cancellation?.Cancel();
+            if (m_Cancellation != null)
+            {
+                m_Status.Value = "Отменяем";
+                m_Cancellation.Cancel();
+            }
         }
 
         public void ClearStatus()
@@ -64,7 +71,7 @@ namespace Game.Scripts.SettingsMenu.Core
 
         public void Dispose()
         {
-            Cancel();
+            m_Cancellation?.Cancel();
             m_TargetFrameRate.Dispose();
             m_IsRunning.Dispose();
             m_Progress.Dispose();
@@ -76,7 +83,7 @@ namespace Game.Scripts.SettingsMenu.Core
             using var cancellation = new CancellationTokenSource();
             m_Cancellation = cancellation;
             m_IsRunning.Value = true;
-            m_Progress.Value = 0f;
+            ShowProgress(AutotuneProgress.CreateLoading(0f));
 
             try
             {
@@ -86,11 +93,12 @@ namespace Game.Scripts.SettingsMenu.Core
             }
             catch (OperationCanceledException)
             {
-                // Окно могли закрыть вместе с меню - тогда показывать уже нечего.
-                if (!m_Status.IsDisposed)
-                {
-                    m_Status.Value = "Подбор отменён";
-                }
+                ShowFailure("Подбор отменён");
+            }
+            catch (Exception exception)
+            {
+                Debug.LogException(exception);
+                ShowFailure("Подбор не удался. Выберите качество графики сами");
             }
             finally
             {
@@ -105,8 +113,23 @@ namespace Game.Scripts.SettingsMenu.Core
 
         private void ShowProgress(AutotuneProgress progress)
         {
-            m_Progress.Value = (progress.Step - 1f) / progress.StepCount;
-            m_Status.Value = $"Проверяем: {progress.Title}";
+            // После отмены место ещё догружается, а меню может быть уже закрыто.
+            if (m_Cancellation.IsCancellationRequested)
+            {
+                return;
+            }
+
+            m_Progress.Value = progress.Value;
+            m_Status.Value = progress.Title != null ? $"Проверяем: {progress.Title}" : "Загружаем тяжёлое место игры";
+        }
+
+        private void ShowFailure(string status)
+        {
+            // Окно могли закрыть вместе с меню - тогда показывать уже нечего.
+            if (!m_Status.IsDisposed)
+            {
+                m_Status.Value = status;
+            }
         }
 
         private string GetResultText(AutotuneResult result)

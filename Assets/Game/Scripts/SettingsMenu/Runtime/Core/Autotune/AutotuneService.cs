@@ -8,17 +8,19 @@ using UnityEngine;
 namespace Game.Scripts.SettingsMenu.Core
 {
     /// <summary>
-    /// Подбор графики под устройство: включает наборы по очереди, меряет их в сцене меню и отдаёт выбранный. Сам ничего не
-    /// сохраняет, а по окончании возвращает сохранённые настройки.
+    /// Подбор графики под устройство: включает наборы по очереди, меряет их в тяжёлом месте игры и отдаёт выбранный. Сам
+    /// ничего не сохраняет, а по окончании закрывает место замера и возвращает сохранённые настройки.
     /// </summary>
     public class AutotuneService
     {
         private readonly VideoSettingsSection m_Video;
+        private readonly IAutotunePlace m_Place;
         private readonly IFrameTimeMeter m_Meter;
 
-        public AutotuneService(VideoSettingsSection video, IFrameTimeMeter meter)
+        public AutotuneService(VideoSettingsSection video, IAutotunePlace place, IFrameTimeMeter meter)
         {
             m_Video = video;
+            m_Place = place;
             m_Meter = meter;
         }
 
@@ -26,29 +28,36 @@ namespace Game.Scripts.SettingsMenu.Core
         public async UniTask<AutotuneResult> RunAsync(VideoSettingsData draft, int targetFrameRate,
             Action<AutotuneProgress> onProgress, CancellationToken token)
         {
+            var config = m_Video.Config.Autotune;
             var candidates = CreateCandidates();
-            var selector = new AutotuneSelector(candidates, targetFrameRate, m_Video.Config.Autotune.Margin);
-            int step = 0;
+            var selector = new AutotuneSelector(candidates, targetFrameRate, config.Margin);
+            int measuredCount = 0;
 
             try
             {
+                await m_Place.OpenAsync(loaded => onProgress(AutotuneProgress.CreateLoading(loaded)), token);
+
                 while (selector.TryGetNext(out var candidate))
                 {
-                    step++;
-                    onProgress(new AutotuneProgress(candidate.Title, step, candidates.Count));
+                    onProgress(AutotuneProgress.CreateMeasuring(candidate.Title, measuredCount, candidates.Count));
 
                     await m_Video.ApplyAsync(CreateSettings(draft, candidate, 0), token);
-                    var menuTime = await m_Meter.MeasureAsync(token);
-                    selector.Report(menuTime);
+                    var measured = await m_Meter.MeasureAsync(token);
+                    measuredCount++;
+                    selector.Report(new FrameTime(measured.Cpu * config.CpuFactor, measured.Gpu * config.GpuFactor));
 
-                    Debug.Log($"[SettingsMenu] Замер в меню, '{candidate.Title}': процессор {menuTime.Cpu:0.00} мс, видеокарта " +
-                              $"{menuTime.Gpu:0.00} мс. Прогноз для тяжёлых мест: {selector.Forecast.Total:0.00} мс.");
+                    Debug.Log($"[SettingsMenu] Замер, '{candidate.Title}': процессор {measured.Cpu:0.00} мс, видеокарта " +
+                              $"{measured.Gpu:0.00} мс. Прогноз для игры: {selector.Forecast.Total:0.00} мс.");
                 }
             }
             finally
             {
                 m_Video.ApplySaved();
+                await m_Place.CloseAsync();
             }
+
+            // Отменить могли и пока место закрывалось.
+            token.ThrowIfCancellationRequested();
 
             return new AutotuneResult(selector.Current.Title, CreateSettings(draft, selector.Current, targetFrameRate),
                 selector.Forecast, selector.IsTargetReached);
@@ -69,7 +78,7 @@ namespace Game.Scripts.SettingsMenu.Core
 
             for (int i = m_Video.Presets.ProjectIndex; i >= 0; i--)
             {
-                AddCandidate(candidates, i, m_Video.Presets.GetTitle(i), false, m_Video.Presets.CreateValues(i));
+                candidates.Add(new AutotuneCandidate(m_Video.Presets.GetTitle(i), false, m_Video.Presets.CreateValues(i)));
             }
 
             var renderScale = m_Video.Config.Autotune.RenderScale;
@@ -85,17 +94,10 @@ namespace Game.Scripts.SettingsMenu.Core
                 values.Find(value => value.Id == renderScale.Id).Level = level;
 
                 string title = $"{m_Video.Presets.GetTitle(0)}, {renderScale.Title.ToLower()} {renderScale.GetLevelTitle(level)}";
-                AddCandidate(candidates, 0, title, true, values);
+                candidates.Add(new AutotuneCandidate(title, true, values));
             }
 
             return candidates;
-        }
-
-        private void AddCandidate(List<AutotuneCandidate> candidates, int presetIndex, string title, bool isRenderScaleStep,
-            List<VideoParameterValue> values)
-        {
-            var preset = m_Video.Config.Presets[presetIndex];
-            candidates.Add(new AutotuneCandidate(title, preset.CpuFactor, preset.GpuFactor, isRenderScaleStep, values));
         }
     }
 }

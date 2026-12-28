@@ -41,6 +41,9 @@ namespace Game.Scripts.LocationFloors.External.Controllers
     /// LocationZonesController по зонам видимости; нужны все этажи (IsAllFloors) - он рисует все.
     /// Для проверки в Play Mode: контекстное меню компонента - Log State.
     ///
+    /// Локацию могут загрузить и без ядра игры (автоподбор графики меряет её в главном меню): тогда нужные этажи один раз
+    /// включает ShowAround.
+    ///
     /// Здесь - порядок работы и настройки. Остальное делают: список этажей по высоте - <see cref="LocationFloorMap"/>, какие
     /// из них нужны - <see cref="LocationFloorSelector"/>, задержка выключения - <see cref="LocationFloorHold"/>, части этажей -
     /// <see cref="LocationFloorParts"/>, их включение по лимиту кадра - <see cref="LocationFloorSwitcher"/>, строки в консоль -
@@ -48,7 +51,8 @@ namespace Game.Scripts.LocationFloors.External.Controllers
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(500)]
-    public class LocationFloorsController : MonoBehaviour, ILocationFloorsService, ISequence, IUpdateSequence
+    public class LocationFloorsController : MonoBehaviour, ILocationFloorsService, ILocationPreview, ISequence,
+        IUpdateSequence
     {
         [Header("Этажи")]
         [Tooltip("Этажи локации в любом порядке: по высоте они сортируются сами.")]
@@ -110,6 +114,8 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         private LocationFloorsReport m_Report;
 
         private LocationDefinitionSO m_Location;
+        // Вместо игрока, когда локация загружена без ядра игры.
+        private Transform m_PreviewViewer;
         private bool m_IsAllFloorsRequested;
         private bool m_IsStarted;
 
@@ -126,6 +132,13 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             {
                 UpdateKeptFloors();
             }
+        }
+
+        public void ShowAround(Transform viewer)
+        {
+            m_PreviewViewer = viewer;
+            MethodInit();
+            MethodStart();
         }
 
         public void MethodInit()
@@ -221,7 +234,7 @@ namespace Game.Scripts.LocationFloors.External.Controllers
         /// </summary>
         private void UpdateKeptFloors()
         {
-            var player = m_PlayerLocator?.PlayerTransform;
+            var player = m_PreviewViewer != null ? m_PreviewViewer : m_PlayerLocator?.PlayerTransform;
 
             if (!m_Selector.TryUpdate(player, IsAllFloors, IsPlayerInLocation(), m_NeighbourFloors, m_FloorChangeMargin,
                     out bool isSwitched))

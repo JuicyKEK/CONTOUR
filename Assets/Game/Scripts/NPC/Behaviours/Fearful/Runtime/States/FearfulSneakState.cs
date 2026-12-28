@@ -7,7 +7,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
     /// <summary>
     /// Идёт к углу (TargetCorner), чтобы выглядывать из-за него: бежит (Flee Speed), последние Sneak Distance метров
     /// крадётся (Sneak Speed, ключ Sneak). Дошёл - выглядывает (Peek). Игрок заметил его или подошёл вплотную -
-    /// бежит (Panic). До угла не дойти (путь пропал, запертая дверь) - тоже Panic: там он решит заново, куда деться.
+    /// бежит (Panic). До угла не дойти (путь пропал, запертая дверь) - тоже Panic: там он решит заново, куда деться. Путь -
+    /// не вплотную к стенам (BodyPathRunner).
     /// </summary>
     public class FearfulSneakState : NpcState
     {
@@ -28,8 +29,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         {
             m_Corner = m_Context.TargetCorner;
             m_IsSneaking = false;
+            m_Context.Runner.LeavePose(blackboard, m_Context.CreateQuery(blackboard));
             m_HasDestination = CornerPaths.TryGetApproach(blackboard.Agent, m_Corner, out m_Approach)
-                               && NpcNavigation.TrySetDestination(blackboard.Agent, m_Approach);
+                               && m_Context.Runner.TryStart(m_Context.CreateQuery(blackboard), m_Approach);
             NpcNavigation.SetSpeed(blackboard.Agent, m_Context.Settings.FleeSpeed);
             NpcNavigation.SetStopped(blackboard.Agent, false);
         }
@@ -72,6 +74,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
             if (!FearfulMoves.HasArrived(blackboard))
             {
+                m_Context.Runner.Tick(blackboard, deltaTime);
                 return null;
             }
 
@@ -86,6 +89,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
         public override void Exit(NpcBlackboard blackboard)
         {
+            m_Context.Runner.Release(blackboard.Agent);
             NpcNavigation.SetStopped(blackboard.Agent, false);
         }
     }

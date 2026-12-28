@@ -189,7 +189,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             int serial = m_Npc.ActionSerial;
-            NpcScreenFade.PlayPictureAsync(clip.Picture, m_ClipAction.StartTimer(clip.AnimatorState),
+            NpcScreenFade.PlayPictureAsync(NpcKillPicturePicker.Pick(clip.Picture), m_ClipAction.StartTimer(clip.AnimatorState),
                 () => m_ClipAction.IsInterrupted(serial), m_Npc.destroyCancellationToken).Forget();
         }
 

@@ -8,6 +8,8 @@ namespace Game.Scripts.ItemInspection.View
     /// Картинка осмотра. Предмет рисует отдельная камера (Overlay), которая на время осмотра встаёт в стек основной,
     /// поэтому он не размыт и не проваливается в стены. Основная камера перестаёт видеть слой предмета, а то, что она
     /// видит, размывает Volume с глубиной резкости.
+    /// Камера осмотра лежит в префабе игрока, но на время осмотра отцепляется от него и стоит на месте: тело игрока могут
+    /// повернуть и под открытым окном (подбор ключа двойняшек), а предмет летит в точку, посчитанную при открытии.
     /// </summary>
     public sealed class ItemInspectionCameras
     {
@@ -17,6 +19,12 @@ namespace Game.Scripts.ItemInspection.View
 
         private Camera m_BaseCamera;
         private int m_BaseCullingMask;
+
+        // Где камера осмотра лежит в префабе игрока.
+        private Transform m_CameraParent;
+        private Vector3 m_CameraLocalPosition;
+        private Quaternion m_CameraLocalRotation;
+        private bool m_IsCameraDetached;
 
         public ItemInspectionCameras(Camera inspectionCamera, Volume blurVolume, Object logContext)
         {
@@ -37,6 +45,7 @@ namespace Game.Scripts.ItemInspection.View
             baseCamera.cullingMask &= ~(1 << layer);
 
             var cameraTransform = m_InspectionCamera.transform;
+            DetachCamera(cameraTransform);
             cameraTransform.SetPositionAndRotation(baseCamera.transform.position, baseCamera.transform.rotation);
             m_InspectionCamera.fieldOfView = baseCamera.fieldOfView;
             m_InspectionCamera.cullingMask = 1 << layer;
@@ -64,9 +73,28 @@ namespace Game.Scripts.ItemInspection.View
         }
 
         /// <summary>
-        /// Основная камера снова видит всё, что видела, камера осмотра выключена, размытия нет.
+        /// Основная камера снова видит всё, что видела, камера осмотра выключена и вернулась к игроку, размытия нет.
         /// </summary>
         public void Hide()
+        {
+            RestoreView();
+            AttachCamera();
+        }
+
+        /// <summary>
+        /// Игрока удаляют посреди осмотра: то же, но возвращать камеру осмотра некуда - она удаляется вместе с ним.
+        /// </summary>
+        public void Discard()
+        {
+            RestoreView();
+
+            if (m_InspectionCamera != null)
+            {
+                Object.Destroy(m_InspectionCamera.gameObject);
+            }
+        }
+
+        private void RestoreView()
         {
             if (m_BaseCamera != null)
             {
@@ -84,6 +112,35 @@ namespace Game.Scripts.ItemInspection.View
             }
 
             SetBlur(0f);
+        }
+
+        // Без родителя камера остаётся в той же сцене, что и игрок, и выгружается вместе с ней.
+        private void DetachCamera(Transform cameraTransform)
+        {
+            m_CameraParent = cameraTransform.parent;
+            m_CameraLocalPosition = cameraTransform.localPosition;
+            m_CameraLocalRotation = cameraTransform.localRotation;
+            m_IsCameraDetached = true;
+            cameraTransform.SetParent(null, true);
+        }
+
+        private void AttachCamera()
+        {
+            if (!m_IsCameraDetached)
+            {
+                return;
+            }
+
+            m_IsCameraDetached = false;
+
+            if (m_InspectionCamera == null)
+            {
+                return;
+            }
+
+            var cameraTransform = m_InspectionCamera.transform;
+            cameraTransform.SetParent(m_CameraParent, true);
+            cameraTransform.SetLocalPositionAndRotation(m_CameraLocalPosition, m_CameraLocalRotation);
         }
 
         public void SetBlur(float weight)

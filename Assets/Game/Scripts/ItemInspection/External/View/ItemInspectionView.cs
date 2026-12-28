@@ -23,7 +23,7 @@ namespace Game.Scripts.ItemInspection.View
         [SerializeField] private Button m_AcceptButton;
         [Tooltip("Группа с кнопками \"Взять\" и \"Отказаться\": видна вместо кнопки \"Принять\", когда от предмета можно отказаться.")]
         [SerializeField] private GameObject m_AcceptButtons;
-        [Tooltip("Кнопка \"Взять\": предмет улетает в инвентарь.")]
+        [Tooltip("Кнопка \"Взять\" - то же, что E: предмет улетает в инвентарь.")]
         [SerializeField] private Button m_GetButton;
         [Tooltip("Кнопка \"Отказаться\" - то же, что Esc: предмет возвращается туда, где был.")]
         [SerializeField] private Button m_RefuseButton;

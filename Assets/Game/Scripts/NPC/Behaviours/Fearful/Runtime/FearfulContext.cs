@@ -48,6 +48,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public float FleeSpeed;
         public float SneakSpeed;
         public float SneakDistance;
+        public float BodyHalfWidth;
         public float PassRadius;
         public float EscapeMargin;
         public float CowerSearchDistance;
@@ -62,6 +63,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
     public class FearfulContext
     {
         private readonly CornerQuery m_Query = new();
+        private readonly BodyClearance m_Clearance;
         private readonly ICornerPicker m_RelocationPicker = new NearestVisibleCornerPicker();
 
         private float m_NextAttempt;
@@ -74,11 +76,16 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             Settings = settings;
             Passages = passages;
             Escape = new EscapePlanner(settings);
+            m_Clearance = new BodyClearance(settings.BodyHalfWidth);
+            Runner = new BodyPathRunner(m_Clearance, settings.BodyHalfWidth);
         }
 
         public FearfulSenses Senses { get; }
         public IReadOnlyList<INpcCorner> Corners { get; }
         public EscapePlanner Escape { get; }
+
+        /// <summary>Ведёт монстра так, чтобы тело не проходило сквозь стены.</summary>
+        public BodyPathRunner Runner { get; }
 
         /// <summary>Проёмы комнат и кресло-каталка в них.</summary>
         public EscapePassages Passages { get; }
@@ -115,6 +122,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             m_Query.FirstRun = false;
             m_Query.Settings = Settings;
             m_Query.Passages = Passages;
+            m_Query.Clearance = m_Clearance;
             // Один выход перегорожен креслом - другой держит игрок: вплотную мимо него уже не проскочить.
             m_Query.HoldRadius = Passages.HasClosed(m_Query.CurrentArea) ? Settings.HoldRadius : Settings.MinPassRadius;
             return m_Query;

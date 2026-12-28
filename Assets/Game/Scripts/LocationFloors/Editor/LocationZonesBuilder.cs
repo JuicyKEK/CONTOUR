@@ -24,7 +24,11 @@ namespace Game.Scripts.LocationFloors.EditorTools
     ///    в зоны, в которых четверть этой области и больше (облако на две комнаты); ни в одной - в ближайшую не дальше
     ///    0.75 м.
     ///  - Проходы с дверью и проёмы без двери - по дверным проёмам (NpcDoorway; дверь - заданная в нём или стоящая
-    ///    внутри него) и дверям без проёма: какие зоны по обе стороны.
+    ///    внутри него) и дверям без проёма: какие зоны по обе стороны. Проём без двери - и там, где дверь
+    ///    есть, но объект её выключен или створка в сцене стоит распахнутой или сорвана: "закрыто" для двери - то
+    ///    положение, в котором створка стоит в сцене, поэтому закрыть проём такая дверь не может.
+    ///  - На проход с дверью - портал отсечения (OcclusionPortal). Он попадает в запечённые данные, поэтому после
+    ///    построения отсечение нужно запечь заново.
     ///  - Дыры, проломы, снесённые стены, обвалы - лучами сквозь стену или перекрытие между соседними зонами: где лучи
     ///    проходят, ничего не задев (не в дверном проёме), там проход, открытый всегда. Двигающиеся и исчезающие
     ///    объекты (на которых или над которыми скрипты игры: двери, заражённые стены, толкаемые шкафы) лучи не
@@ -63,6 +67,17 @@ namespace Game.Scripts.LocationFloors.EditorTools
         private const float DoorwayDepth = 0.6f;
         // Сквозные места одной пары зон ближе этого - один проход.
         private const float OpeningMergeDistance = 0.5f;
+        // Портал двери шире проёма (с каждой стороны), выше и ниже на столько. Иначе между дверью и стеной остаётся щель в
+        // клетках запекания, и комната за закрытой дверью считается видимой.
+        private const float PortalSideMargin = 0.12f;
+        private const float PortalTopMargin = 0.15f;
+        private const float PortalBottomMargin = 0.06f;
+        // Портал тонкий и стоит внутри створки: она толще него и видна с обеих сторон. Портал толще створки прятал бы и саму
+        // закрытую дверь, и доски на ней.
+        private const float PortalThickness = 0.04f;
+        // Створка на месте: закрывает не меньше этой доли ширины проёма и поперёк него не толще этого.
+        private const float LeafCoverMin = 0.8f;
+        private const float LeafThicknessMax = 0.45f;
         // Проверка: объект-проём касается зоны, если ближе этого.
         private const float OpeningCheckMargin = 0.3f;
         private const float OverlapWarningVolume = 0.05f;
@@ -194,6 +209,10 @@ namespace Game.Scripts.LocationFloors.EditorTools
             WritePassages(controller, passages);
             Undo.CollapseUndoOperations(undoGroup);
             EditorSceneManager.MarkSceneDirty(controller.gameObject.scene);
+            report.AppendLine($"Порталы отсечения созданы заново: {passages.Count(p => p.Door != null)}. Сохраните сцену и " +
+                              "запеките отсечение (Occlusion Culling): 1_LoacationMain, Transition_1_2_Stairwell и " +
+                              "2_HousingComplex открыты вместе, активная - 1_LoacationMain. Размер порталов и ссылки на них " +
+                              "хранятся в запечённых данных.");
 
             report.Append('\n').Append(Validate(controller));
             return report.ToString();
@@ -201,7 +220,8 @@ namespace Game.Scripts.LocationFloors.EditorTools
 
         /// <summary>
         /// Проверяет записанные в сцене зоны и проходы: эффекты без зоны и в нескольких зонах, проёмы и двери без
-        /// прохода, объекты-проёмы (дыры, проломы) без прохода рядом, пересечения зон, комнаты без зоны.
+        /// прохода, двери без портала, двери, которые не закрывают проём, объекты-проёмы (дыры, проломы) без прохода рядом,
+        /// пересечения зон, комнаты без зоны.
         /// </summary>
         public static string Validate(LocationZonesController controller)
         {
@@ -229,6 +249,25 @@ namespace Game.Scripts.LocationFloors.EditorTools
                 {
                     problems++;
                     details.AppendLine($"  ! проход '{passage.name}' не соединяет две разные зоны");
+                }
+
+                if (passage.Door == null)
+                {
+                    continue;
+                }
+
+                if (passage.Portal == null)
+                {
+                    problems++;
+                    details.AppendLine($"  ! проход '{passage.name}' с дверью, но без портала отсечения - комната за " +
+                                       "закрытой дверью рисуется");
+                }
+
+                if (IsOpenAlways(passage.Door, passage.Opening, root))
+                {
+                    problems++;
+                    details.AppendLine($"  ! проход '{passage.name}': дверь выключена или в сцене стоит распахнутой - " +
+                                       "это проём без двери");
                 }
             }
 
@@ -403,9 +442,11 @@ namespace Game.Scripts.LocationFloors.EditorTools
             }
 
             int doorPassages = passages.Count(p => p.Door != null);
+            int portalPassages = passages.Count(p => p.Door != null && p.Portal != null);
             report.AppendLine("[LocationZones] Проверка зон видимости");
             report.AppendLine($"Ошибок: {problems}, проверить: {warnings}. Зон {zones.Count} (объёмов " +
-                              $"{zones.Sum(z => z.Boxes.Count)}), проходов {passages.Length}: с дверью {doorPassages}, " +
+                              $"{zones.Sum(z => z.Boxes.Count)}), проходов {passages.Length}: с дверью {doorPassages} " +
+                              $"(с порталом {portalPassages}), " +
                               $"открытых всегда {passages.Length - doorPassages}. Эффектов {effectCount} (в нескольких зонах " +
                               $"{sharedEffectCount}). Дверных проёмов {doorwayCount}: внутри одной зоны {insideCount}, " +
                               $"наружу или вне зон {outsideCount}.");
@@ -1014,9 +1055,8 @@ namespace Game.Scripts.LocationFloors.EditorTools
         {
             var doorsInDoorways = new HashSet<MonoBehaviour>();
             var outside = new List<string>();
+            var openDoors = new List<string>();
             int inside = 0;
-            int doorCount = 0;
-            int openCount = 0;
 
             foreach (var doorway in doorways)
             {
@@ -1041,27 +1081,18 @@ namespace Game.Scripts.LocationFloors.EditorTools
 
                 var centre = doorway.Centre + Vector3.up * (doorway.Height * 0.5f);
                 var size = Abs(doorway.Right) * doorway.Width + Abs(doorway.Normal) * 0.3f + Vector3.up * doorway.Height;
-                passages.Add(new PassageData
+                AddDoorPassage(new PassageData
                 {
                     A = a,
                     B = b,
                     Door = doorway.Door,
                     Opening = new Bounds(centre, size),
-                    Label = doorway.Door != null ? doorway.View.name : $"проём {doorway.View.name}",
                     Source = GetPath(doorway.View.transform, root)
-                });
-
-                if (doorway.Door != null)
-                {
-                    doorCount++;
-                }
-                else
-                {
-                    openCount++;
-                }
+                }, doorway.View.name, root, passages, openDoors);
             }
 
-            report.AppendLine($"Дверных проёмов {doorways.Count}: проходов с дверью {doorCount}, без двери {openCount}, " +
+            int doorCount = passages.Count(p => p.Door != null);
+            report.AppendLine($"Дверных проёмов {doorways.Count}: проходов с дверью {doorCount}, без двери {passages.Count - doorCount}, " +
                               $"внутри одной зоны {inside}, наружу или вне зон {outside.Count}" +
                               (outside.Count > 0 ? $" ({string.Join(", ", outside)})" : string.Empty) + ".");
 
@@ -1074,15 +1105,14 @@ namespace Game.Scripts.LocationFloors.EditorTools
 
                 if (TryGetDoorZones(zones, door, out var a, out var b))
                 {
-                    passages.Add(new PassageData
+                    AddDoorPassage(new PassageData
                     {
                         A = a,
                         B = b,
                         Door = door,
                         Opening = GetLeafBounds(door.transform),
-                        Label = door.name,
                         Source = GetPath(door.transform, root)
-                    });
+                    }, door.name, root, passages, openDoors);
                     report.AppendLine($"  дверь без NpcDoorway '{GetPath(door.transform, root)}' - проход '{a.Name}' - '{b.Name}'");
                 }
                 else
@@ -1090,6 +1120,72 @@ namespace Game.Scripts.LocationFloors.EditorTools
                     report.AppendLine($"  дверь без NpcDoorway '{GetPath(door.transform, root)}' не между двумя зонами - не проход");
                 }
             }
+
+            if (openDoors.Count > 0)
+            {
+                report.AppendLine("Дверей, которые не закрывают проём (выключены или в сцене стоят распахнутыми), " +
+                                  $"{openDoors.Count} - это проёмы без двери: " +
+                                  $"{string.Join(", ", openDoors)}.");
+            }
+        }
+
+        private static void AddDoorPassage(PassageData passage, string name, Transform root, List<PassageData> passages,
+            List<string> openDoors)
+        {
+            if (passage.Door != null && IsOpenAlways(passage.Door, passage.Opening, root))
+            {
+                passage.Door = null;
+                openDoors.Add(passage.Source);
+            }
+
+            passage.Label = passage.Door != null ? name : $"проём {name}";
+            passages.Add(passage);
+        }
+
+        /// <summary>
+        /// Дверь есть, но проёма не закрывает: выключен её объект (или его родитель до корня уровня) или створка (видимые
+        /// меши) стоит в сцене не на месте - распахнута или сорвана. Включён ли компонент двери, не важно: положение из
+        /// сцены виды двери берут за закрытое.
+        /// </summary>
+        private static bool IsOpenAlways(MonoBehaviour door, Bounds opening, Transform root)
+        {
+            if (!IsActiveInLevel(door.transform, root))
+            {
+                return true;
+            }
+
+            // Выключен сам уровень - видимых мешей нет, где створка, не узнать.
+            if (!door.gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            var leaf = GetObjectBounds(door.transform);
+            int along = GetWidthAxis(opening);
+            int across = 2 - along;
+            float covered = Mathf.Min(leaf.max[along], opening.max[along]) - Mathf.Max(leaf.min[along], opening.min[along]);
+            return covered < opening.size[along] * LeafCoverMin || leaf.size[across] > LeafThicknessMax;
+        }
+
+        private static bool IsActiveInLevel(Transform transform, Transform root)
+        {
+            for (var current = transform; current != null && current != root; current = current.parent)
+            {
+                if (!current.gameObject.activeSelf)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Вдоль какой оси мира ширина проёма: 0 - x, 2 - z. Поперёк - другая из них.
+        /// </summary>
+        private static int GetWidthAxis(Bounds opening)
+        {
+            return opening.size.x < opening.size.z ? 2 : 0;
         }
 
         /// <summary>
@@ -1506,12 +1602,40 @@ namespace Game.Scripts.LocationFloors.EditorTools
                 serialized.FindProperty("m_ZoneA").objectReferenceValue = data.A.Zone;
                 serialized.FindProperty("m_ZoneB").objectReferenceValue = data.B.Zone;
                 serialized.FindProperty("m_Door").objectReferenceValue = data.Door;
+                serialized.FindProperty("m_Portal").objectReferenceValue =
+                    data.Door != null ? AddPortal(passageObject, data.Door, data.Opening) : null;
                 serialized.FindProperty("m_Opening").boundsValue = data.Opening;
                 serialized.ApplyModifiedPropertiesWithoutUndo();
                 Undo.RegisterCreatedObjectUndo(passageObject, "Проход между зонами");
             }
 
             RemoveEmptyFolders(passagesRoot);
+        }
+
+        private static OcclusionPortal AddPortal(GameObject passageObject, MonoBehaviour door, Bounds opening)
+        {
+            int along = GetWidthAxis(opening);
+            int across = 2 - along;
+            var min = opening.min - Vector3.up * PortalBottomMargin;
+            var max = opening.max + Vector3.up * PortalTopMargin;
+            min[along] -= PortalSideMargin;
+            max[along] += PortalSideMargin;
+
+            // Меши - вместе с выключенными (засов, накладка): они тоже часть двери.
+            float middle = GetObjectBounds(door.transform, true).center[across];
+            min[across] = middle - PortalThickness * 0.5f;
+            max[across] = middle + PortalThickness * 0.5f;
+
+            var volume = new Bounds();
+            volume.SetMinMax(min, max);
+
+            var portal = passageObject.AddComponent<OcclusionPortal>();
+            var serialized = new SerializedObject(portal);
+            serialized.FindProperty("m_Center").vector3Value = passageObject.transform.InverseTransformPoint(volume.center);
+            serialized.FindProperty("m_Size").vector3Value = volume.size;
+            serialized.FindProperty("m_Open").boolValue = true;
+            serialized.ApplyModifiedPropertiesWithoutUndo();
+            return portal;
         }
 
         private static void WriteList<T>(SerializedProperty list, List<T> values, System.Action<SerializedProperty, T> write)
@@ -1745,9 +1869,9 @@ namespace Game.Scripts.LocationFloors.EditorTools
             return false;
         }
 
-        private static Bounds GetObjectBounds(Transform transform)
+        private static Bounds GetObjectBounds(Transform transform, bool includeInactive = false)
         {
-            var renderers = transform.GetComponentsInChildren<Renderer>(false);
+            var renderers = transform.GetComponentsInChildren<Renderer>(includeInactive);
 
             if (renderers.Length == 0)
             {

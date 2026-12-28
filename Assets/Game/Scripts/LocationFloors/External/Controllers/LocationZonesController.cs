@@ -28,13 +28,19 @@ namespace Game.Scripts.LocationFloors.External.Controllers
     /// выключены (Use Zones) - рисуются все эффекты. Какие этажи включены, решает LocationFloorsController, зоны его не
     /// меняют.
     ///
+    /// Здесь же следят за порталами отсечения на дверях (LocationZonePassage): за закрытой дверью не рисуется и сама
+    /// комната. Порталы работают всегда, от Use Zones не зависят.
+    ///
+    /// Локацию могут загрузить и без ядра игры (автоподбор графики меряет её в главном меню): тогда порталы и эффекты один
+    /// раз ставит ShowAround.
+    ///
     /// Зоны и проходы строит по сцене кнопка в инспекторе этого компонента, там же - их проверка. Для проверки в Play
     /// Mode: зоны и проходы видны в окне Scene (зелёные - рисуются и открыты), смена зоны пишется в консоль,
     /// контекстное меню компонента - Log State.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(510)]
-    public class LocationZonesController : MonoBehaviour, ISequence, IUpdateSequence
+    public class LocationZonesController : MonoBehaviour, ILocationPreview, ISequence, IUpdateSequence
     {
         // Камера сдвинулась меньше - зоны заново не ищутся (камера вне всех зон, например на лестнице).
         private const float RescanDistanceSqr = 0.05f * 0.05f;
@@ -126,6 +132,13 @@ namespace Game.Scripts.LocationFloors.External.Controllers
             return zone != null && m_ZoneIndices.TryGetValue(zone, out int index) && m_IsZoneVisible[index];
         }
 
+        public void ShowAround(Transform viewer)
+        {
+            m_Camera = viewer;
+            MethodInit();
+            MethodStart();
+        }
+
         public void MethodInit()
         {
             CollectZones();
@@ -165,6 +178,9 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                 return;
             }
 
+            // До проверки эффектов: порталу закрывшейся двери нужно закрыться, даже когда рисуются все эффекты.
+            UpdateClosingPassages();
+
             if (IsAllEffectsNeeded(out string reason))
             {
                 if (!m_IsAllDrawn)
@@ -175,7 +191,6 @@ namespace Game.Scripts.LocationFloors.External.Controllers
                 return;
             }
 
-            UpdateClosingPassages();
             UpdateCameraZone();
 
             if (m_CameraZone < 0)

@@ -28,7 +28,11 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_Definition = definition;
         }
 
-        public Vector3 EyePosition => m_Self.position + Vector3.up * m_Definition.EyeHeight;
+        public Vector3 EyePosition => EyePositionAt(m_Self.position);
+
+        private int ObstacleMask => m_Definition.LineOfSightObstacles.value != 0
+            ? m_Definition.LineOfSightObstacles.value
+            : Physics.DefaultRaycastLayers;
 
         /// <summary>
         /// Видит ли бот игрока прямо сейчас. distance - горизонтально-объёмное расстояние до игрока.
@@ -70,9 +74,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             LastEyePosition = eye;
 
             GetPlayerPoints(player, out var head, out var chest);
-            int mask = m_Definition.LineOfSightObstacles.value != 0
-                ? m_Definition.LineOfSightObstacles.value
-                : Physics.DefaultRaycastLayers;
+            int mask = ObstacleMask;
 
             if (IsVisible(eye, head, player, mask))
             {
@@ -82,6 +84,33 @@ namespace Game.Scripts.NPC.Runtime.Core
 
             LastTargetPosition = chest;
             return IsVisible(eye, chest, player, mask);
+        }
+
+        /// <summary>
+        /// Увидел бы бот игрока, стоя в position лицом к нему.
+        /// </summary>
+        public bool CanSeeFrom(Vector3 position, Transform player)
+        {
+            if (player == null || Vector3.Distance(position, player.position) > m_Definition.ViewDistance)
+            {
+                return false;
+            }
+
+            if (!m_Definition.RequireLineOfSight)
+            {
+                return true;
+            }
+
+            CachePlayerBody(player);
+            GetPlayerPoints(player, out var head, out var chest);
+            var eye = EyePositionAt(position);
+            int mask = ObstacleMask;
+            return IsVisible(eye, head, player, mask) || IsVisible(eye, chest, player, mask);
+        }
+
+        private Vector3 EyePositionAt(Vector3 position)
+        {
+            return position + Vector3.up * m_Definition.EyeHeight;
         }
 
         private bool IsVisible(Vector3 eye, Vector3 target, Transform player, int mask)

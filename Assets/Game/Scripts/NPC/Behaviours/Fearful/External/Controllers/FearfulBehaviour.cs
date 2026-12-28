@@ -78,6 +78,10 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
         [Tooltip("Насколько (м) место, куда он бежит, должно быть дальше от игрока, чем он сейчас.")]
         [SerializeField, Min(0f)] private float m_EscapeMargin = 1f;
 
+        [Tooltip("Сколько места нужно телу в обе стороны от середины (м). Путь держится от стен не ближе, а в проёмах уже - идёт " +
+                 "по середине. Больше - дальше от стен. 0 - вплотную, как проложил NavMesh.")]
+        [SerializeField, Min(0f)] private float m_BodyHalfWidth = 0.5f;
+
         [Header("Крадётся")]
         [Tooltip("Сколько метров до угла он крадётся (до этого бежит).")]
         [SerializeField, Min(0f)] private float m_SneakDistance = 3f;
@@ -148,6 +152,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
                 SneakDistance = m_SneakDistance,
                 PassRadius = m_PassRadius,
                 EscapeMargin = m_EscapeMargin,
+                BodyHalfWidth = m_BodyHalfWidth,
                 CowerSearchDistance = m_CowerSearchDistance,
                 PeekKey = m_PeekKey,
                 SneakKey = m_SneakKey,

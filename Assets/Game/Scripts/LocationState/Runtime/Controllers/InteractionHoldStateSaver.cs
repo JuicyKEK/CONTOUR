@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using Game.Scripts.InteractionObjects.Controllers;
+using Game.Scripts.InteractionObjects.View;
 using JuicyDI.Attributes;
 using UnityEngine;
 
@@ -8,7 +10,8 @@ namespace Game.Scripts.LocationState.Runtime.Controllers
     /// <summary>
     /// Сохраняет, выполнено ли действие удержанием E (<see cref="InteractionHold"/>): например, опрокинут ли стеллаж.
     /// После загрузки локации стеллаж сразу лежит - без падения, звука и движения камеры (это решают его виды по
-    /// InteractionHold.IsRestoringState). Недоделанное действие (прогресс удержания) не сохраняется.
+    /// InteractionHold.IsRestoringState). Вещи, которые сорвались с него при падении (InteractionHoldDropItemsView), лежат
+    /// там, где лежали. Недоделанное действие (прогресс удержания) не сохраняется.
     /// </summary>
     [JDIMonoController]
     public class InteractionHoldStateSaver : LocationStateSaver
@@ -17,14 +20,24 @@ namespace Game.Scripts.LocationState.Runtime.Controllers
         private class State
         {
             public bool IsCompleted;
+
+            // Где лежат сорвавшиеся вещи. Пусто - вещей нет, они ещё не сорвались или сохранение старое.
+            public List<InteractionHoldDropItemsView.ItemPlace> Items = new();
         }
 
         [Tooltip("Действие удержанием (InteractionHold). Пусто - на этом же объекте.")]
         [SerializeField] private InteractionHold m_Hold;
 
+        [Tooltip("Вещи, которые срываются с предмета, когда он падает (InteractionHoldDropItemsView). Пусто - на этом же " +
+                 "объекте; нет и там - сохраняется только само действие.")]
+        [SerializeField] private InteractionHoldDropItemsView m_DropItems;
+
         private bool m_IsCompletedInScene;
 
         private InteractionHold Hold => m_Hold != null ? m_Hold : (m_Hold = GetComponent<InteractionHold>());
+
+        private InteractionHoldDropItemsView DropItems =>
+            m_DropItems != null ? m_DropItems : (m_DropItems = GetComponent<InteractionHoldDropItemsView>());
 
         public override string CaptureState()
         {
@@ -34,15 +47,38 @@ namespace Game.Scripts.LocationState.Runtime.Controllers
             }
 
             bool isCompleted = IsCompleted();
-            return isCompleted == m_IsCompletedInScene ? null : JsonUtility.ToJson(new State { IsCompleted = isCompleted });
+
+            if (isCompleted == m_IsCompletedInScene)
+            {
+                return null;
+            }
+
+            var state = new State { IsCompleted = isCompleted };
+
+            if (isCompleted && DropItems != null)
+            {
+                state.Items = DropItems.CaptureItems();
+            }
+
+            return JsonUtility.ToJson(state);
         }
 
         public override void ApplySavedState(string state)
         {
-            if (HasHold())
+            if (!HasHold())
             {
-                Hold.RestoreState(JsonUtility.FromJson<State>(state).IsCompleted);
+                return;
             }
+
+            var saved = JsonUtility.FromJson<State>(state);
+
+            // Раньше самого действия: когда виды узнают, что оно выполнено, вещи уже на местах.
+            if (saved.IsCompleted && DropItems != null)
+            {
+                DropItems.RestoreItems(saved.Items);
+            }
+
+            Hold.RestoreState(saved.IsCompleted);
         }
 
         protected override void RememberSceneState()

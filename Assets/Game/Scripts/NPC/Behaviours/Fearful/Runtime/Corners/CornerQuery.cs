@@ -23,6 +23,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public INpcCorner Exclude;
         public FearfulSettings Settings;
         public EscapePassages Passages;
+        public BodyClearance Clearance;
         public bool FirstRun;
 
         /// <summary>Путь ближе этого к игроку (м, без стены между ними) закрыт.</summary>
@@ -69,7 +70,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
     /// <summary>
     /// Пути к углам по NavMesh: куда идти агенту (ближайшее к позе место NavMesh), дойдёт ли он, не пробежит ли мимо игрока
-    /// и не упрётся ли в дверь, которую не откроет (NavMesh проходит сквозь двери ЖК).
+    /// и не упрётся ли в дверь, которую не откроет (NavMesh проходит сквозь двери ЖК). Проверяется путь, по которому побежит
+    /// тело (BodyClearance): не вплотную к стенам.
     /// </summary>
     public static class CornerPaths
     {
@@ -80,9 +82,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         // На какой высоте над путём ищется дверь, м (как NpcDoorNavigator).
         private const float DoorCastHeight = 0.9f;
 
-        private static readonly NavMeshPath s_Path = new();
+        private static readonly BodyPath s_Path = new();
         private static readonly RaycastHit[] s_Hits = new RaycastHit[32];
-        private static readonly Vector3[] s_Corners = new Vector3[64];
 
         /// <summary>Место NavMesh у позы угла - туда идёт агент, дальше монстр встаёт в позу.</summary>
         public static bool TryGetApproach(NavMeshAgent agent, INpcCorner corner, out Vector3 point)
@@ -138,31 +139,33 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 start = query.Agent.nextPosition;
             }
 
-            bool found = NavMesh.CalculatePath(start, target, query.Filter, s_Path);
-            if (!found || s_Path.status != NavMeshPathStatus.PathComplete)
+            return query.Clearance.TryBuild(query, start, target, false, s_Path) && IsSafe(query, s_Path, first, out length, out tight);
+        }
+
+        /// <summary>
+        /// По этому пути можно бежать: он не проходит мимо игрока, через кресло и запертую дверь. first - путь начинается там, где
+        /// монстр сейчас.
+        /// </summary>
+        public static bool IsSafe(CornerQuery query, BodyPath path, bool first, out float length, out bool tight)
+        {
+            length = 0f;
+            tight = false;
+
+            if (query.FirstRun && CrossesExcludedArea(query.Settings, path))
             {
                 return false;
             }
 
-            int count = s_Path.GetCornersNonAlloc(s_Corners);
-            if (count == 0 || count == s_Corners.Length)
+            if (query.Passages.IsPathBlocked(path.Points, path.Count))
             {
                 return false;
             }
 
-            if (query.FirstRun && CrossesExcludedArea(query.Settings, count))
-            {
-                return false;
-            }
+            bool isLeaving = first;
 
-            if (query.Passages.IsPathBlocked(s_Corners, count))
+            for (int i = 1; i < path.Count; i++)
             {
-                return false;
-            }
-
-            for (int i = 1; i < count; i++)
-            {
-                Vector3 a = s_Corners[i - 1], b = s_Corners[i];
+                Vector3 a = path.Points[i - 1], b = path.Points[i];
                 length += Vector3.Distance(a, b);
                 if (query.Player == null)
                 {
@@ -170,8 +173,12 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 }
 
                 float distance = DistanceToSegment(query.PlayerPosition, a, b, out float along);
-                // Если игрок уже рядом, разрешаем начать движение от него.
-                if (distance >= Mathf.Max(query.Settings.PassRadius, query.HoldRadius) || (first && i == 1 && along <= 0.001f))
+                // Если игрок уже рядом, разрешаем начать движение от него - до первого поворота.
+                isLeaving &= along <= 0.001f;
+                bool isAllowed = isLeaving;
+                isLeaving &= !path.IsTurn(i);
+
+                if (distance >= Mathf.Max(query.Settings.PassRadius, query.HoldRadius) || isAllowed)
                 {
                     continue;
                 }
@@ -191,9 +198,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             }
 
             // Проверка дверей дороже проверки дистанции и нужна только для подходящих путей.
-            for (int i = 1; i < count; i++)
+            for (int i = 1; i < path.Count; i++)
             {
-                if (IsDoorBlocking(query, s_Corners[i - 1], s_Corners[i]))
+                if (IsDoorBlocking(query, path.Points[i - 1], path.Points[i]))
                 {
                     return false;
                 }
@@ -203,7 +210,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         }
 
         // Проверяем весь путь, включая обходы к целям по другую сторону запретной комнаты.
-        private static bool CrossesExcludedArea(FearfulSettings settings, int count)
+        private static bool CrossesExcludedArea(FearfulSettings settings, BodyPath path)
         {
             if (settings.EscapeAreas == null || settings.RouteSpace == null)
             {
@@ -217,10 +224,10 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                     continue;
                 }
 
-                Vector3 a = settings.RouteSpace.InverseTransformPoint(s_Corners[0]);
-                for (int i = 1; i < count; i++)
+                Vector3 a = settings.RouteSpace.InverseTransformPoint(path.Points[0]);
+                for (int i = 1; i < path.Count; i++)
                 {
-                    var b = settings.RouteSpace.InverseTransformPoint(s_Corners[i]);
+                    var b = settings.RouteSpace.InverseTransformPoint(path.Points[i]);
                     var segment = b - a;
                     if (area.LocalBounds.IntersectRay(new Ray(a, segment), out float hit) && hit <= segment.magnitude)
                     {
@@ -296,9 +303,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             return false;
         }
 
-        // Расстояние по горизонтали от точки до отрезка и где на нём ближайшая точка (0 - начало, 1 - конец); игрок на другом
-        // этаже - бесконечность.
-        private static float DistanceToSegment(Vector3 point, Vector3 a, Vector3 b, out float along)
+        /// <summary>
+        /// Расстояние по горизонтали от точки до отрезка и где на нём ближайшая точка (0 - начало, 1 - конец); игрок на другом
+        /// этаже - бесконечность.
+        /// </summary>
+        public static float DistanceToSegment(Vector3 point, Vector3 a, Vector3 b, out float along)
         {
             along = 0f;
 

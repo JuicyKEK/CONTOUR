@@ -19,7 +19,9 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
     ///  2. Не навёлся - медленно крадётся к игроку (Approach Speed); навёлся за Approach Seconds - бот подходит и
     ///     осматривает его Inspect Seconds, потом разворачивается и идёт дальше.
     ///  3. Не навёлся ни за первое, ни за второе время или отвёл взгляд от букета после него - погоня, чтобы убить.
-    ///     Теряет игрока, только если не видел его Lose After Seconds.
+    ///     Теряет игрока, только если не видел его Lose After Seconds. Игрок забежал за угол, и бот, снова увидев его, в
+    ///     первые Chase Look Seconds застал его глядящим на букет - погоня кончается, бот подходит и осматривает его, как в
+    ///     пункте 2 (HoleFaceChaseTruce).
     ///  4. Игрок ушёл из виду до конца первого или второго времени - бот помнит его Memory Seconds: стоит лицом туда, где
     ///     видел его последним (или идёт туда), и отсчёт не сбрасывается. Снова увидел - продолжает с того же места (время
     ///     вышло, а игрок не смотрит на букет - сразу следующий шаг). Не увидел (или погоня его потеряла) - бежит туда, где
@@ -30,11 +32,12 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
     ///     Новая игра и пойманный игрок - всё сначала.
     ///  6. Слух: спокойный бот (обход, поиск, осмотр по сторонам) не видит игрока, но слышит его бег (расстояние - у
     ///     PlayerNoiseController на игроке) - бежит на звук, как в пункте 4.
-    ///  7. Обходит зал по маршруту, но с вероятностью Near Player Chance идёт к точке маршрута, ближайшей к игроку.
+    ///  7. Обходит зал рядом с игроком (Prowl Settings): большую часть времени он неподалёку, время от времени проходит там,
+    ///     откуда игрока видно, и подходит к нему самому; остальное время - по дальним точкам маршрута (HoleFaceProwl).
     ///  8. Букет не спасает дважды подряд: увидев взгляд на тот же букет, что и в прошлый раз, бот не проходит мимо - нужен
     ///     другой (HoleFaceBouquetCheck).
-    ///  9. Нарастание: с каждым букетом на столе (SetDeliveredBouquets) первое и второе время короче, подход и погоня быстрее,
-    ///     к игроку бот идёт чаще (Stages). Скорость обхода не меняется: быстрее 1.7 м/с аниматор включает бег.
+    ///  9. Нарастание: с каждым букетом на столе (SetDeliveredBouquets) первое и второе время короче, подход и погоня быстрее
+    ///     (Stages). Скорость обхода не меняется: быстрее 1.7 м/с аниматор включает бег.
     /// Тип бота - агрессия "Ручное переключение", не агрессивный на старте: агрессия включается погоней и снимается, когда
     /// бот потерял игрока. Команды режиссёра магазина: Activate, Freeze, Resume, Vanish, LeaveOutOfSight.
     /// </summary>
@@ -71,6 +74,11 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         [Header("3. Погоня")]
         [Tooltip("Погоня теряет игрока, если не видела его столько секунд подряд.")]
         [SerializeField, Min(0f)] private float m_LoseAfterSeconds = 30f;
+        [Tooltip("Игрок забежал за угол, и бот увидел его снова: столько секунд он, не переставая бежать, следит, смотрит ли " +
+                 "игрок на букет. Смотрит - погоня кончается, бот подходит и осматривает его. 0 - не прощает.")]
+        [SerializeField, Min(0f)] private float m_ChaseLookSeconds = 0.6f;
+        [Tooltip("Не видел игрока меньше стольких секунд - не терял его (игрок мелькнул за краем полки): не прощает.")]
+        [SerializeField, Min(0f)] private float m_ChaseHiddenSeconds = 0.25f;
 
         [Header("4. Потерял игрока")]
         [Tooltip("До погони: сколько секунд бот помнит игрока, которого не видит (первое и второе время не сбрасываются).")]
@@ -102,9 +110,15 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
                  "расстоянии слышно игрока - у PlayerNoiseController на игроке.")]
         [SerializeField, Min(0f)] private float m_HearingMaxHeight = 2f;
 
-        [Header("7. Обход")]
-        [Tooltip("С какой вероятностью в обходе бот идёт к точке маршрута, ближайшей к игроку, а не к следующей по кругу.")]
-        [SerializeField, Range(0f, 1f)] private float m_NearPlayerChance = 0.5f;
+        [Header("7. Обход рядом с игроком")]
+        [SerializeField] private HoleFaceProwlSettings m_ProwlSettings = new()
+        {
+            NearDistance = 7f,
+            NearShare = 0.8f,
+            SightSeconds = 15f,
+            VisitSeconds = 60f,
+            Spread = 0.2f
+        };
 
         [Header("8. Букет не спасает дважды подряд")]
         [Tooltip("Игрок отвёл взгляд от спасшего его букета дольше чем на столько секунд - в следующий раз этот букет не " +
@@ -112,12 +126,12 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         [SerializeField, Min(0f)] private float m_BouquetAwaySeconds = 0.5f;
 
         [Header("9. Нарастание (с каждым букетом на столе)")]
-        [Tooltip("Строка 0 - на столе один букет, строка 1 - два. Пока букетов нет - Approach Speed и Near Player Chance " +
-                 "выше, скорость погони - из типа бота. Пусто - бот не меняется.")]
+        [Tooltip("Строка 0 - на столе один букет, строка 1 - два. Пока букетов нет - Approach Speed выше, " +
+                 "скорость погони - из типа бота. Пусто - бот не меняется.")]
         [SerializeField] private HoleFaceStage[] m_Stages =
         {
-            new() { WindowScale = 0.93f, ApproachSpeed = 0.45f, NearPlayerChance = 0.6f, ChaseSpeed = 4.5f },
-            new() { WindowScale = 0.87f, ApproachSpeed = 0.55f, NearPlayerChance = 0.7f, ChaseSpeed = 4.7f }
+            new() { WindowScale = 0.93f, ApproachSpeed = 0.45f, ChaseSpeed = 4.5f },
+            new() { WindowScale = 0.87f, ApproachSpeed = 0.55f, ChaseSpeed = 4.7f }
         };
 
         [Header("Уход за угол (игрок выиграл)")]
@@ -136,6 +150,8 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         private NpcSuspicion m_Suspicion;
         private HoleFaceBouquetCheck m_BouquetCheck;
         private HoleFaceEscalation m_Escalation;
+        private HoleFaceChaseTruce m_Truce;
+        private HoleFaceProwl m_Prowl;
         private int m_DeliveredBouquets;
         private bool m_IsLeaving;
 
@@ -170,17 +186,19 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
             var approachWindow = new NpcCheckWindow(m_ApproachSeconds, m_MemorySeconds, m_Suspicion);
             m_Escalation = new HoleFaceEscalation(CreateStartStage(blackboard), m_Stages);
             ApplyStage();
+            m_Truce = new HoleFaceChaseTruce(check, m_ChaseHiddenSeconds, m_ChaseLookSeconds);
+            m_Prowl = new HoleFaceProwl(new HoleFaceHall(blackboard), m_ProwlSettings, () => UnityEngine.Random.value);
 
-            stateMachine.Register(new HoleFacePatrolState(check, hearing, m_Escalation));
-            stateMachine.Register(new HoleFaceChaseState(m_Escalation));
+            stateMachine.Register(new HoleFacePatrolState(check, hearing, m_Prowl));
+            stateMachine.Register(new HoleFaceChaseState(m_Escalation, m_Truce));
             stateMachine.Register(new NpcNoticeState(check, noticeWindow, m_NoticeKey));
             stateMachine.Register(new NpcApproachState(check, approachWindow, m_InspectDistance,
                 () => m_Escalation.Current.ApproachSpeed, m_ApproachKey));
             stateMachine.Register(new NpcInspectState(check, m_InspectSeconds, m_InspectKey));
-            stateMachine.Register(new NpcGoToLastSeenState(check, NpcPace.Chase, m_LookAroundSeconds, m_LookAroundAngle,
-                m_LookAroundPeriod, m_LookAroundKey, NpcStateId.Search));
-            stateMachine.Register(new NpcAlertPerformState(check, m_LookAroundKey, hearing));
-            stateMachine.Register(new HoleFaceSearchState(check, hearing, m_SearchSeconds, m_LoseAfterSeconds));
+            stateMachine.Register(new HoleFaceGoToLastSeenState(m_Truce, check, NpcPace.Chase, m_LookAroundSeconds,
+                m_LookAroundAngle, m_LookAroundPeriod, m_LookAroundKey, NpcStateId.Search));
+            stateMachine.Register(new HoleFacePerformState(m_Truce, check, m_LookAroundKey, hearing));
+            stateMachine.Register(new HoleFaceSearchState(check, hearing, m_Truce, m_SearchSeconds, m_LoseAfterSeconds));
 
             float height = blackboard.Agent != null ? blackboard.Agent.height : 1.8f;
             m_PlayerSight = new PlayerSightCheck(transform, height, () => Blackboard?.PlayerTransform);
@@ -315,6 +333,12 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
             }
 
             m_BouquetCheck.Tick(Time.deltaTime);
+
+            // Стоит по команде режиссёра (Idle) - это время в долю "рядом с игроком" не идёт.
+            if (Npc.CurrentState != NpcStateId.Idle)
+            {
+                m_Prowl.TrackDistance(Npc.DistanceToPlayer, Time.deltaTime);
+            }
         }
 
         private HoleFaceStage CreateStartStage(NpcBlackboard blackboard)
@@ -323,7 +347,6 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
             {
                 WindowScale = 1f,
                 ApproachSpeed = m_ApproachSpeed,
-                NearPlayerChance = m_NearPlayerChance,
                 ChaseSpeed = blackboard.Definition.ChaseSpeed
             };
         }
@@ -338,6 +361,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         {
             m_Suspicion?.Reset();
             m_BouquetCheck?.Reset();
+            m_Prowl?.Reset();
         }
 
         private void TrackSuspicion()
@@ -360,6 +384,16 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
 
         private void OnStateChanged(NpcStateId from, NpcStateId to)
         {
+            if (to == Blackboard.CalmState || to == NpcStateId.Notice || to == NpcStateId.Approach || to == NpcStateId.Idle)
+            {
+                m_Truce.End();
+            }
+
+            if (to == NpcStateId.Approach || to == NpcStateId.Chase)
+            {
+                m_Prowl.PostponeVisit();
+            }
+
             if (to == NpcStateId.Notice)
             {
                 m_Suspicion.BeginEncounter();

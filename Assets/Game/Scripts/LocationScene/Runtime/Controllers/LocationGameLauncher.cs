@@ -5,8 +5,9 @@ using UnityEngine.SceneManagement;
 namespace Game.Scripts.LocationScene.Runtime.Controllers
 {
     /// <summary>
-    /// Запуск сцены ядра игры. Локацию, её переходные сцены и игрока на чекпоинте поднимает уже само
-    /// ядро (LocationGameStarter) - по сохранению игрока или, если его нет, со стартовой локации каталога.
+    /// Запуск сцены ядра игры и выход из неё в главное меню. Локацию, её переходные сцены и игрока на чекпоинте
+    /// поднимает уже само ядро (LocationGameStarter) - по сохранению игрока или, если его нет, со стартовой локации
+    /// каталога.
     /// </summary>
     public static class LocationGameLauncher
     {
@@ -43,6 +44,21 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
         }
 
         /// <summary>
+        /// Выход из игры в главное меню: выгружаются все загруженные сцены, и ядро тоже. false - сцены меню нет, игра
+        /// остаётся.
+        /// </summary>
+        public static bool LoadMainMenu(LocationCatalogSO catalog)
+        {
+            if (!HasCatalog(catalog) || !IsInBuild(catalog, catalog.MainMenuScenePath, "Сцена главного меню"))
+            {
+                return false;
+            }
+
+            SceneManager.LoadSceneAsync(catalog.MainMenuScenePath, LoadSceneMode.Single);
+            return true;
+        }
+
+        /// <summary>
         /// Снимает признак <see cref="IsWaitForContinue"/>: нажатия дождались (LocationGameStarter).
         /// </summary>
         public static void ResetWaitForContinue()
@@ -73,16 +89,26 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
 
         private static bool HasGameCoreScene(LocationCatalogSO catalog)
         {
+            return HasCatalog(catalog) && IsInBuild(catalog, catalog.GameCoreScenePath, "Сцена ядра игры");
+        }
+
+        private static bool HasCatalog(LocationCatalogSO catalog)
+        {
             if (catalog == null)
             {
-                Debug.LogError("[LocationScene] Не назначен каталог локаций - ядро игры загрузить нельзя.");
+                Debug.LogError("[LocationScene] Не назначен каталог локаций - ни ядро игры, ни главное меню загрузить нельзя.");
                 return false;
             }
 
-            if (SceneUtility.GetBuildIndexByScenePath(catalog.GameCoreScenePath) < 0)
+            return true;
+        }
+
+        private static bool IsInBuild(LocationCatalogSO catalog, string scenePath, string title)
+        {
+            if (SceneUtility.GetBuildIndexByScenePath(scenePath) < 0)
             {
-                Debug.LogError($"[LocationScene] Сцена ядра игры '{catalog.GameCoreScenePath}' не назначена в каталоге " +
-                               $"'{catalog.name}' или не добавлена в Build Settings.", catalog);
+                Debug.LogError($"[LocationScene] {title} '{scenePath}' не назначена в каталоге '{catalog.name}' или не " +
+                               "добавлена в Build Settings.", catalog);
                 return false;
             }
 

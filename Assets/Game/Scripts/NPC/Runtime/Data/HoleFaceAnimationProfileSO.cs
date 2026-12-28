@@ -7,17 +7,24 @@ namespace Game.Scripts.NPC.Runtime.Data
 {
     /// <summary>
     /// Анимации HoleFace: кроме общих, он встаёт на задние ноги перед погоней и опускается после неё промежуточными
-    /// анимациями, его бег подстраивается под скорость, а при убийстве ударом в глаза на экране в месте удара появляется
-    /// красный круг с линиями-щупальцами, потом чернеет.
+    /// анимациями, шаг и бег у него начинаются с места, его бег подстраивается под скорость, а при убийстве ударом в глаза на
+    /// экране в месте удара появляется красный круг с линиями-щупальцами, потом чернеет.
     /// </summary>
     [CreateAssetMenu(menuName = "NPC/Animation Profile - Hole Face", fileName = "NpcAnimationProfile")]
-    public class HoleFaceAnimationProfileSO : NpcAnimationProfileSO, INpcTransitionAnimations, INpcRunAnimationSpeed, INpcKillScreenEffect
+    public class HoleFaceAnimationProfileSO : NpcAnimationProfileSO, INpcTransitionAnimations, INpcWalkAnimations,
+        INpcRunAnimationSpeed, INpcKillScreenEffect
     {
         [Header("Промежуточные анимации")]
         [Tooltip("Встаёт на задние ноги перед погоней ('Chase_Rise', из осмотра игрока - 'Chase_Rise_Stare') и опускается " +
                  "после неё ('Chase_Drop'): из каких состояний аниматора в какие - через какую анимацию. Новая команда или " +
                  "движение бота её прерывает. Пусто - бот переходит сразу.")]
         [SerializeField] private NpcTransitionClip[] m_TransitionClips = Array.Empty<NpcTransitionClip>();
+
+        [Header("Шаг и бег с места")]
+        [Tooltip("Состояния аниматора, в которых бот идёт или бежит ('Patrol_Calm', 'Chase'). С места он трогается, когда шаг " +
+                 "уже виден, а на развороте, где скорость на миг падает до нуля, шаг не прерывается. Пусто - аниматор просто " +
+                 "следует за скоростью бота.")]
+        [SerializeField] private string[] m_WalkStates = Array.Empty<string>();
 
         [Header("Скорость анимации бега")]
         [Tooltip("Скорость клипа бега, м/с при масштабе бота 1 (сколько модель проходит за секунду клипа). Задано - бот " +
@@ -56,6 +63,7 @@ namespace Game.Scripts.NPC.Runtime.Data
         };
 
         public IReadOnlyList<NpcTransitionClip> TransitionClips => m_TransitionClips ?? Array.Empty<NpcTransitionClip>();
+        public IReadOnlyList<string> WalkStates => m_WalkStates ?? Array.Empty<string>();
         public float RunClipSpeed => m_RunClipSpeed;
         public NpcKillScreenEffect KillScreenEffect => m_KillScreenEffect;
     }

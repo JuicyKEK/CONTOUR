@@ -4,8 +4,8 @@ using UnityEngine;
 namespace Game.Scripts.LocationScene.Runtime.Data
 {
     /// <summary>
-    /// Карта игры: сцена ядра (игрок, UI и контроллеры, которые живут всю игру), стартовая локация
-    /// новой игры, все локации и все переходы между ними. По каталогу загрузчик локаций понимает,
+    /// Карта игры: сцена ядра (игрок, UI и контроллеры, которые живут всю игру), сцена главного меню, стартовая
+    /// локация новой игры, все локации и все переходы между ними. По каталогу загрузчик локаций понимает,
     /// какие сцены должны быть загружены вместе с локацией, а сохранение - находит локацию по её ключу.
     /// </summary>
     [CreateAssetMenu(menuName = "Game/Locations/Location Catalog", fileName = "LocationCatalog")]
@@ -14,6 +14,8 @@ namespace Game.Scripts.LocationScene.Runtime.Data
         [Tooltip("Сцена ядра игры: игрок, интерфейс и контроллеры, которые не выгружаются при смене " +
                  "локаций (должна быть добавлена в Build Settings).")]
         [SerializeField] private SceneReference m_GameCoreScene = new();
+        [Tooltip("Сцена главного меню: в неё выходят из меню паузы (должна быть добавлена в Build Settings).")]
+        [SerializeField] private SceneReference m_MainMenuScene = new();
         [Tooltip("Локация, с которой начинается новая игра.")]
         [SerializeField] private LocationDefinitionSO m_StartLocation;
         [Tooltip("Все локации игры.")]
@@ -22,6 +24,7 @@ namespace Game.Scripts.LocationScene.Runtime.Data
         [SerializeField] private List<LocationTransitionDefinitionSO> m_Transitions = new();
 
         public string GameCoreScenePath => m_GameCoreScene.ScenePath;
+        public string MainMenuScenePath => m_MainMenuScene.ScenePath;
         public LocationDefinitionSO StartLocation => m_StartLocation;
         public IReadOnlyList<LocationDefinitionSO> Locations => m_Locations;
         public IReadOnlyList<LocationTransitionDefinitionSO> Transitions => m_Transitions;
@@ -105,6 +108,7 @@ namespace Game.Scripts.LocationScene.Runtime.Data
         private void OnValidate()
         {
             m_GameCoreScene.Validate();
+            m_MainMenuScene.Validate();
         }
     }
 }

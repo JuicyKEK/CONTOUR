@@ -450,7 +450,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
 
             if (isHoldingView)
             {
-                // Окно подбора открывается только у игрока, который может двигаться (ItemInspectionPlayerLock.IsPlayerBusy);
+                // Окно подбора открывается только у игрока, который может двигаться (PlayerWindowLock.IsPlayerBusy);
                 // вид при этом остаётся в глазах анимации - окно возьмёт камеру оттуда.
                 movement.SetCanMovement(true);
             }

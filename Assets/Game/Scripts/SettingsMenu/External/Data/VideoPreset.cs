@@ -12,15 +12,6 @@ namespace Game.Scripts.SettingsMenu.Data
     {
         [SerializeField] private string m_Title;
 
-        [Header("Во сколько раз самое тяжёлое место игры дороже меню")]
-        [Tooltip("Для времени процессора.")]
-        [SerializeField, Min(0.01f)] private float m_CpuFactor = 1f;
-
-        [Tooltip("Для времени видеокарты.")]
-        [SerializeField, Min(0.01f)] private float m_GpuFactor = 1f;
-
         public string Title => m_Title;
-        public float CpuFactor => m_CpuFactor;
-        public float GpuFactor => m_GpuFactor;
     }
 }

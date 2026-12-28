@@ -5,7 +5,7 @@ namespace Game.Scripts.NPC.Runtime.Data
 {
     /// <summary>
     /// Картинка, которая на миг мелькает во весь экран по ходу анимации убийства (NpcKillClip) поверх затемнения.
-    /// Показывает её NpcScreenFade.
+    /// Показывает её NpcScreenFade, из нескольких выбирает NpcKillPicturePicker.
     /// </summary>
     [Serializable]
     public struct NpcKillPicture
@@ -14,6 +14,9 @@ namespace Game.Scripts.NPC.Runtime.Data
 
         [Tooltip("Картинка. Экран другой формы - лишнее обрезается по краям. Пусто - картинки нет.")]
         public Texture2D Texture;
+
+        [Tooltip("Ещё картинки: при каждом убийстве берётся случайная из всех, не та, что в прошлый раз. Пусто - всегда одна.")]
+        public Texture2D[] MoreTextures;
 
         [Tooltip("С какой секунды анимации видна. После FadeAt экран остаётся чёрным ещё столько, сколько темнеет перед " +
                  "загрузкой (Kill Fade Duration у NpcController), - картинка должна успеть до его конца.")]

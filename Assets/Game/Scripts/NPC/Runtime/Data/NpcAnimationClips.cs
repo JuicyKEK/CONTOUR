@@ -235,6 +235,10 @@ namespace Game.Scripts.NPC.Runtime.Data
                  "аниматора зовётся так же.")]
         [NpcClipPreview] public AnimationClip Clip;
 
+        [Tooltip("Тело в этой анимации стоит на месте (встаёт, опускается): бот не идёт, пока она не доиграет. Выключено - " +
+                 "движение бота её прерывает.")]
+        public bool HoldsBody;
+
         public string AnimatorState => NpcClipInfo.StateName(Clip);
         public float Duration => NpcClipInfo.Length(Clip);
     }

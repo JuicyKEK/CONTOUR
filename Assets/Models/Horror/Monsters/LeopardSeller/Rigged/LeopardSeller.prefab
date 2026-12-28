@@ -5008,6 +5008,34 @@ PrefabInstance:
       propertyPath: m_LocalRotation.z
       value: -0.015791818
       objectReference: {fileID: 0}
+    - target: {fileID: 8156935860244287289, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      propertyPath: m_Enabled
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8156935860244287289, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      propertyPath: m_AABB.m_Center.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8156935860244287289, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      propertyPath: m_AABB.m_Center.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8156935860244287289, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      propertyPath: m_AABB.m_Center.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8156935860244287289, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      propertyPath: m_AABB.m_Extent.x
+      value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 8156935860244287289, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      propertyPath: m_AABB.m_Extent.y
+      value: 2.5
+      objectReference: {fileID: 0}
+    - target: {fileID: 8156935860244287289, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      propertyPath: m_AABB.m_Extent.z
+      value: 2.5
+      objectReference: {fileID: 0}
     - target: {fileID: 8268147643354857546, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
       propertyPath: m_LocalScale.x
       value: 1
@@ -5269,6 +5297,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2549918141127153553}
+    - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 6600245952051487967}
   m_SourcePrefab: {fileID: 100100000, guid: 0da8b7ab7bb6b6345b23b52489b17f5c, type: 3}
 --- !u!1 &8038486432097515095 stripped
 GameObject:
@@ -5382,3 +5413,15 @@ MonoBehaviour:
   m_MinDistance: 1
   m_MaxDistance: 18
   m_MixerGroup: {fileID: 4047219049609745521, guid: ca819e38f7f8136409c8890b48b9a451, type: 2}
+--- !u!114 &6600245952051487967
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8038486432097515095}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f9d32d7a73b540040b25107d910f0109, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Behaviours.LeopardSeller.View.SellerHeadThrowView

@@ -17,9 +17,15 @@ namespace Game.Scripts.SettingsMenu.Core
         /// </summary>
         private const double MinGpuTime = 0.1;
 
+        /// <summary>
+        /// Больше за один кадр прогрева не засчитывается: первый кадр с новой графикой бывает долгим (видеодрайвер собирает
+        /// шейдеры) и один занял бы весь прогрев.
+        /// </summary>
+        private const float MaxWarmupFrameSeconds = 0.1f;
+
         private readonly AutotuneConfig m_Config;
         private readonly FrameTiming[] m_Timings = new FrameTiming[1];
-        private readonly List<float> m_CpuTimes = new();
+        private readonly List<float> m_CpuThreadTimes = new();
         private readonly List<float> m_GpuTimes = new();
         private readonly List<float> m_FrameTimes = new();
 
@@ -37,10 +43,10 @@ namespace Game.Scripts.SettingsMenu.Core
                 // Время видеокарты приходит с опозданием на несколько кадров - старые значения уходят здесь.
                 FrameTimingManager.CaptureFrameTimings();
                 await UniTask.NextFrame(token);
-                warmupTime += Time.unscaledDeltaTime;
+                warmupTime += Mathf.Min(Time.unscaledDeltaTime, MaxWarmupFrameSeconds);
             }
 
-            m_CpuTimes.Clear();
+            m_CpuThreadTimes.Clear();
             m_GpuTimes.Clear();
             m_FrameTimes.Clear();
             float elapsed = 0f;
@@ -57,8 +63,9 @@ namespace Game.Scripts.SettingsMenu.Core
             }
 
             float frame = GetMedian(m_FrameTimes);
-            return new FrameTime(
-                HasEnough(m_CpuTimes) ? GetMedian(m_CpuTimes) : frame,
+            return FrameTime.FromSample(
+                frame,
+                HasEnough(m_CpuThreadTimes) ? GetMedian(m_CpuThreadTimes) : frame,
                 HasEnough(m_GpuTimes) ? GetMedian(m_GpuTimes) : frame);
         }
 
@@ -72,11 +79,11 @@ namespace Game.Scripts.SettingsMenu.Core
             }
 
             var timing = m_Timings[0];
-            double cpuTime = System.Math.Max(timing.cpuMainThreadFrameTime, timing.cpuRenderThreadFrameTime);
+            double cpuThreadTime = System.Math.Max(timing.cpuMainThreadFrameTime, timing.cpuRenderThreadFrameTime);
 
-            if (cpuTime > 0)
+            if (cpuThreadTime > 0)
             {
-                m_CpuTimes.Add((float)cpuTime);
+                m_CpuThreadTimes.Add((float)cpuThreadTime);
             }
 
             if (timing.gpuFrameTime > MinGpuTime)

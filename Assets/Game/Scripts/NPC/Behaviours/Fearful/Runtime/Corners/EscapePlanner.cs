@@ -258,7 +258,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             {
                 if (NavMesh.SamplePosition(query.PlayerPosition + side * sign, out var hit, 0.8f, query.Filter))
                 {
-                    AddPassage(query, origin, hit.position);
+                    // У стены - на ширину тела от неё, если так ещё можно пройти мимо игрока.
+                    var aside = query.Clearance.MoveAside(hit.position, query.Filter);
+                    AddPassage(query, origin, query.DistanceToPlayer(aside) < query.HoldRadius ? hit.position : aside);
                 }
             }
         }

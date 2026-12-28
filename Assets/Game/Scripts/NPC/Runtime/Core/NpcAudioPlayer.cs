@@ -341,7 +341,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             }
 
             m_FootstepSource.pitch = Random.Range(0.92f, 1.08f);
-            m_FootstepSource.PlayOneShot(clip, m_Profile.StepVolume);
+            m_FootstepSource.PlayOneShot(clip, isRunning ? m_Profile.RunStepVolume : m_Profile.StepVolume);
             FootstepCount++;
         }
 

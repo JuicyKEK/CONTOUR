@@ -45,6 +45,13 @@ namespace AZE.AdvancedFirstPerson
         {
             dodgeAction.action.started -= HandleDodgeInput;
             dodgeAction.action.performed -= HandleDodgeInput;
+
+            // Выключен (открыто окно) - ничего не нажато; присед остаётся, каким был.
+            MoveInput = Vector2.zero;
+            LookInput = Vector2.zero;
+            JumpTriggered = false;
+            SprintPressed = false;
+            _dodgeTapCount = 0;
         }
 
         private void Update()

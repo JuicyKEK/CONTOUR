@@ -7,7 +7,7 @@ namespace Game.Scripts.Diagnostics.EditorTools
     /// <summary>
     /// Проверка обхода для записи прогрева шейдеров в редакторе: запускает Play с обходом (как аргумент -warmupTour в
     /// билде). Play стартует с открытой сцены: главное меню само запустит игру, сцена локации догрузит ядро.
-    /// Запись шейдеров в редакторе не идёт - её делает билд (см. ShaderWarmupController).
+    /// Запись шейдеров в редакторе не идёт - её делает Development Build (см. ShaderWarmupController).
     /// </summary>
     public static class ShaderWarmupTourMenu
     {

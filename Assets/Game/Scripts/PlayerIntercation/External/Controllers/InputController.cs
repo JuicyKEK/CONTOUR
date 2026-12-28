@@ -13,6 +13,7 @@ namespace Game.Scripts.InputController
         private Action m_PressingButtonF;
         private Action m_PressingButtonE;
         private Action m_ReleasingButtonE;
+        private Action m_PressingButtonEWithoutControl;
         private Action m_PressingButtonR;
         private Action m_PressingButtonTab;
         private Action m_PressingMouseLeftButtonDown;
@@ -54,6 +55,12 @@ namespace Game.Scripts.InputController
 
             if (!m_IsControlEnabled)
             {
+                // Нажатие E, которым открыли окно, сюда не попадает: в том кадре управление ещё было.
+                if (Input.GetKeyDown(KeyCode.E))
+                {
+                    m_PressingButtonEWithoutControl?.Invoke();
+                }
+
                 return;
             }
 
@@ -118,6 +125,11 @@ namespace Game.Scripts.InputController
         public void AddReleasingButtonEAction(Action action)
         {
             m_ReleasingButtonE += action;
+        }
+
+        public void AddPressingButtonEWithoutControlAction(Action action)
+        {
+            m_PressingButtonEWithoutControl += action;
         }
 
         public void AddPressingMouseLeftButtonDownAction(Action action)

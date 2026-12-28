@@ -6,8 +6,8 @@ using UnityEngine.AI;
 namespace Game.Scripts.NPC.Behaviours.Fearful
 {
     /// <summary>
-    /// Бегство через проходы. Перед сдачей несколько раз проверяем выходы из помещения. Сдаётся только там, где выход
-    /// перегорожен креслом-каталкой (FearfulContext.IsRoomClosed), иначе проскакивает мимо игрока.
+    /// Бегство через проходы, не вплотную к стенам (BodyPathRunner). Перед сдачей несколько раз проверяем выходы из помещения.
+    /// Сдаётся только там, где выход перегорожен креслом-каталкой (FearfulContext.IsRoomClosed), иначе проскакивает мимо игрока.
     /// </summary>
     public class FearfulFleeState : NpcPanicState
     {
@@ -44,11 +44,13 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             m_Moving = false;
             m_Route = default;
             m_ClosedMask = m_Context.Passages.ClosedMask;
+            m_Context.Runner.LeavePose(blackboard, FleeQuery(blackboard));
             NpcNavigation.SetSpeed(blackboard.Agent, m_Context.Settings.FleeSpeed);
         }
 
         public override void Exit(NpcBlackboard blackboard)
         {
+            m_Context.Runner.Release(blackboard.Agent);
             m_Context.Hesitation = 0f;
         }
 
@@ -130,6 +132,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
             if (m_Moving)
             {
+                m_Context.Runner.Tick(blackboard, deltaTime);
                 m_BlockedSeconds = 0f;
                 return null;
             }
@@ -189,7 +192,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             var query = FleeQuery(blackboard);
             m_RecalcTimer = RecalcInterval;
             // Не менять выбранный проём на полпути из-за того, что он временно ближе к игроку.
-            if (m_Moving && CornerPaths.TryGetSafePath(query, m_Route.Next, out _) &&
+            if (m_Moving && CanContinueLeg(query) &&
                 CanContinueRoute(query) &&
                 (!m_Route.Via.HasValue ||
                  CornerPaths.TryLeg(query, m_Route.Next, m_Route.Target, false, out _, out _)))
@@ -219,6 +222,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             }
 
             m_RecalcTimer = BlockedInterval;
+            m_Context.Runner.Release(blackboard.Agent);
             NpcNavigation.Halt(blackboard.Agent);
         }
 
@@ -242,6 +246,14 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             }
 
             return query;
+        }
+
+        // Проверяем остаток пути, по которому бежит. Он закрыт - к той же цели может вести другой: у самой стены или мимо кресла.
+        private bool CanContinueLeg(CornerQuery query)
+        {
+            var runner = m_Context.Runner;
+            return (runner.TryGetRest(query, out var rest) && CornerPaths.IsSafe(query, rest, true, out _, out _)) ||
+                   (CornerPaths.TryGetSafePath(query, m_Route.Next, out _) && runner.TryStart(query, m_Route.Next));
         }
 
         private bool CanContinueRoute(CornerQuery query)
@@ -274,7 +286,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
         private bool StartLeg(NpcBlackboard blackboard)
         {
-            m_Moving = NpcNavigation.TrySetDestination(blackboard.Agent, m_Route.Next);
+            m_Moving = m_Context.Runner.TryStart(FleeQuery(blackboard), m_Route.Next);
             if (m_Moving)
             {
                 NpcNavigation.SetStopped(blackboard.Agent, false);

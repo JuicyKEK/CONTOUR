@@ -42,9 +42,10 @@ namespace Game.Scripts.SettingsMenu.Core
             return !m_IsFinished;
         }
 
-        public void Report(FrameTime menuTime)
+        /// <param name="forecast">Время кадра в игре с набором <see cref="Current"/>.</param>
+        public void Report(FrameTime forecast)
         {
-            Forecast = new FrameTime(menuTime.Cpu * Current.CpuFactor, menuTime.Gpu * Current.GpuFactor);
+            Forecast = forecast;
 
             bool isCpuEnough = Forecast.Cpu <= m_FrameBudget;
             bool isGpuEnough = Forecast.Gpu <= m_FrameBudget;

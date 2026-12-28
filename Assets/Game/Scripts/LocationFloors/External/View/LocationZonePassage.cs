@@ -12,6 +12,9 @@ namespace Game.Scripts.LocationFloors.External.View
     ///
     /// Состояние двери берётся у неё самой: подписка на IsOpen, а пока створка закрывается - IsMoving вида двери.
     /// Состояние из сохранения (дверь встаёт закрытой без анимации) - закрыт сразу.
+    ///
+    /// Вместе с проходом открывается и закрывается портал отсечения (OcclusionPortal) в его проёме. Без портала комната
+    /// за закрытой дверью рисуется: двери двигаются, и запечённое отсечение их преградой не считает.
     /// </summary>
     public class LocationZonePassage : MonoBehaviour
     {
@@ -19,6 +22,9 @@ namespace Game.Scripts.LocationFloors.External.View
         [SerializeField] private LocationZone m_ZoneB;
         [Tooltip("Дверь прохода (InteractionDoor или NonInteractionDoor). Пусто - проход открыт всегда.")]
         [SerializeField] private MonoBehaviour m_Door;
+        [Tooltip("Портал отсечения в проёме: пока проход закрыт, то, что видно только сквозь него, не рисуется. Пусто - " +
+                 "отсечения проход не касается.")]
+        [SerializeField] private OcclusionPortal m_Portal;
         [Tooltip("Где проход (координаты мира) - для окна Scene и отчёта проверки.")]
         [SerializeField] private Bounds m_Opening;
         [Tooltip("Проход задан вручную: повторное построение зон его не удаляет и не меняет.")]
@@ -35,6 +41,7 @@ namespace Game.Scripts.LocationFloors.External.View
         public LocationZone ZoneA => m_ZoneA;
         public LocationZone ZoneB => m_ZoneB;
         public MonoBehaviour Door => m_Door;
+        public OcclusionPortal Portal => m_Portal;
         public Bounds Opening => m_Opening;
         public bool IsManual => m_IsManual;
 
@@ -55,11 +62,37 @@ namespace Game.Scripts.LocationFloors.External.View
         {
             m_OnChanged = onChanged;
 
-            if (m_Door == null || m_Subscription != null)
+            if (m_Door != null && m_Subscription == null)
             {
-                return;
+                SubscribeToDoor();
             }
 
+            UpdatePortal();
+        }
+
+        /// <summary>
+        /// Для закрывающейся двери: true - створка закрылась до конца, проход закрыт.
+        /// </summary>
+        public bool UpdateClosing()
+        {
+            if (!m_IsClosing || IsLeafMoving())
+            {
+                return false;
+            }
+
+            m_IsClosing = false;
+            UpdatePortal();
+            return true;
+        }
+
+        public void DrawGizmos(Color color)
+        {
+            Gizmos.color = color;
+            Gizmos.DrawWireCube(m_Opening.center, m_Opening.size);
+        }
+
+        private void SubscribeToDoor()
+        {
             ReadOnlyReactiveProperty<bool> isOpen;
 
             switch (m_Door)
@@ -86,32 +119,21 @@ namespace Game.Scripts.LocationFloors.External.View
             m_Subscription = isOpen.Skip(1).Subscribe(OnDoorChanged);
         }
 
-        /// <summary>
-        /// Для закрывающейся двери: true - створка закрылась до конца, проход закрыт.
-        /// </summary>
-        public bool UpdateClosing()
-        {
-            if (!m_IsClosing || IsLeafMoving())
-            {
-                return false;
-            }
-
-            m_IsClosing = false;
-            return true;
-        }
-
-        public void DrawGizmos(Color color)
-        {
-            Gizmos.color = color;
-            Gizmos.DrawWireCube(m_Opening.center, m_Opening.size);
-        }
-
         private void OnDoorChanged(bool isOpen)
         {
             m_IsDoorOpen = isOpen;
             // Закрыли - створка ещё поворачивается (её вид начинает поворот в этом же вызове). Из сохранения - уже стоит.
             m_IsClosing = !isOpen && !m_RestorableDoor.IsRestoringState;
+            UpdatePortal();
             m_OnChanged?.Invoke(this);
+        }
+
+        private void UpdatePortal()
+        {
+            if (m_Portal != null)
+            {
+                m_Portal.open = IsOpen;
+            }
         }
 
         private bool IsLeafMoving()

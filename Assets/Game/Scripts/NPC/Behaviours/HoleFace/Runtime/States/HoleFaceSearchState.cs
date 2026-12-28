@@ -12,16 +12,20 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
     ///    агрессия снимается, бот бежит туда, где видел игрока последним (GoToLastSeen: осмотр, потом спокойный поиск);
     ///  - спокойный (тщательный обход небольшой области): CalmSearchSeconds секунд, потом обычный обход; увидел игрока -
     ///    как при встрече (INpcPlayerCheck); не видит, но услышал его - бежит на звук (GoToLastSeen).
+    /// В обоих после погони: увидел игрока, и тот смотрит на букет, - подходит и осматривает его (HoleFaceChaseTruce).
     /// </summary>
     public class HoleFaceSearchState : NpcSearchState
     {
         private readonly INpcPlayerCheck m_Check;
         private readonly INpcHearing m_Hearing;
+        private readonly HoleFaceChaseTruce m_Truce;
         private readonly float m_CalmSearchSeconds;
         private readonly float m_LoseAfterSeconds;
 
-        public HoleFaceSearchState(INpcPlayerCheck check, INpcHearing hearing, float calmSearchSeconds, float loseAfterSeconds)
+        public HoleFaceSearchState(INpcPlayerCheck check, INpcHearing hearing, HoleFaceChaseTruce truce, float calmSearchSeconds,
+            float loseAfterSeconds)
         {
+            m_Truce = truce;
             m_Check = check;
             m_Hearing = hearing;
             m_CalmSearchSeconds = calmSearchSeconds;
@@ -30,6 +34,11 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
         {
+            if (m_Truce.Tick(blackboard.CanSeePlayer, deltaTime))
+            {
+                return HoleFaceChaseTruce.Accept(blackboard);
+            }
+
             if (blackboard.IsAggressive && blackboard.TimeSincePlayerLastSeen >= m_LoseAfterSeconds)
             {
                 blackboard.Controller.SetAggressive(false);
@@ -37,7 +46,8 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
                 return NpcStateId.GoToLastSeen;
             }
 
-            return base.Tick(blackboard, deltaTime);
+            var next = base.Tick(blackboard, deltaTime);
+            return next == NpcStateId.Chase && m_Truce.CanAcceptFound() ? HoleFaceChaseTruce.Accept(blackboard) : next;
         }
 
         protected override NpcStateId? ReactToPlayer(NpcBlackboard blackboard)

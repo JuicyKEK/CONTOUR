@@ -53,7 +53,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
         private bool StartLeg(NpcBlackboard blackboard)
         {
-            if (!NpcNavigation.TrySetDestination(blackboard.Agent, m_Seat.Next))
+            if (!m_Context.Runner.TryStart(m_Context.CreateSeatQuery(blackboard), m_Seat.Next))
             {
                 return false;
             }
@@ -69,6 +69,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         {
             m_Seat = default;
             m_Phase = Phase.Turning;
+            m_Context.Runner.Release(blackboard.Agent);
             NpcNavigation.Halt(blackboard.Agent);
         }
 
@@ -151,6 +152,10 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                             SitDown(blackboard);
                         }
                     }
+                    else
+                    {
+                        m_Context.Runner.Tick(blackboard, deltaTime);
+                    }
 
                     return null;
 
@@ -175,6 +180,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public override void Exit(NpcBlackboard blackboard)
         {
             m_Context.IsSeated = false;
+            m_Context.Runner.Release(blackboard.Agent);
             NpcNavigation.SetStopped(blackboard.Agent, false);
         }
 

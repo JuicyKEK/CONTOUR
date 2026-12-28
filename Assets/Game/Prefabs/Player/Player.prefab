@@ -65,7 +65,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_text: "\u0412\u0417\u042F\u0422\u042C"
+  m_text: "\u0412\u0417\u042F\u0422\u042C (E)"
   m_isRightToLeft: 0
   m_fontAsset: {fileID: 11400000, guid: 60ff050ddc70baa449b3c0f540745b6c, type: 2}
   m_sharedMaterial: {fileID: -2188064857702347083, guid: 60ff050ddc70baa449b3c0f540745b6c, type: 2}
@@ -1294,19 +1294,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: eb775908b39c4e76ba2ae7855405a69c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
---- !u!114 &5120398847711620934
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 3510187866896533687}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: b8547cdd4ca4e3a41a0282ad55a47c10, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Player.View.PlayerReticleView
-  m_Reticle: {fileID: 8547284992005612648}
 --- !u!114 &2502888406053738235
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1379,6 +1366,19 @@ MonoBehaviour:
   m_IdleDelay: 5
   m_IdleAlpha: 0.1
   m_FadeDuration: 0.3
+--- !u!114 &5120398847711620934
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3510187866896533687}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b8547cdd4ca4e3a41a0282ad55a47c10, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Player.View.PlayerReticleView
+  m_Reticle: {fileID: 8547284992005612648}
 --- !u!1 &3962810476147898071
 GameObject:
   m_ObjectHideFlags: 0
@@ -2706,6 +2706,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   m_Camera: {fileID: 0}
   m_RaycastDistance: 1.5
+  m_MaxReach: 3
   m_HoldReachMargin: 0.4
 --- !u!114 &8937629193170136071
 MonoBehaviour:

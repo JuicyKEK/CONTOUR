@@ -15,9 +15,6 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
         [Tooltip("С какой скоростью крадётся к игроку, м/с. Анимация ходьбы рассчитана примерно на 0.37 м/с.")]
         [Min(0.05f)] public float ApproachSpeed;
 
-        [Tooltip("С какой вероятностью в обходе идёт к точке маршрута, ближайшей к игроку.")]
-        [Range(0f, 1f)] public float NearPlayerChance;
-
         [Tooltip("Скорость погони, м/с. Игрок бежит 5: быстрее - от бота не убежать.")]
         [Min(0.1f)] public float ChaseSpeed;
     }

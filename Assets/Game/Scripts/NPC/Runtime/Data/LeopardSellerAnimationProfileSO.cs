@@ -88,6 +88,12 @@ namespace Game.Scripts.NPC.Runtime.Data
                  "SellerKillBloodView на модели продавщицы.")]
         [SerializeField] private NpcKillBlood[] m_KillBlood = Array.Empty<NpcKillBlood>();
 
+        [Header("Бросок головы в убийстве")]
+        [Tooltip("Для анимации убийства, в конце которой голова игрока брошена и катится: с какой по какую секунду и куда уходит глаз " +
+                 "игрока. SellerHeadThrowView на модели продавщицы поворачивает или укорачивает этот путь, если там стена или стеллаж. " +
+                 "Пусто - голова летит ровно как в клипе.")]
+        [SerializeField] private NpcKillHeadThrow[] m_KillHeadThrows = Array.Empty<NpcKillHeadThrow>();
+
         // Выбранное убийство (TryChooseShelfKill) - его отдаёт ReachKill. Не сохраняется в ассет.
         [NonSerialized] private int m_ChosenKill = -1;
 
@@ -192,6 +198,30 @@ namespace Game.Scripts.NPC.Runtime.Data
                 if (item.Clip != null && Animator.StringToHash(NpcClipInfo.StateName(item.Clip)) == animatorStateHash)
                 {
                     blood = item;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        public IReadOnlyList<NpcKillHeadThrow> KillHeadThrows => m_KillHeadThrows ?? Array.Empty<NpcKillHeadThrow>();
+
+        /// <summary>Бросок головы в анимации убийства, чьё состояние аниматора - animatorStateHash (shortNameHash).</summary>
+        public bool TryGetKillHeadThrow(int animatorStateHash, out NpcKillHeadThrow headThrow)
+        {
+            headThrow = default;
+
+            if (m_KillHeadThrows == null)
+            {
+                return false;
+            }
+
+            foreach (var item in m_KillHeadThrows)
+            {
+                if (item.IsSet && Animator.StringToHash(NpcClipInfo.StateName(item.Clip)) == animatorStateHash)
+                {
+                    headThrow = item;
                     return true;
                 }
             }

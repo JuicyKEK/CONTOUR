@@ -1,10 +1,13 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Game.Scripts.LocationScene.External.Data;
 using UnityEngine;
 using UnityEngine.Experimental.Rendering;
+using UnityEngine.Rendering.Universal;
 using Debug = UnityEngine.Debug;
 
 namespace Game.Scripts.LocationScene.External.Controllers
@@ -18,11 +21,18 @@ namespace Game.Scripts.LocationScene.External.Controllers
     ///
     /// Прогрев: LocationGameStarter перед тем, как убрать экран загрузки, ждёт <see cref="WarmUpAsync"/> - тот
     /// прогревает записанные наборы состояний (GraphicsStateCollection, файлы .graphicsstate) для текущего
-    /// графического API. Один раз за запуск игры: возврат к сохранению прогрев не повторяет. Если набор для текущего
-    /// API есть, но пустой (0 состояний), - в логе предупреждение: запись надо сделать заново.
+    /// графического API и текущего рендерера. Наборов два: с SSAO ("Затенение углов" в настройках) и без него игру
+    /// рисуют разные рендереры, и большинство состояний шейдеров у них разные, а игроку нужны только свои. Каждый набор
+    /// прогревается один раз за запуск игры: возврат к сохранению прогрев не повторяет, а если в меню сменили уровень
+    /// графики, следующая загрузка догревает другой набор. Если подходящий набор есть, но пустой (0 состояний), - в логе
+    /// предупреждение: запись надо сделать заново.
     ///
-    /// Запись набора (после того как в игре появились новые локации или материалы) - одной командой:
-    ///  1) собрать билд и запустить его с аргументами -traceShaders -warmupTour, например из папки билда:
+    /// Запись наборов (после того как в игре появились новые локации или материалы) - одной командой, но два раза: на
+    /// уровне графики с SSAO (Высокое или Максимальное) и без него (Среднее или Низкое). Уровень выбирается заранее, в
+    /// настройках обычного запуска игры:
+    ///  1) собрать именно Development Build (галочка Development Build в Build Profiles; в обычном билде запись, и
+    ///     обходом, и руками, всегда пустая) и запустить его с аргументами -traceShaders -warmupTour, например из папки
+    ///     билда:
     ///     CONTOUR.exe -traceShaders -warmupTour
     ///     Игра сама начнётся из главного меню, ShaderWarmupTourController обойдёт все локации каталога (точки обзора
     ///     по всей локации, появление, плавление и разрастание заражения). Сохранения игрока при этом не трогаются:
@@ -31,26 +41,28 @@ namespace Game.Scripts.LocationScene.External.Controllers
     ///  2) закончив обход (или прервавшись на ошибке), обход сам сохраняет запись в
     ///     Application.persistentDataPath/ShaderWarmup (путь пишется в лог) и закрывает игру. Пустая запись
     ///     (0 состояний) не сохраняется: прежний файл там не перезаписывается, в логе ошибка;
-    ///  3) положить файл в проект (Assets/Game/Shaders/Warmup) вместо прежнего и, если он новый, добавить его в
-    ///     Collections этого компонента.
+    ///  3) забрать файл до второго обхода: имя у записи всегда одно (Locations_(API).graphicsstate), второй обход её
+    ///     перезапишет. Положить его в проект (Assets/Game/Shaders/Warmup) вместо прежнего: запись с SSAO - под тем же
+    ///     именем, запись без SSAO - под именем Locations_NoSSAO_(API).graphicsstate. Новый файл добавить в Sets этого
+    ///     компонента вместе с его рендерером.
     /// Без -warmupTour запись идёт во время обычной игры: пройти все локации руками и выйти из игры - запись
     /// сохранится при выходе. Пока идёт запись, прогрев не делается: запись начинается с чистого листа. В редакторе
     /// запись не идёт (там шейдеры собирает сам редактор), а сам обход можно проверить меню UnityDev/Shaders/Warmup Tour.
-    /// Для каждого графического API (D3D12, Vulkan...) нужен свой файл. API GraphicsStateCollection в Unity 6
+    /// Для каждого графического API (D3D12, Vulkan...) нужны свои два файла. API GraphicsStateCollection в Unity 6
     /// помечен как экспериментальный.
     /// </summary>
     public class ShaderWarmupController : MonoBehaviour
     {
         private const string TraceArgument = "-traceShaders";
 
-        [Tooltip("Записанные наборы состояний шейдеров (.graphicsstate). Прогреваются те, что записаны на " +
-                 "текущем графическом API.")]
-        [SerializeField] private GraphicsStateCollection[] m_Collections = Array.Empty<GraphicsStateCollection>();
+        [Tooltip("Записанные наборы состояний шейдеров. Прогреваются те, что записаны на текущем графическом API и " +
+                 "для рендерера, которым сейчас рисует игра (его меняет уровень графики в настройках).")]
+        [SerializeField] private ShaderWarmupSet[] m_Sets = Array.Empty<ShaderWarmupSet>();
         [Tooltip("Писать в консоль, что и за сколько прогрето.")]
         [SerializeField] private bool m_LogWarmup = true;
 
         // Ядро пересоздаётся при возврате к сохранению - прогрев и запись живут весь запуск игры.
-        private static bool s_IsWarmedUp;
+        private static readonly HashSet<GraphicsStateCollection> s_WarmedUp = new();
         private static GraphicsStateCollection s_Trace;
         // Запись остановлена и сохранена (или оказалась пустой). s_Trace при этом остаётся - по нему видно, сколько
         // попало в запись.
@@ -76,7 +88,7 @@ namespace Game.Scripts.LocationScene.External.Controllers
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
-            s_IsWarmedUp = false;
+            s_WarmedUp.Clear();
             s_Trace = null;
             s_IsTraceSaved = false;
         }
@@ -90,17 +102,11 @@ namespace Game.Scripts.LocationScene.External.Controllers
         }
 
         /// <summary>
-        /// Прогревает наборы для текущего графического API. Повторный вызов за тот же запуск игры ничего не делает.
+        /// Прогревает наборы для текущего графического API и текущего рендерера. Набор, который в этом запуске игры уже
+        /// прогревался, пропускается.
         /// </summary>
         public async UniTask WarmUpAsync(CancellationToken token)
         {
-            if (s_IsWarmedUp)
-            {
-                return;
-            }
-
-            s_IsWarmedUp = true;
-
             // В редакторе шейдеры собирает сам редактор (и на своём графическом API) - прогрев нужен только в билде.
             if (Application.isEditor)
             {
@@ -119,41 +125,95 @@ namespace Game.Scripts.LocationScene.External.Controllers
                 return;
             }
 
-            var watch = Stopwatch.StartNew();
-            int warmedCount = 0;
-            bool hasCollection = false;
+            var rendererData = GetDefaultRendererData();
+            bool hasSet = false;
 
-            foreach (var collection in m_Collections)
+            foreach (var set in m_Sets)
             {
-                if (collection == null || collection.graphicsDeviceType != SystemInfo.graphicsDeviceType)
+                if (!IsSuitable(set, rendererData))
                 {
                     continue;
                 }
 
-                hasCollection = true;
-                var handle = collection.WarmUp();
+                hasSet = true;
 
-                while (!handle.IsCompleted)
+                if (s_WarmedUp.Add(set.Collection))
                 {
-                    await UniTask.Yield(token);
+                    await WarmUpAsync(set.Collection, token);
                 }
-
-                handle.Complete();
-                warmedCount += collection.totalGraphicsStateCount;
             }
 
-            if (hasCollection && warmedCount == 0)
+            if (!hasSet && m_LogWarmup)
             {
-                // Набор для этого API есть, но в нём ничего нет - запись не удалась, прогревать нечего.
-                Debug.LogWarning($"[ShaderWarmup] набор для {SystemInfo.graphicsDeviceType} пуст (0 состояний) - шейдеры " +
-                                 "не прогреты. Запись надо сделать заново: CONTOUR.exe -traceShaders -warmupTour", this);
+                Debug.Log($"[ShaderWarmup] нет набора для {SystemInfo.graphicsDeviceType} и рендерера " +
+                          $"{(rendererData != null ? rendererData.name : "(не URP)")} - шейдеры не прогреты", this);
             }
-            else if (m_LogWarmup)
+        }
+
+        private async UniTask WarmUpAsync(GraphicsStateCollection collection, CancellationToken token)
+        {
+            int stateCount = collection.totalGraphicsStateCount;
+
+            if (stateCount == 0)
             {
-                Debug.Log(warmedCount > 0
-                    ? $"[ShaderWarmup] прогрето состояний шейдеров: {warmedCount} за {watch.Elapsed.TotalMilliseconds:F0} мс ({SystemInfo.graphicsDeviceType})"
-                    : $"[ShaderWarmup] нет набора для {SystemInfo.graphicsDeviceType} - шейдеры не прогреты", this);
+                // Набор есть, но в нём ничего нет - запись не удалась, прогревать нечего.
+                Debug.LogWarning($"[ShaderWarmup] набор {collection.name} пуст (0 состояний) - шейдеры не прогреты. Запись " +
+                                 "надо сделать заново, только в Development Build (в обычном билде она пустая): " +
+                                 "CONTOUR.exe -traceShaders -warmupTour", this);
+                return;
             }
+
+            var watch = Stopwatch.StartNew();
+            var handle = collection.WarmUp();
+
+            while (!handle.IsCompleted)
+            {
+                await UniTask.Yield(token);
+            }
+
+            handle.Complete();
+
+            if (m_LogWarmup)
+            {
+                Debug.Log($"[ShaderWarmup] прогрето состояний шейдеров: {stateCount} " +
+                          $"за {watch.Elapsed.TotalMilliseconds:F0} мс ({SystemInfo.graphicsDeviceType}, " +
+                          $"набор {collection.name})", this);
+            }
+        }
+
+        private static bool IsSuitable(ShaderWarmupSet set, ScriptableRendererData rendererData)
+        {
+            return set.Collection != null
+                   && set.Collection.graphicsDeviceType == SystemInfo.graphicsDeviceType
+                   && (set.Renderer == null || set.Renderer == rendererData);
+        }
+
+        /// <summary>
+        /// Данные рендерера по умолчанию - того, которым сейчас рисуют камеры игры. null - игра рисует не через URP.
+        /// </summary>
+        private static ScriptableRendererData GetDefaultRendererData()
+        {
+            var pipeline = UniversalRenderPipeline.asset;
+
+            if (pipeline == null)
+            {
+                return null;
+            }
+
+            // Какие данные выбраны по умолчанию, URP наружу не отдаёт - только сам рендерер (-1 - "по умолчанию"). Его
+            // место в списке рендереров то же, что у данных в списке данных.
+            var defaultRenderer = pipeline.GetRenderer(-1);
+            var renderers = pipeline.renderers;
+
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                if (renderers[i] == defaultRenderer)
+                {
+                    return pipeline.rendererDataList[i];
+                }
+            }
+
+            return null;
         }
 
         private static void StartTrace()
@@ -172,6 +232,12 @@ namespace Game.Scripts.LocationScene.External.Controllers
             // до сохранения не дошёл.
             Application.quitting += SaveTraceOnQuit;
             Debug.Log($"[ShaderWarmup] Идёт запись состояний шейдеров ({SystemInfo.graphicsDeviceType}). Пройдите все локации и выйдите из игры.");
+
+            if (!Debug.isDebugBuild)
+            {
+                Debug.LogWarning("[ShaderWarmup] Это не Development Build - запись получится пустой (0 состояний). Соберите билд " +
+                                 "с галочкой Development Build в Build Profiles.");
+            }
         }
 
         /// <summary>
@@ -198,7 +264,8 @@ namespace Game.Scripts.LocationScene.External.Controllers
             {
                 Debug.LogError($"[ShaderWarmup] Запись состояний шейдеров ({SystemInfo.graphicsDeviceType}) пуста: 0 состояний" +
                                (liveStateCount > 0 ? $" (до остановки записи было {liveStateCount})" : "") +
-                               ". Файл не сохранён, прежний файл (если был) не перезаписан.");
+                               ". Файл не сохранён, прежний файл (если был) не перезаписан." +
+                               (Debug.isDebugBuild ? "" : " Причина: это не Development Build, запись идёт только в нём."));
                 return false;
             }
 

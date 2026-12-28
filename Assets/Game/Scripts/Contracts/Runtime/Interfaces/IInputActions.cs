@@ -8,6 +8,12 @@ namespace Game.Scripts.Contracts
         void AddPressingButtonRAction(Action action);
         void AddPressingButtonEAction(Action action);
         void AddReleasingButtonEAction(Action action);
+
+        /// <summary>
+        /// E нажали, пока управление у игрока отобрано (открыто окно). Нажатие, которым окно открыли, сюда не приходит.
+        /// </summary>
+        void AddPressingButtonEWithoutControlAction(Action action);
+
         void AddPressingButtonTabAction(Action action);
         void AddPressingMouseLeftButtonDownAction(Action action);
         void AddPressingMouseLeftButtonUpAction(Action action);

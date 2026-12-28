@@ -150,6 +150,8 @@ namespace Game.Scripts.NPC.Runtime.Data
                  "быстрее - как у крайней. Порядок любой. Пусто - всегда Walk Step Distance. На шаги бега не влияет.")]
         [SerializeField] private NpcStepLength[] m_WalkStepLengths = Array.Empty<NpcStepLength>();
         [SerializeField, Range(0f, 1f)] private float m_StepVolume = 0.8f;
+        [Tooltip("Громкость шагов бега. 0 - как у спокойного шага (Step Volume).")]
+        [SerializeField, Range(0f, 1f)] private float m_RunStepVolume;
 
         [Header("Голос по состояниям")]
         [SerializeField] private NpcVoiceEntry[] m_Voices = Array.Empty<NpcVoiceEntry>();
@@ -169,6 +171,7 @@ namespace Game.Scripts.NPC.Runtime.Data
         public AudioClip[] RunSteps => m_RunSteps != null && m_RunSteps.Length > 0 ? m_RunSteps : WalkSteps;
         public float RunSpeedThreshold => m_RunSpeedThreshold;
         public float StepVolume => m_StepVolume;
+        public float RunStepVolume => m_RunStepVolume > 0f ? m_RunStepVolume : m_StepVolume;
         public float MinDistance => m_MinDistance;
         public float MaxDistance => Mathf.Max(m_MaxDistance, m_MinDistance + 0.1f);
         public FloorHearingSettings FloorHearing => m_FloorHearing;

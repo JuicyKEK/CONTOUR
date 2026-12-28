@@ -43,8 +43,9 @@ namespace Game.Scripts.NPC.Runtime.Controllers
     /// Исключение - галочка "вернуть к последнему сохранению" при убийстве.
     ///
     /// Здесь - запуск бота, порядок кадра, команды и события. Остальное делают: что бот знает об игроке - <see cref="NpcPlayerTracker"/>,
-    /// агрессию - <see cref="NpcAggression"/>, проходы (проём, перелезание, связь) - <see cref="NpcPassages"/>, позу на точке -
-    /// <see cref="NpcPose"/>, осмотр по сторонам - <see cref="NpcLookAround"/>, двери - <see cref="NpcDoorActions"/>, игрока в
+    /// агрессию - <see cref="NpcAggression"/>, проходы (проём, перелезание, связь) - <see cref="NpcPassages"/>, стоять, пока
+    /// анимация стоит, - <see cref="NpcBodyHold"/>, позу на точке - <see cref="NpcPose"/>, осмотр по сторонам -
+    /// <see cref="NpcLookAround"/>, двери - <see cref="NpcDoorActions"/>, игрока в
     /// руках - <see cref="NpcPlayerHold"/>, бросок - <see cref="NpcGrabThrow"/>, убийство - <see cref="NpcPlayerKill"/>, удар глазами
     /// игрока - <see cref="NpcPlayerHit"/>, возврат к сохранению - <see cref="NpcDeathReturn"/>, звук - <see cref="NpcAudioPlayer"/>,
     /// поворот головы и рук к игроку - <see cref="NpcBodyAimView"/>, отладку в окне сцены - <see cref="NpcGizmosView"/>.
@@ -175,6 +176,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         private NpcPlayerTracker m_PlayerTracker;
         private NpcAggression m_Aggression;
         private NpcPassages m_Passages;
+        private NpcBodyHold m_BodyHold;
         private NpcPose m_Pose;
         private NpcLookAround m_LookAround;
         private NpcDoorActions m_Doors;
@@ -314,6 +316,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_AnimatorDriver.TransitionStarted += state => PlayActionSound(state);
             m_PlayerTracker = new NpcPlayerTracker(m_Blackboard, m_Perception);
             m_Passages = new NpcPassages(m_Blackboard, m_AnimatorDriver, m_Doorway, m_Climb, m_LinkWalk);
+            m_BodyHold = new NpcBodyHold(m_Agent);
             m_Pose = new NpcPose(transform, m_Agent);
             m_LookAround = new NpcLookAround(this);
             m_PlayerHold = new NpcPlayerHold(this, m_Blackboard, m_Pose, m_PlayerCapture, m_Animator);
@@ -446,6 +449,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 m_Blackboard.PlayerTransform = m_PlayerLocator?.PlayerTransform;
             }
 
+            m_BodyHold.Release();
             m_PlayerTracker.Tick(deltaTime);
 
             if (m_Blackboard.AttackCooldownTimer > 0f)
@@ -490,7 +494,15 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 m_CurrentSpeed = 0f;
             }
 
-            m_AnimatorDriver.Update(m_CurrentSpeed, m_StateMachine.CurrentStateId, m_Blackboard.IsAggressive, Anger);
+            float desiredSpeed = m_PlayerHit.IsActive ? 0f : m_Passages.DesiredSpeed;
+            m_AnimatorDriver.Update(m_CurrentSpeed, desiredSpeed, m_StateMachine.CurrentStateId, m_Blackboard.IsAggressive, Anger);
+
+            // В проходе, в позе и в ударе глазами игрока бота ведут они сами.
+            if (m_AnimatorDriver.IsHoldingBody && !m_Passages.IsActive && !IsPosed && !m_PlayerHit.IsActive)
+            {
+                m_BodyHold.Hold(deltaTime);
+            }
+
             m_Audio.UpdateFloor(transform.position, m_Blackboard.PlayerTransform);
             m_Audio.Tick(transform.position, FootstepSpeed, deltaTime);
             m_Pose.Tick(deltaTime);
@@ -526,6 +538,14 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             return m_PlayerTracker != null && m_PlayerTracker.HasClearLine();
         }
 
+        /// <summary>
+        /// Увидел бы бот игрока, стоя в position лицом к нему (дальность и препятствия - как у его зрения).
+        /// </summary>
+        public bool CanSeePlayerFrom(Vector3 position)
+        {
+            return m_Perception != null && m_Perception.CanSeeFrom(position, m_Blackboard.PlayerTransform);
+        }
+
         // Галочка "Хватать сразу": бот в погоне, знает, где игрок, и может напасть (в досягаемости, по высоте, луч чист).
         private bool CanGrabRightAway()
         {
@@ -554,6 +574,8 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             {
                 LogDebug($"{from} -> {to}");
             }
+
+            m_BodyHold.Forget();
 
             // Поза на точке остаётся только пока бот занят своими делами, шипит, рычит или тянет руки (не вставая).
             if (to != NpcStateId.Patrol && to != NpcStateId.Threaten && to != NpcStateId.Roar && to != NpcStateId.Reach)
@@ -603,6 +625,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_AnimatorDriver.Bind(animator);
             m_AnimatorDriver.SetRunClipSpeed(animations is INpcRunAnimationSpeed run ? run.RunClipSpeed : 0f);
             m_AnimatorDriver.SetTransitionClips(animations is INpcTransitionAnimations transitions ? transitions.TransitionClips : null);
+            m_AnimatorDriver.SetWalkStates(animations is INpcWalkAnimations walk ? walk.WalkStates : null);
             m_Climb.Bind(m_Agent, animations as INpcClimbAnimations);
             m_BodyAim.Bind(animator);
             m_Audio?.SetProfile(CurrentSounds);

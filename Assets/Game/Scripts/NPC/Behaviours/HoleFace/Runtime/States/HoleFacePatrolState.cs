@@ -1,7 +1,6 @@
 ﻿using Game.Scripts.NPC.Runtime.Core;
 using Game.Scripts.NPC.Runtime.Interfaces;
 using Game.Scripts.NPC.Runtime.States;
-using UnityEngine;
 
 namespace Game.Scripts.NPC.Behaviours.HoleFace
 {
@@ -9,21 +8,39 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
     /// Обход HoleFace (подменяет стандартный Patrol): увидел игрока, который не проходит проверку (не смотрит на букет), -
     /// останавливается и даёт ему время (Notice); игрок смотрит на букет - обход продолжается. Не видит игрока, но услышал
     /// его - бежит на звук (GoToLastSeen). Агрессивный (погоня ещё не снята) - как стандартный обход.
-    /// С точки маршрута с вероятностью NearPlayerChance идёт не к следующей по кругу, а к той, что ближе всех к игроку по
-    /// пути NavMesh, и дальше обходит маршрут от неё. Вероятность - по текущей ступени (HoleFaceEscalation).
+    /// Куда идти - решает HoleFaceProwl: держится неподалёку от игрока, время от времени проходит на виду у него и подходит к
+    /// нему.
     /// </summary>
     public class HoleFacePatrolState : NpcPatrolState
     {
         private readonly INpcPlayerCheck m_Check;
         private readonly INpcHearing m_Hearing;
-        private readonly HoleFaceEscalation m_Escalation;
-        private readonly NpcPathMeter m_PathMeter = new();
+        private readonly HoleFaceProwl m_Prowl;
 
-        public HoleFacePatrolState(INpcPlayerCheck check, INpcHearing hearing, HoleFaceEscalation escalation)
+        public HoleFacePatrolState(INpcPlayerCheck check, INpcHearing hearing, HoleFaceProwl prowl)
         {
             m_Check = check;
             m_Hearing = hearing;
-            m_Escalation = escalation;
+            m_Prowl = prowl;
+        }
+
+        public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
+        {
+            var next = base.Tick(blackboard, deltaTime);
+
+            if (next.HasValue || blackboard.PlayerTransform == null)
+            {
+                return next;
+            }
+
+            bool isOutdated = m_Prowl.Tick(blackboard.CanSeePlayer, blackboard.DistanceToPlayer, deltaTime);
+
+            if (isOutdated && !IsDwelling)
+            {
+                SelectAgain(blackboard);
+            }
+
+            return null;
         }
 
         protected override NpcStateId? ReactToPlayer(NpcBlackboard blackboard)
@@ -41,41 +58,9 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
             return NpcPlayerCheckReaction.OnPlayerHeard(blackboard, m_Hearing);
         }
 
-        protected override int SelectNextIndex(NpcBlackboard blackboard, int defaultNext)
+        protected override NpcPatrolTarget SelectNext(NpcBlackboard blackboard, int defaultNext)
         {
-            if (blackboard.PlayerTransform == null || Random.value >= m_Escalation.Current.NearPlayerChance)
-            {
-                return defaultNext;
-            }
-
-            return FindNearestToPlayerIndex(blackboard, defaultNext);
-        }
-
-        // Точка, на которой бот стоит, не в счёт. До игрока не дойти ни от одной - следующая по кругу.
-        private int FindNearestToPlayerIndex(NpcBlackboard blackboard, int defaultNext)
-        {
-            var points = blackboard.PatrolRoute.Points;
-            var playerPosition = blackboard.PlayerTransform.position;
-            int nearest = defaultNext;
-            float nearestLength = float.MaxValue;
-
-            for (int i = 0; i < points.Count; i++)
-            {
-                var point = points[i].Point;
-
-                if (i == blackboard.CurrentPatrolIndex || point == null)
-                {
-                    continue;
-                }
-
-                if (m_PathMeter.TryMeasure(blackboard.Agent, playerPosition, point.position, out float length) && length < nearestLength)
-                {
-                    nearestLength = length;
-                    nearest = i;
-                }
-            }
-
-            return nearest;
+            return blackboard.PlayerTransform != null ? m_Prowl.SelectNext(defaultNext) : base.SelectNext(blackboard, defaultNext);
         }
     }
 }

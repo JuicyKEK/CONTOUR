@@ -4,8 +4,8 @@ using UnityEngine.AI;
 namespace Game.Scripts.NPC.Runtime.Core
 {
     /// <summary>
-    /// Длина пути по NavMesh между двумя местами для агента бота (не от самого бота). Путь и углы - свои на каждый
-    /// экземпляр, при подсчёте память не выделяется.
+    /// Путь по NavMesh между двумя местами для агента бота (не от самого бота): длина и как близко он проходит мимо другого
+    /// места. Путь и углы - свои на каждый экземпляр, при подсчёте память не выделяется.
     /// </summary>
     public sealed class NpcPathMeter
     {
@@ -15,11 +15,13 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         private readonly NavMeshPath m_Path = new();
         private readonly Vector3[] m_Corners = new Vector3[MaxCorners];
+        private int m_CornerCount;
 
         /// <summary>False - целого пути нет (или место вне NavMesh бота).</summary>
         public bool TryMeasure(NavMeshAgent agent, Vector3 from, Vector3 to, out float length)
         {
             length = 0f;
+            m_CornerCount = 0;
 
             if (agent == null)
             {
@@ -44,12 +46,35 @@ namespace Game.Scripts.NPC.Runtime.Core
                 return false;
             }
 
+            m_CornerCount = count;
+
             for (int i = 1; i < count; i++)
             {
                 length += Vector3.Distance(m_Corners[i - 1], m_Corners[i]);
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// Как близко (м, по полу) последний измеренный путь проходит мимо place.
+        /// </summary>
+        public float GetGap(Vector3 place)
+        {
+            float gap = float.MaxValue;
+
+            for (int i = 1; i < m_CornerCount; i++)
+            {
+                var start = m_Corners[i - 1];
+                var step = m_Corners[i] - start;
+                var toPlace = place - start;
+                step.y = 0f;
+                toPlace.y = 0f;
+                float part = step.sqrMagnitude > 0.0001f ? Mathf.Clamp01(Vector3.Dot(toPlace, step) / step.sqrMagnitude) : 0f;
+                gap = Mathf.Min(gap, (toPlace - step * part).magnitude);
+            }
+
+            return gap;
         }
     }
 }
