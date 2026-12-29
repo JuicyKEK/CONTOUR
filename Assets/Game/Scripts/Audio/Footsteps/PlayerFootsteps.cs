@@ -185,7 +185,7 @@ namespace Game.Scripts.Audio.Footsteps
                 return;
             }
 
-            var clip = surface.PickClip(gait == PlayerGait.Sprint, m_LastClip);
+            var clip = surface.PickClip(gait, m_LastClip);
 
             if (clip == null)
             {

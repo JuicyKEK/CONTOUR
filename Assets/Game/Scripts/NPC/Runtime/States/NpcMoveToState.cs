@@ -47,18 +47,20 @@ namespace Game.Scripts.NPC.Runtime.States
             }
 
             m_HasDestination = NpcNavigation.TrySetDestination(blackboard.Agent, blackboard.MoveTarget);
+            blackboard.Controller.PlayAnimationSound(GetStartSoundKey(blackboard));
+        }
 
+        /// <summary>Ключ анимации и звука начала движения - по темпу. Наследник может заменить его (null - без звука).</summary>
+        protected virtual string GetStartSoundKey(NpcBlackboard blackboard)
+        {
             switch (blackboard.MovePace)
             {
                 case NpcPace.Chase:
-                    blackboard.Controller.PlayAnimationSound("Chase");
-                    break;
+                    return "Chase";
                 case NpcPace.Search:
-                    blackboard.Controller.PlayAnimationSound("Search");
-                    break;
+                    return "Search";
                 default:
-                    blackboard.Controller.PlayAnimationSound("Patrol");
-                    break;
+                    return "Patrol";
             }
         }
 

@@ -1,0 +1,76 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46584da3f2fa9b44f8b1e3b30b8e1a02, type: 3}
+  m_Name: NpcAnimationProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.RunSpeedAnimationProfileSO
+  m_Controller: {fileID: 9100000, guid: 25c3c38963bd3a549ba4616604539250, type: 2}
+  m_Actions:
+  - Key: Attack
+    AnimatorState: LungeGrab
+  - Key: Sniff
+    AnimatorState: Idle
+  m_DoorwayClips: []
+  m_KillClips:
+  - Clip: {fileID: 441748956732357458, guid: bdc9d66411127da4296da7670b94b7cc, type: 3}
+    Use: 1
+    FadeAt: 5.2
+    Distance: 1.9
+    EndOffset: {x: 0, y: 0}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Sounds:
+    - Clip: {fileID: 8300000, guid: b010f5e51286aa64d8b353362944ea21, type: 3}
+      Delay: 0
+      Volume: 1
+      Loop: 0
+    - Clip: {fileID: 8300000, guid: fc1caff2dc5eb054c8af598247f60e3f, type: 3}
+      Delay: 0.6
+      Volume: 1
+      Loop: 0
+    - Clip: {fileID: 8300000, guid: a22d6ee362d417f49b19cba4bae4cca2, type: 3}
+      Delay: 1.96
+      Volume: 1
+      Loop: 0
+    - Clip: {fileID: 8300000, guid: 61bdf534be2c40342bba2919ad867cdf, type: 3}
+      Delay: 3.2
+      Volume: 1
+      Loop: 0
+    - Clip: {fileID: 8300000, guid: db458fa6daa55864d94a18cbbeda5f0d, type: 3}
+      Delay: 3.9
+      Volume: 1
+      Loop: 0
+    - Clip: {fileID: 8300000, guid: aac41b98658358948909c84b64007398, type: 3}
+      Delay: 4.6
+      Volume: 1
+      Loop: 0
+    - Clip: {fileID: 8300000, guid: 4a9bfe4121d2dba4d8e2a452a68f494a, type: 3}
+      Delay: 5.1
+      Volume: 1
+      Loop: 0
+    Picture:
+      Texture: {fileID: 0}
+      MoreTextures: []
+      StartTime: 0
+      Duration: 0
+      Brightness: 0
+  m_KillEyeBone: PlayerEye
+  m_RunClipSpeed: 6

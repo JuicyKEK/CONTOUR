@@ -1,0 +1,105 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9691c53618943299a0c98a57a73f0c0, type: 3}
+  m_Name: NpcSoundProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.NpcSoundProfileSO
+  m_Actions:
+  - Key: Kill_PipeArmsMechanic
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 8355c728f1036594fa8126614504cd56, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: Notice
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 7c7ee3a320197a844ad230d2bcb592c1, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: PipeCoil
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 412f7d56e7656324ca148baf39f3d441, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: PipeReach
+    Sounds:
+    - Clip: {fileID: 8300000, guid: d1318b0a0d4cafc448d672e7ee8fc6bb, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  m_FootstepsFromAnimation: 0
+  m_WalkSteps:
+  - {fileID: 8300000, guid: 2dcf36639ebd8ec44a17cab45507502d, type: 3}
+  - {fileID: 8300000, guid: 3eb36cabf6639394cae757dcd9cb3188, type: 3}
+  - {fileID: 8300000, guid: 5d1662bce9785624084170dee5696065, type: 3}
+  - {fileID: 8300000, guid: 437c9d196fd56b640be11b6cddfffaa8, type: 3}
+  - {fileID: 8300000, guid: f8bc4756f962f3a49a98df35dd0465f0, type: 3}
+  - {fileID: 8300000, guid: 6a3e23a1da440684a9eb564e10d79a04, type: 3}
+  m_RunSteps:
+  - {fileID: 8300000, guid: d43b1837b1308e84d9806f350db85c31, type: 3}
+  - {fileID: 8300000, guid: 142b79ecd2ff51148960b67ed549bb4b, type: 3}
+  - {fileID: 8300000, guid: f3117bc1c96d9a7489c36ed2787b4cd7, type: 3}
+  - {fileID: 8300000, guid: 93729d919e8fe66469c27ca07f6c8f20, type: 3}
+  - {fileID: 8300000, guid: 0ca1f77b9e9f38a4e8f61189b7acc9f6, type: 3}
+  - {fileID: 8300000, guid: 53ec984b270074941b11f9664fa6774b, type: 3}
+  m_RunSpeedThreshold: 3
+  m_WalkStepDistance: 0.5
+  m_RunStepDistance: 1.382
+  m_WalkStepLengths: []
+  m_StepVolume: 0.85
+  m_RunStepVolume: 1
+  m_Voices:
+  - State: 0
+    Clips:
+    - {fileID: 8300000, guid: 889544326994b7a49b3e9fa8c065fb18, type: 3}
+    - {fileID: 8300000, guid: a82bca31731e1aa498b59a87da6392a3, type: 3}
+    - {fileID: 8300000, guid: fad5429b8ec901044a57a2dbb4ce3f8f, type: 3}
+    - {fileID: 8300000, guid: f37d50d0d7144e449ada3426d68aa23b, type: 3}
+    Loop: 0
+    MinInterval: 2.5
+    MaxInterval: 6
+    Volume: 0.85
+  - State: 2
+    Clips:
+    - {fileID: 8300000, guid: 889544326994b7a49b3e9fa8c065fb18, type: 3}
+    - {fileID: 8300000, guid: a82bca31731e1aa498b59a87da6392a3, type: 3}
+    - {fileID: 8300000, guid: fad5429b8ec901044a57a2dbb4ce3f8f, type: 3}
+    - {fileID: 8300000, guid: f37d50d0d7144e449ada3426d68aa23b, type: 3}
+    Loop: 0
+    MinInterval: 2.5
+    MaxInterval: 6
+    Volume: 0.85
+  - State: 6
+    Clips:
+    - {fileID: 8300000, guid: 00ed347e906d8654192bbb4903acda3e, type: 3}
+    - {fileID: 8300000, guid: 3ef010ec30ead504db8387d2b8338c0c, type: 3}
+    - {fileID: 8300000, guid: 2944f32ab774cff4993097d86742355f, type: 3}
+    Loop: 0
+    MinInterval: 1.5
+    MaxInterval: 4
+    Volume: 0.95
+  - State: 3
+    Clips:
+    - {fileID: 8300000, guid: 44f495cd560dd0c44b24ba273b281d33, type: 3}
+    - {fileID: 8300000, guid: fe88b36190a574d41ada656c08f55e70, type: 3}
+    - {fileID: 8300000, guid: 2224b8b687afe154290fd392482d68ff, type: 3}
+    - {fileID: 8300000, guid: c8f66b975421f8a46a06688e4a80f509, type: 3}
+    Loop: 0
+    MinInterval: 0.6
+    MaxInterval: 1.7
+    Volume: 1
+  m_MinDistance: 1.5
+  m_MaxDistance: 18
+  m_FloorHearing:
+    m_FloorHeight: 0
+    m_NextFloorDistance: 4.5

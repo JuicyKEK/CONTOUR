@@ -1,0 +1,79 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a5f48c856b1c3840b61f224804e648f, type: 3}
+  m_Name: MimicSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Behaviours.Mimic.MimicSettingsSO
+  m_Acts:
+  - Kind: 0
+    Weight: 1
+    InClip: {fileID: -5982346624505652699, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    IsInBackwards: 1
+    BackwardsInSoundKey: Mimic_StandUp
+    LoopClip: {fileID: 3134719779265531519, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    OutClip: {fileID: -5982346624505652699, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+  - Kind: 1
+    Weight: 2
+    InClip: {fileID: 3218367459576104098, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    IsInBackwards: 0
+    BackwardsInSoundKey: 
+    LoopClip: {fileID: -4512091858313833426, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    OutClip: {fileID: -5982346624505652699, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+  - Kind: 2
+    Weight: 1
+    InClip: {fileID: -6895018552807828627, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    IsInBackwards: 0
+    BackwardsInSoundKey: 
+    LoopClip: {fileID: -5571151512649791921, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    OutClip: {fileID: -1499512724402822097, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+  - Kind: 3
+    Weight: 1
+    InClip: {fileID: 2285877872134788196, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    IsInBackwards: 0
+    BackwardsInSoundKey: 
+    LoopClip: {fileID: -7455064723770940699, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    OutClip: {fileID: 8944865031423801471, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+  - Kind: 4
+    Weight: 1
+    InClip: {fileID: -6131423491057700094, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    IsInBackwards: 0
+    BackwardsInSoundKey: 
+    LoopClip: {fileID: 0}
+    OutClip: {fileID: 0}
+  - Kind: 4
+    Weight: 1
+    InClip: {fileID: 27040439521175907, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+    IsInBackwards: 0
+    BackwardsInSoundKey: 
+    LoopClip: {fileID: 0}
+    OutClip: {fileID: 0}
+  m_ActSeconds: {x: 4, y: 7}
+  m_WalkBlendSeconds: 0.3
+  m_WalkRestShare: 0.027777778
+  m_MinWalkDistance: 3
+  m_WallGap: 0.35
+  m_MoveSpeed: 0.5
+  m_LookUpAngle: 25
+  m_AdjustSeconds: 2
+  m_PatienceSeconds: 1.5
+  m_CalmSeconds: 1.5
+  m_KeepAngerSeconds: 1.5
+  m_WarningLevel: 0.35
+  m_WarningSeconds: 2
+  m_CalmLevel: 0.05
+  m_WrongClip: {fileID: 8736384608768772301, guid: b07650d7d15a23049bb50b4336d2f028, type: 3}
+  m_WrongSoundKey: Mimic_Wrong
+  m_StepsWhenTurning: 1
+  m_TurnDegreesPerStep: 70
+  m_TurnStepSize: 1
+  m_TurnStepStart: 0.44
+  m_TurnRightLegsStart: 0.58
+  m_LoseSightSeconds: 3

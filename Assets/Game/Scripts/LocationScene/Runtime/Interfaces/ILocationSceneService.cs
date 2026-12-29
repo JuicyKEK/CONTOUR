@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using Game.Scripts.LocationScene.Runtime.Data;
 using R3;
 using UnityEngine.SceneManagement;
@@ -86,5 +89,20 @@ namespace Game.Scripts.LocationScene.Runtime.Interfaces
         /// останавливается, а уже загруженная выгружается); false - игрок ушёл внутрь перехода.
         /// </param>
         void PlayerLeftGate(LocationTransitionDefinitionSO transition, LocationDefinitionSO gateLocation, bool isInLocation);
+
+        /// <summary>
+        /// Переезд в локацию, к которой нет переходной сцены (лифт): <paramref name="destination"/> подгружается, текущая
+        /// остаётся; когда всё загрузилось и запустилось, в одном кадре игрок переносится и локация становится текущей, а
+        /// прежняя выгружается. Где стоит игрок, пока идёт загрузка, решает тот, кто везёт. Возвращает false, если переезд
+        /// не состоялся (локация не загрузилась, отказ <paramref name="prepareSwitch"/>), - загруженные сцены тогда те же, что были.
+        /// </summary>
+        /// <param name="pendingLocation">
+        /// Соседняя локация, которая станет подгружаемой после переезда: игрок приехал в переходную сцену - локация на другом
+        /// её конце. null - игрок приехал в саму локацию.
+        /// </param>
+        /// <param name="prepareSwitch">Всё загружено: последнее ожидание перед переносом (погасить свет). false - отменить переезд.</param>
+        /// <param name="movePlayer">Перенести игрока. Сразу после этого, в том же кадре, меняется текущая локация.</param>
+        UniTask<bool> TravelAsync(LocationDefinitionSO destination, LocationDefinitionSO pendingLocation,
+            Func<UniTask<bool>> prepareSwitch, Action movePlayer, CancellationToken token);
     }
 }

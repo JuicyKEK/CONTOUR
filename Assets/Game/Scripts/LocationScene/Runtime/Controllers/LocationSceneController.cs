@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading;
@@ -8,6 +9,7 @@ using JuicyDI.Attributes;
 using R3;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using Object = UnityEngine.Object;
 
 namespace Game.Scripts.LocationScene.Runtime.Controllers
 {
@@ -181,6 +183,45 @@ namespace Game.Scripts.LocationScene.Runtime.Controllers
 
             // Вышел в саму локацию - соседняя больше не нужна; ушёл внутрь перехода - нужна.
             SetLocations(gateLocation, isInLocation ? null : transition.GetOpposite(gateLocation));
+        }
+
+        public async UniTask<bool> TravelAsync(LocationDefinitionSO destination, LocationDefinitionSO pendingLocation,
+            Func<UniTask<bool>> prepareSwitch, Action movePlayer, CancellationToken token)
+        {
+            var origin = m_CurrentLocation.Value;
+
+            if (m_IsDestroyed || !m_IsGameStarted || origin == null || destination == null || destination == origin)
+            {
+                Debug.LogError($"[LocationScene] Переезд из '{GetName(origin)}' в '{GetName(destination)}' невозможен: игра ещё не " +
+                               "началась, локация не назначена или игрок уже в ней.", this);
+                return false;
+            }
+
+            var previousPending = m_PendingLocation;
+            Log($"переезд: {GetName(origin)} -> {GetName(destination)}");
+            SetLocations(origin, destination);
+
+            await UniTask.WaitUntil(() => m_IsDestroyed || IsSceneSetReady, cancellationToken: token);
+
+            bool isReady = !m_IsDestroyed && IsLocationLoaded(destination)
+                           && (prepareSwitch == null || await prepareSwitch());
+
+            // Пока ждали, набор сцен мог сменить триггер перехода - тогда переезда уже нет.
+            if (m_IsDestroyed || m_CurrentLocation.Value != origin || m_PendingLocation != destination)
+            {
+                return false;
+            }
+
+            if (!isReady)
+            {
+                Debug.LogError($"[LocationScene] Переезд в '{GetName(destination)}' отменён: локация не загрузилась или приехать некуда.", this);
+                SetLocations(origin, previousPending);
+                return false;
+            }
+
+            movePlayer?.Invoke();
+            SetLocations(destination, pendingLocation);
+            return true;
         }
 
         #region Старт игры (вызывает LocationGameStarter)

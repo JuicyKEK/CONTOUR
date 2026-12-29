@@ -1,0 +1,242 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 07f2e50e1b2c6d647a4b1d1507edccae, type: 3}
+  m_Name: ShadowSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Behaviours.Shadow.ShadowSettingsSO
+  m_NearDistance: 10
+  m_NearShare: 0.6
+  m_NearMinDistance: 3
+  m_AwayRadius: {x: 10, y: 30}
+  m_AwayMinDistance: 15
+  m_PickAttempts: 20
+  m_RoamPause: {x: 1, y: 4}
+  m_RoamPauseKey: 
+  m_CheckInterval: 1
+  m_RouteClearance: 6
+  m_OpenApproachChance: 0.25
+  m_RouteCheckStep: 1.5
+  m_ReserveMax: 8
+  m_ReserveLeave: 6
+  m_ReserveReturn: 1
+  m_StartAwaySeconds: 60
+  m_StartAwayLoudSurface: {fileID: 11400000, guid: 1baee2466d3ae2c409b8d282d9e055cc, type: 2}
+  m_StartAwayHearingMargin: 3.5
+  m_HearingEnabled: 1
+  m_HearingMaxHeight: 3
+  m_LookAroundSeconds: 4
+  m_LookAroundAngle: 70
+  m_LookAroundPeriod: 4
+  m_LookAroundKey: LookAround
+  m_LockerSearchRadius: 10
+  m_MaxRows: 2
+  m_LockersPerRow: {x: 1, y: 2}
+  m_PlayerLockerChance: 0.2
+  m_ApproachTimeout: 15
+  m_FaceSpeed: 360
+  m_OpenState: Locker_Open
+  m_OpenSeconds: 4.2
+  m_LookState: Locker_Look
+  m_LookSeconds: 4.6
+  m_CloseState: Locker_Close
+  m_CloseSeconds: 2.8
+  m_OpenCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 39.999992
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.1
+      value: 4
+      inSlope: 39.999992
+      outSlope: 3.1250007
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.42
+      value: 5
+      inSlope: 3.1250007
+      outSlope: 33.33333
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.75
+      value: 16
+      inSlope: 33.33333
+      outSlope: 54.99999
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 2.15
+      value: 38
+      inSlope: 54.99999
+      outSlope: 56
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 2.4
+      value: 52
+      inSlope: 56
+      outSlope: 71.42858
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 2.68
+      value: 72
+      inSlope: 71.42858
+      outSlope: 75.000015
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 3
+      value: 96
+      inSlope: 75.000015
+      outSlope: 43.33334
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 3.3
+      value: 109
+      inSlope: 43.33334
+      outSlope: 6.666662
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 3.45
+      value: 110
+      inSlope: 6.666662
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  m_CloseCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 110
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.02
+      value: 110
+      inSlope: 0
+      outSlope: -24.999998
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.14
+      value: 107
+      inSlope: -24.999998
+      outSlope: -83.333305
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.32
+      value: 92
+      inSlope: -83.333305
+      outSlope: -185.71431
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.46
+      value: 66
+      inSlope: -185.71431
+      outSlope: -300.00012
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.68
+      value: 0
+      inSlope: -300.00012
+      outSlope: 62.499966
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.76
+      value: 5
+      inSlope: 62.499966
+      outSlope: -41.666664
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    - serializedVersion: 3
+      time: 1.88
+      value: 0
+      inSlope: -41.666664
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0
+      outWeight: 0
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  m_OpenSoundTime: 1
+  m_SlamTime: 1.68
+  m_KillLookTime: 3
+  m_PullSeconds: 0.35
+  m_FallbackLookState: ClawFan
+  m_FallbackLookSeconds: 5.4
+  m_FallbackDoorSeconds: 1
+  m_FallbackKillTime: 1
+  m_KillDistance: 1

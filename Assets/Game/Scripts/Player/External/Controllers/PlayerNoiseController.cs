@@ -10,7 +10,7 @@ namespace Game.Scripts.Player.External.Controllers
 {
     /// <summary>
     /// Шум игрока для монстров (IPlayerNoise): каждый шаг (IPlayerSteps) слышно на расстоянии, которое зависит от того, как
-    /// он сделан. Сам не решает, кто услышал, - это слух монстра (NpcHearing). Вешается на корень игрока.
+    /// он сделан; у поверхности может быть свой шум (вода, FootstepSurfaceSO.TryGetNoise). Сам не решает, кто услышал, - это слух монстра (NpcHearing). Вешается на корень игрока.
     /// </summary>
     [JDIMonoController]
     public class PlayerNoiseController : MonoBehaviour, IPlayerNoise, ISequence
@@ -43,7 +43,10 @@ namespace Game.Scripts.Player.External.Controllers
 
         private void OnStepped(PlayerStep step)
         {
-            float radius = GetRadius(step.Gait);
+            if (step.Surface == null || !step.Surface.TryGetNoise(step.Gait, out float radius))
+            {
+                radius = GetRadius(step.Gait);
+            }
 
             if (radius > 0f)
             {

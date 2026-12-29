@@ -690,3 +690,27 @@
 Отклонённые описания и логи лежат рядом с картинками в моей рабочей папке `gm/concepts/contour/monsters/m15_lab_more/` (файлы `.v1`, `.v2` и т. д.).
 
 **Всё вышеперечисленное решил я:** число (10), все десять монстров (кто это, одежда, как изуродован, поза, вид грибка), новый общий текст про лабораторию и номера с 11 в той же папке.
+
+## Крупные головы и кисти для моделей (28 декабря 2026)
+
+Твоё сообщение:
+
+> Сделай моли мостров и их анимации (все стандартные ходьба юег, идле, убийство игрока и пару от себя) по следующим концептам: Flesh_3, CookMonster_F4, ChainedSuit_Pose, ElevatorShadow_Pose, Faceless, InfectedDog, PoolManagerMonster_D_Stage1_All_LongArms, ScientistMonster_A8_Melted, TeacherLicker, Ukutysh (ему анимации убийства игрока не нужны, он мирный), Canteen_02_LongNeckServer, Canteen_09_TailHelper
+
+Модель целиком делалась по твоему концепту. Когда у готовой модели голова или кисти выходили неразборчивыми, я рисовал их отдельно и крупно по тому же концепту, делал отдельной деталью и пришивал к телу. Это те самые картинки.
+
+| Файл | Что это |
+|---|---|
+| `ChainedSuit/ChainedSuit_ModelHelmet.png` | Шлем костюма. |
+| `ChainedSuit/ChainedSuit_ModelHand.png` | Перчатка с кандалами. |
+| `Faceless/Faceless_ModelHand.png` | Рука безликого от локтя, с длинными пальцами. |
+| `Scientist/ScientistMonster_A8_Melted_ModelHead.png` | Голова учёного: очки, оскал, волосы. |
+| `TeacherLicker/TeacherLicker_ModelHead.png` | Голова учителя с открытым ртом. |
+| `TeacherLicker/TeacherLicker_ModelHand.png` | Кисть учителя. |
+| `ByLocation/Canteen/Canteen_02_LongNeckServer_ModelHead.png` | Голова раздатчицы с длинной шеей. |
+| `ByLocation/Canteen/Canteen_09_TailHelper_ModelTPose.png` | Помощница с хвостом стоя, с разведёнными руками: по ползущей позе скелет не поставить. |
+| `ByLocation/Canteen/Canteen_09_TailHelper_ModelHead.png` | Голова помощницы: платок, белые глаза, наросты. |
+
+Сами модели с анимациями лежат в `Assets/Models/Horror/Monsters/<Имя>/Rigged/`.
+
+**Всё вышеперечисленное решил я:** какие детали рисовать отдельно и их вид там, где на концепте они мелкие.
