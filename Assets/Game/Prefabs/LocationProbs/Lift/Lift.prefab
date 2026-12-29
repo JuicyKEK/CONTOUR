@@ -514,6 +514,107 @@ AudioSource:
     m_PreInfinity: 2
     m_PostInfinity: 2
     m_RotationOrder: 4
+--- !u!1 &3714914819440537263
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1569747498452534065}
+  - component: {fileID: 3721449541312105833}
+  - component: {fileID: 6053242599838906984}
+  - component: {fileID: 3234325634384276343}
+  - component: {fileID: 7112394548189233324}
+  m_Layer: 0
+  m_Name: Panel
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1569747498452534065
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3714914819440537263}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.8, y: 1.126, z: 0.567}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1274710559897282177}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!65 &3721449541312105833
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3714914819440537263}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.05, y: 0.41, z: 0.18}
+  m_Center: {x: 0, y: 0, z: 0}
+--- !u!114 &6053242599838906984
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3714914819440537263}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2c2ce12927cc2ee4aa2972087bf21f56, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Basement.Controllers.LiftButtonSocket
+  m_KeyItemKey: 
+  m_ConsumeItem: 0
+  m_ButtonItemKey: Lift Button
+  m_IsInstalledInScene: 0
+  m_PanelCollider: {fileID: 3721449541312105833}
+  m_ButtonCollider: {fileID: 5668961003401480395}
+--- !u!114 &3234325634384276343
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3714914819440537263}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 5a6e0e7f75545f843be37470c6404d65, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Basement.Controllers.LiftButtonStateSaver
+  m_StateId: 
+--- !u!114 &7112394548189233324
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3714914819440537263}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c04461207c483fd418aecb9de0c41e14, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionHints.Controllers.InteractionHint
+  m_Text: "\u041A\u043D\u043E\u043F\u043A\u0438 \u043D\u0435 \u0440\u0430\u0431\u043E\u0442\u0430\u044E\u0442"
+  m_Duration: 4
 --- !u!1 &4126164147416808790
 GameObject:
   m_ObjectHideFlags: 0
@@ -684,7 +785,7 @@ Transform:
   - {fileID: 463976727502499645}
   - {fileID: 873180594988890732}
   - {fileID: 7449579518005921634}
-  - {fileID: 8690516566601158874}
+  - {fileID: 1569747498452534065}
   - {fileID: 3718769173789394475}
   - {fileID: 8193754978074356743}
   - {fileID: 3169707077585039898}
@@ -727,7 +828,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Basement.Story.LiftStory
   m_Lift: {fileID: 4838329428073403777}
   m_Button: {fileID: 3168992514470534188}
-  m_Socket: {fileID: 7462340977199198575}
+  m_Socket: {fileID: 6053242599838906984}
   m_InstalledFlag: 
   m_PressedSignal: 
   m_CancelledSignal: 
@@ -794,7 +895,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5017a01b9788f73428ef4501df6cb914, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Basement.View.LiftButtonView
-  m_Socket: {fileID: 7462340977199198575}
+  m_Socket: {fileID: 6053242599838906984}
   m_Button: {fileID: 3168992514470534188}
   m_ButtonModel: {fileID: 7304980408532878701}
   m_SocketModel: {fileID: 873431009742071091}
@@ -988,7 +1089,7 @@ BoxCollider:
   m_ProvidesContacts: 0
   m_Enabled: 0
   serializedVersion: 3
-  m_Size: {x: 0.04, y: 0.06, z: 0.06}
+  m_Size: {x: 0.05, y: 0.07, z: 0.07}
   m_Center: {x: 0, y: 0, z: 0}
 --- !u!114 &3168992514470534188
 MonoBehaviour:
@@ -1019,120 +1120,6 @@ MonoBehaviour:
   m_Text: "\u0420\u0430\u043D\u043E \u0443\u0435\u0437\u0436\u0430\u0442\u044C: \u0432\u043E\u0434\u0430
     \u0432 \u0441\u0442\u043E\u043B\u043E\u0432\u0443\u044E \u0435\u0449\u0451 \u043D\u0435
     \u043F\u043E\u0434\u0430\u043D\u0430"
-  m_Duration: 4
---- !u!1 &9123738392564539612
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 8690516566601158874}
-  - component: {fileID: 7837874042440062062}
-  - component: {fileID: 145839040423031119}
-  - component: {fileID: 7462340977199198575}
-  - component: {fileID: 5766545223660713746}
-  - component: {fileID: 1075631442260522594}
-  m_Layer: 0
-  m_Name: Button_Place
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &8690516566601158874
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9123738392564539612}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0.785, y: 1.0572, z: 0.5674}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 1274710559897282177}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!65 &7837874042440062062
-BoxCollider:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9123738392564539612}
-  m_Material: {fileID: 0}
-  m_IncludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_ExcludeLayers:
-    serializedVersion: 2
-    m_Bits: 0
-  m_LayerOverridePriority: 0
-  m_IsTrigger: 0
-  m_ProvidesContacts: 0
-  m_Enabled: 1
-  serializedVersion: 3
-  m_Size: {x: 0.04, y: 0.06, z: 0.06}
-  m_Center: {x: 0, y: 0, z: 0}
---- !u!114 &145839040423031119
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9123738392564539612}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 79fc438571d049dd8161ac4979448085, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionObjects.Controllers.InteractWithKey
-  m_KeyItemKey: Lift Button
-  m_ConsumeItem: 1
---- !u!114 &7462340977199198575
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9123738392564539612}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 2c2ce12927cc2ee4aa2972087bf21f56, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Basement.Controllers.LiftButtonSocket
-  m_IsInstalledInScene: 0
-  m_SocketCollider: {fileID: 7837874042440062062}
-  m_ButtonCollider: {fileID: 5668961003401480395}
---- !u!114 &5766545223660713746
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9123738392564539612}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 5a6e0e7f75545f843be37470c6404d65, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Basement.Controllers.LiftButtonStateSaver
-  m_StateId: 
---- !u!114 &1075631442260522594
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 9123738392564539612}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: c04461207c483fd418aecb9de0c41e14, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionHints.Controllers.InteractionHint
-  m_Text: "\u041D\u0430 \u043F\u0430\u043D\u0435\u043B\u0438 \u043D\u0435 \u0445\u0432\u0430\u0442\u0430\u0435\u0442
-    \u043A\u043D\u043E\u043F\u043A\u0438"
   m_Duration: 4
 --- !u!1001 &930941997495265509
 PrefabInstance:

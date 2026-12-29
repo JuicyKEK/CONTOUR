@@ -1,5 +1,8 @@
-﻿using Game.Scripts.InteractionHints;
+﻿using System.Collections.Generic;
+using Game.Scripts.InteractionHints;
 using Game.Scripts.InteractionObjects.Controllers;
+using Game.Scripts.Inventory;
+using Game.Scripts.Inventory.External.Controllers.Interfaces;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;
@@ -8,25 +11,33 @@ using UnityEngine;
 namespace Game.Scripts.Basement.Controllers
 {
     /// <summary>
-    /// Гнездо кнопки на панели лифта. Кнопки нет - игрок ставит её из рук (InteractWithKey на этом же объекте: какой нужен
-    /// предмет и забрать ли его), без неё появляется подсказка (InteractionHint там же). Кнопка на месте - гнездо больше
-    /// не нажимается, нажимается сама кнопка (LiftButton). Поставленную кнопку помнит LiftButtonStateSaver.
+    /// Панель лифта, в которой не хватает кнопки. Наследник InteractWithKey: предмет не обязательно держать в руках. Игрок
+    /// нажал E на панели, кнопка есть в инвентаре - она уходит оттуда и встаёт в гнездо; кнопки нет - подсказка
+    /// (InteractionHint на этом же объекте). Кнопка на месте - панель больше не нажимается, нажимается сама кнопка
+    /// (LiftButton). Поставленную кнопку помнит LiftButtonStateSaver.
+    /// Key Item Key и Consume Item базового класса оставить пустыми: кнопку из инвентаря забирает само гнездо.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(130)]
-    [RequireComponent(typeof(InteractWithKey))]
-    public class LiftButtonSocket : MonoBehaviour, IInteractionHintCondition, ISequence
+    public class LiftButtonSocket : InteractWithKey, IInteractionHintCondition, ISequence
     {
+        [Header("Кнопка лифта")]
+        [Tooltip("Ключ (ObjectKey) кнопки в инвентаре.")]
+        [SerializeField] private string m_ButtonItemKey = "Lift Button";
         [Tooltip("Кнопка на месте с самого начала - ставить ничего не нужно.")]
         [SerializeField] private bool m_IsInstalledInScene;
 
-        [Tooltip("Куда нажимают, чтобы поставить кнопку: работает, пока её нет.")]
-        [SerializeField] private Collider m_SocketCollider;
-        [Tooltip("Куда нажимают саму кнопку: работает, когда она на месте.")]
+        [Tooltip("Вся панель: нажимается, пока кнопки нет.")]
+        [SerializeField] private Collider m_PanelCollider;
+        [Tooltip("Сама кнопка: нажимается, когда она на месте.")]
         [SerializeField] private Collider m_ButtonCollider;
+
+        [Inject(IsOptional = true)] private IInventoryContent m_Content;
+        [Inject(IsOptional = true)] private IInventoryGetObject m_Hands;
 
         private readonly ReactiveProperty<bool> m_IsInstalled = new(false);
         private readonly CompositeDisposable m_Disposables = new();
+        private readonly List<KeyValuePair<IInventoryObject, int>> m_Items = new();
 
         /// <summary>Кнопка на месте.</summary>
         public ReadOnlyReactiveProperty<bool> IsInstalled => m_IsInstalled;
@@ -43,7 +54,7 @@ namespace Game.Scripts.Basement.Controllers
 
         public void MethodStart()
         {
-            GetComponent<InteractWithKey>().InteractAction.Subscribe(_ => m_IsInstalled.Value = true).AddTo(m_Disposables);
+            InteractAction.Subscribe(_ => Install()).AddTo(m_Disposables);
             m_IsInstalled.Subscribe(UpdateColliders).AddTo(m_Disposables);
         }
 
@@ -58,9 +69,35 @@ namespace Game.Scripts.Basement.Controllers
             return !m_IsInstalled.Value;
         }
 
+        /// <summary>Кнопка есть в инвентаре - берём её в руки.</summary>
+        protected override bool IsKeyInHands()
+        {
+            if (m_Content == null || m_Hands == null)
+            {
+                return false;
+            }
+
+            m_Content.GetItems(m_Items);
+            int cell = m_Items.FindIndex(item => item.Key != null && item.Key.ObjectKey == m_ButtonItemKey);
+
+            if (cell < 0)
+            {
+                return false;
+            }
+
+            m_Hands.SelectedInventoryObject(cell);
+            return true;
+        }
+
+        private void Install()
+        {
+            m_Hands.DeleteSelectedInventoryObject();
+            m_IsInstalled.Value = true;
+        }
+
         private void UpdateColliders(bool isInstalled)
         {
-            m_SocketCollider.enabled = !isInstalled;
+            m_PanelCollider.enabled = !isInstalled;
             m_ButtonCollider.enabled = isInstalled;
         }
 
