@@ -1,0 +1,95 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11887c1e3c753f140bb3b94f0c944a2e, type: 3}
+  m_Name: 7_LabDoor
+  m_EditorClassIdentifier: GBS::GBS.Data.GBSGraphSO
+  m_GraphId: 48f9f3e3-c9f5-43ad-a862-e943f1273889
+  m_GraphName: 7_LabDoor
+  m_Nodes:
+  - rid: 1143133197673169825
+  - rid: 1143133197673169826
+  - rid: 1143133197673169827
+  - rid: 1143133197673169828
+  m_Edges:
+  - m_FromNodeId: d1feb7ab-af05-41b1-bdb0-0fedcbef587b
+    m_FromPortId: out
+    m_ToNodeId: aa7a493c-16ef-46fb-ab17-373196985c91
+    m_ToPortId: in
+  - m_FromNodeId: aa7a493c-16ef-46fb-ab17-373196985c91
+    m_FromPortId: 1c91abf7-7649-4152-bc92-99000bc1f450
+    m_ToNodeId: a54bbf1b-3fdf-4a61-ae2e-b1e199b88ace
+    m_ToPortId: in
+  - m_FromNodeId: a54bbf1b-3fdf-4a61-ae2e-b1e199b88ace
+    m_FromPortId: 5f2fa2b7-c25b-4943-bea9-a313b1bd71fb
+    m_ToNodeId: 186bb1b2-12c8-4b0e-9ca3-8213b38a40aa
+    m_ToPortId: in
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1143133197673169825
+      type: {class: GBSStartNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: d1feb7ab-af05-41b1-bdb0-0fedcbef587b
+        m_NodeName: Start
+        m_Position: {x: 0, y: 0}
+    - rid: 1143133197673169826
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: aa7a493c-16ef-46fb-ab17-373196985c91
+        m_NodeName: "\u0416\u0434\u0451\u043C \u043A\u043E\u0434 \u043D\u0430 \u0437\u0430\u043C\u043A\u0435
+          \u043B\u0430\u0431\u043E\u0440\u0430\u0442\u043E\u0440\u0438\u0438"
+        m_Position: {x: 420, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 1c91abf7-7649-4152-bc92-99000bc1f450
+          m_BranchName: "\u041A\u043E\u0434 \u043F\u0440\u0438\u043D\u044F\u0442"
+          m_InlineCondition:
+            rid: 1143133197673169829
+    - rid: 1143133197673169827
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: a54bbf1b-3fdf-4a61-ae2e-b1e199b88ace
+        m_NodeName: "\u0414\u0432\u0435\u0440\u044C \u043B\u0430\u0431\u043E\u0440\u0430\u0442\u043E\u0440\u0438\u0438
+          \u043E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F"
+        m_Position: {x: 840, y: 0}
+        m_Actions:
+        - rid: 1143133197673169830
+        - rid: 1143133197673169831
+        m_Branches:
+        - m_Id: 5f2fa2b7-c25b-4943-bea9-a313b1bd71fb
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143133197673169828
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 186bb1b2-12c8-4b0e-9ca3-8213b38a40aa
+        m_NodeName: End
+        m_Position: {x: 1260, y: 0}
+        m_OutcomeKey: 
+        m_OnCompleteActions: []
+    - rid: 1143133197673169829
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Lab/CodeAccepted
+        m_Expected: 1
+    - rid: 1143133197673169830
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Lab/OpenDoor
+    - rid: 1143133197673169831
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Lab/DoorOpen
+        m_Value: 1

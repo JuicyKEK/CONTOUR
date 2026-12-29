@@ -29,14 +29,17 @@ namespace Game.Scripts.Basement.View
         [Tooltip("Какая часть света остаётся, пока лампа моргает: от и до.")]
         [SerializeField] private Vector2 m_BlinkBrightness = new(0.15f, 0.6f);
 
+        private readonly ReactiveProperty<float> m_Brightness = new(1f);
         private readonly CompositeDisposable m_Disposables = new();
         private MaterialPropertyBlock m_Block;
         private Color m_LampColor;
         private float m_Intensity;
-        private float m_Brightness = 1f;
         private float m_CurrentBlinkBrightness;
         private float m_BlinkEndTime;
         private float m_NextBlinkTime;
+
+        /// <summary>Какая часть света горит: 1 - как обычно, 0 - погасла.</summary>
+        public ReadOnlyReactiveProperty<float> Brightness => m_Brightness;
 
         public void MethodInit()
         {
@@ -70,15 +73,15 @@ namespace Game.Scripts.Basement.View
 
         private void SetBrightness(float brightness)
         {
-            if (Mathf.Approximately(m_Brightness, brightness))
+            if (Mathf.Approximately(m_Brightness.Value, brightness))
             {
                 return;
             }
 
-            m_Brightness = brightness;
             m_Light.intensity = m_Intensity * brightness;
             m_Block.SetColor(s_BaseColorId, m_LampColor * brightness);
             m_Lamp.SetPropertyBlock(m_Block);
+            m_Brightness.Value = brightness;
         }
 
         private static float GetRandom(Vector2 range)
@@ -89,6 +92,7 @@ namespace Game.Scripts.Basement.View
         private void OnDestroy()
         {
             m_Disposables.Dispose();
+            m_Brightness.Dispose();
         }
     }
 }

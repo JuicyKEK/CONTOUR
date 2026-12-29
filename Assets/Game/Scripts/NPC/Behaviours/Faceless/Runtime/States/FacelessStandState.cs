@@ -1,4 +1,5 @@
-﻿using Game.Scripts.NPC.Runtime.Core;
+﻿using Game.Scripts.NPC.Behaviours.Common;
+using Game.Scripts.NPC.Runtime.Core;
 using Game.Scripts.NPC.Runtime.States;
 
 namespace Game.Scripts.NPC.Behaviours.Faceless
@@ -10,9 +11,9 @@ namespace Game.Scripts.NPC.Behaviours.Faceless
     public class FacelessStandState : NpcIdleState
     {
         private readonly FacelessGaze m_Gaze;
-        private readonly FacelessHome m_Home;
+        private readonly NpcHome m_Home;
 
-        public FacelessStandState(FacelessGaze gaze, FacelessHome home)
+        public FacelessStandState(FacelessGaze gaze, NpcHome home)
         {
             m_Gaze = gaze;
             m_Home = home;

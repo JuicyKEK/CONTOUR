@@ -1,0 +1,48 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 46584da3f2fa9b44f8b1e3b30b8e1a02, type: 3}
+  m_Name: NpcAnimationProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.RunSpeedAnimationProfileSO
+  m_Controller: {fileID: 9100000, guid: 85648351649a5214093bf8b6fb63c6f1, type: 2}
+  m_Actions: []
+  m_DoorwayClips: []
+  m_KillClips:
+  - Clip: {fileID: -2152202346705486734, guid: db1d9e9a1e28a884ab64f079253cdb64, type: 3}
+    Use: 1
+    FadeAt: 3.8
+    Distance: 1
+    EndOffset: {x: 0, y: 0}
+    Darkness:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Vignette:
+      serializedVersion: 2
+      m_Curve: []
+      m_PreInfinity: 2
+      m_PostInfinity: 2
+      m_RotationOrder: 4
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 234b27d66174f314e8b6d99cc2f6735f, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+    Picture:
+      Texture: {fileID: 0}
+      MoreTextures: []
+      StartTime: 0
+      Duration: 0
+      Brightness: 0
+  m_KillEyeBone: PlayerEye
+  m_RunClipSpeed: 1.8333334

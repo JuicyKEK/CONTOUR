@@ -1,4 +1,5 @@
 ﻿using System;
+using Game.Scripts.NPC.Behaviours.Common;
 using Game.Scripts.NPC.Runtime.Core;
 using UnityEngine;
 
@@ -6,7 +7,8 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
 {
     /// <summary>
     /// Спокойный мимик (подменяет Wander): крутит действия, похожие на человеческие, и из зала не выходит. Игрок у него на виду
-    /// делает не то - показывает, что тот ошибается (MimicWrongState).
+    /// делает не то - показывает, что тот ошибается (MimicWrongState). Стоящий вместо ходьбы ждёт на своём месте; ушёл с него -
+    /// возвращается (MimicReturnState).
     /// </summary>
     public class MimicRoutineState : NpcState
     {
@@ -19,9 +21,11 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
         private readonly MimicSettingsSO m_Settings;
         private readonly MimicAnimations m_Animations;
         private readonly Func<bool> m_IsPlayerSeen;
+        private readonly NpcHome m_Home;
 
+        /// <param name="home">Место стоящего мимика; null - он ходит.</param>
         public MimicRoutineState(MimicRoutine routine, MimicAnger anger, MimicHall hall, MimicSettingsSO settings,
-            MimicAnimations animations, Func<bool> isPlayerSeen)
+            MimicAnimations animations, Func<bool> isPlayerSeen, NpcHome home = null)
         {
             m_Routine = routine;
             m_Anger = anger;
@@ -29,6 +33,7 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
             m_Settings = settings;
             m_Animations = animations;
             m_IsPlayerSeen = isPlayerSeen;
+            m_Home = home;
         }
 
         public override NpcStateId Id => NpcStateId.Wander;
@@ -47,12 +52,18 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
                 return NpcStateId.Notice;
             }
 
+            if (m_Home != null && m_Home.IsAway)
+            {
+                m_Home.SetAsMoveTarget(blackboard);
+                return NpcStateId.MoveTo;
+            }
+
             if (m_Routine.Tick(m_IsPlayerSeen(), deltaTime))
             {
                 Show(blackboard);
             }
 
-            if (m_Routine.Act.Kind == MimicActKind.Walk)
+            if (m_Routine.Act.Kind == MimicActKind.Walk && m_Home == null)
             {
                 Walk(blackboard);
             }
@@ -95,6 +106,10 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
                         m_Animations.Play(act.InClip);
                     }
 
+                    break;
+
+                case MimicActPhase.Loop when act.Kind == MimicActKind.Walk && m_Home != null:
+                    // Ждёт в покое.
                     break;
 
                 case MimicActPhase.Loop when act.Kind == MimicActKind.Walk:

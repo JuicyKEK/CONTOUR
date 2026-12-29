@@ -89,6 +89,13 @@ namespace Game.Scripts.NPC.Runtime.Controllers
                 return;
             }
 
+            // Пока бот доставал документы, сюжет сменил ему облик (мимик превратился) - осматривать больше нечего.
+            if (!isActiveAndEnabled)
+            {
+                m_IsShowingDocuments = false;
+                return;
+            }
+
             // Осмотр сейчас невозможен (открыта панель с курсором, игрок обездвижен) - бот просто убирает документы.
             if (!m_Inspection.TryInspectAndReturn(m_Documents, m_DocumentsName, () => OnDocumentsInspected(controller)))
             {

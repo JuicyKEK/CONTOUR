@@ -1,4 +1,5 @@
-﻿using Game.Scripts.NPC.Runtime.Controllers;
+﻿using Game.Scripts.NPC.Behaviours.Common;
+using Game.Scripts.NPC.Runtime.Controllers;
 using Game.Scripts.NPC.Runtime.Core;
 using UnityEngine;
 using UnityEngine.AI;
@@ -12,8 +13,6 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
     public sealed class MimicHall
     {
         private const int WalkPointAttempts = 6;
-        // Точка на полу может лежать ровно на нижней грани коробки зала.
-        private const float FloorOffset = 0.3f;
 
         private readonly NpcSearchArea m_Area;
 
@@ -22,23 +21,7 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
             m_Area = area;
         }
 
-        public bool Contains(Vector3 floorPoint)
-        {
-            if (m_Area == null)
-            {
-                return true;
-            }
-
-            foreach (var area in m_Area.Colliders)
-            {
-                if (area.enabled && NpcZoneUtility.IsInside(area, floorPoint + Vector3.up * FloorOffset))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
+        public bool Contains(Vector3 floorPoint) => m_Area.ContainsFloorPoint(floorPoint);
 
         /// <summary>
         /// Случайное место зала не ближе minDistance; все попытки ближе - самое далёкое из них.

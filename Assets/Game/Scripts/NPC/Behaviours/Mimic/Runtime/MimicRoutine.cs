@@ -15,12 +15,15 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
     }
 
     /// <summary>
-    /// Очередь действий мимика: какое идёт сейчас, начинается оно, держится или кончается, и какое следующее.
+    /// Очередь действий мимика: какое идёт сейчас, начинается оно, держится или кончается, и какое следующее. В группе
+    /// (MimicGroupRoutine) следующее действие и когда его начать решает она.
     /// </summary>
     public sealed class MimicRoutine
     {
         private readonly MimicSettingsSO m_Settings;
         private readonly Func<float, bool> m_IsStepAt;
+        private readonly bool m_IsStanding;
+        private readonly MimicGroupRoutine m_Group;
         private readonly List<MimicAct> m_Choice = new();
         private MimicAct m_Next;
         private float m_PhaseSeconds;
@@ -28,10 +31,14 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
 
         /// <param name="settings">Действия и сколько они длятся.</param>
         /// <param name="isStepAt">Круг шага сейчас на этой доле (0 - начало).</param>
-        public MimicRoutine(MimicSettingsSO settings, Func<float, bool> isStepAt)
+        /// <param name="isStanding">Не ходит: в «идёт» стоит и ждёт.</param>
+        /// <param name="group">Мимики того же места; null - он сам по себе.</param>
+        public MimicRoutine(MimicSettingsSO settings, Func<float, bool> isStepAt, bool isStanding = false, MimicGroupRoutine group = null)
         {
             m_Settings = settings;
             m_IsStepAt = isStepAt;
+            m_IsStanding = isStanding;
+            m_Group = group;
             Act = settings.Acts[0];
         }
 
@@ -40,6 +47,15 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
 
         /// <summary>Действие уже видно (начало доиграло): с этого момента игроку есть что повторять.</summary>
         public bool IsShown => Phase == MimicActPhase.Loop;
+
+        /// <summary>Действие видно, и группа ещё держит его: с этого момента игрок должен его повторять.</summary>
+        public bool IsDemanding => IsShown && (!IsLed || Act.Kind == m_Group.Kind);
+
+        /// <summary>Действия выбирает группа: кто-то из неё видит игрока.</summary>
+        public bool IsLed => m_Group != null && m_Group.IsActive;
+
+        /// <summary>Встал в покой и готов начать следующее действие.</summary>
+        public bool IsRested => Phase == MimicActPhase.Rest && m_PhaseTime <= 0f;
 
         /// <summary>Сколько секунд идёт эта часть действия.</summary>
         public float PhaseElapsed => m_PhaseSeconds - m_PhaseTime;
@@ -51,7 +67,7 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
             {
                 bool isUpright = Act.Kind switch
                 {
-                    MimicActKind.Walk => IsShown,
+                    MimicActKind.Walk => IsShown && !m_IsStanding,
                     MimicActKind.Freeze => IsShown || Phase == MimicActPhase.In,
                     _ => false
                 };
@@ -66,10 +82,49 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
             SetPhase(MimicActPhase.Rest, m_Settings.WalkBlendSeconds);
         }
 
+        /// <summary>
+        /// Делает ли игрок то, что сейчас от него нужно. Стоящий в «идёт» ничего не требует, кроме «не бежать»; группа требует
+        /// идти, только если игрок видел идущего.
+        /// </summary>
+        public bool IsRepeatedBy(in MimicPlayerAction player)
+        {
+            var kind = IsLed ? m_Group.Kind : Act.Kind;
+            bool isFree = kind == MimicActKind.Walk && (m_IsStanding || IsLed && !m_Group.IsWalkKnown);
+            return isFree ? !player.IsRunning : m_Settings.IsRepeating(kind, player);
+        }
+
+        /// <summary>Есть ли у него это действие.</summary>
+        public bool TryGetAct(MimicActKind kind, out MimicAct act)
+        {
+            foreach (var candidate in m_Settings.Acts)
+            {
+                if (candidate.Kind == kind && candidate.Weight > 0f)
+                {
+                    act = candidate;
+                    return true;
+                }
+            }
+
+            act = null;
+            return false;
+        }
+
         /// <summary>Мимик видит игрока - изображает человека, не видит - ходит или занят своим делом.</summary>
         /// <returns>true - сменилось действие или его часть.</returns>
         public bool Tick(bool isPlayerSeen, float deltaTime)
         {
+            // Один из группы напал - остальные стоят.
+            if (m_Group != null && m_Group.IsAttacking)
+            {
+                if (Phase == MimicActPhase.Rest)
+                {
+                    return false;
+                }
+
+                Rest();
+                return true;
+            }
+
             // Увидел игрока за своим делом - бросает его.
             if (Act.Kind == MimicActKind.Work && isPlayerSeen && Phase != MimicActPhase.Rest)
             {
@@ -79,7 +134,8 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
 
             m_PhaseTime -= deltaTime;
 
-            if (m_PhaseTime > 0f)
+            // Общее действие держится, пока его держит группа, своё - сколько выпало.
+            if (IsLed && Phase == MimicActPhase.Loop ? Act.Kind == m_Group.Kind : m_PhaseTime > 0f)
             {
                 return false;
             }
@@ -95,8 +151,8 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
                     break;
 
                 case MimicActPhase.Loop:
-                    m_Next ??= Pick(isPlayerSeen);
-                    bool isFreezing = m_Next.Kind == MimicActKind.Freeze;
+                    m_Next = IsLed ? LedAct() : m_Next ?? Pick(isPlayerSeen);
+                    bool isFreezing = m_Next is { Kind: MimicActKind.Freeze };
 
                     // Из шага выходит там, где поза совпадает: клип замирания продолжает круг с начала, в покой - где ноги к нему ближе.
                     if (Act.Kind == MimicActKind.Walk && !m_IsStepAt(isFreezing ? 0f : m_Settings.WalkRestShare))
@@ -117,6 +173,19 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
                         Rest();
                     }
 
+                    break;
+
+                case MimicActPhase.Out when IsLed:
+                    Rest();
+                    break;
+
+                case MimicActPhase.Rest when IsLed:
+                    if (!m_Group.CanBegin || !TryGetAct(m_Group.Kind, out var led))
+                    {
+                        return false;
+                    }
+
+                    Begin(led);
                     break;
 
                 default:
@@ -145,6 +214,9 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
 
         // Своего клипа конца нет - плавный переход в покой.
         private float OutSeconds(MimicAct act) => act.OutClip != null ? act.OutClip.length : m_Settings.WalkBlendSeconds;
+
+        // Такого действия у него нет - стоит в покое, пока группа не перейдёт к следующему.
+        private MimicAct LedAct() => TryGetAct(m_Group.Kind, out var act) ? act : null;
 
         private bool IsSuitable(MimicAct act, bool isPlayerSeen)
         {

@@ -1,4 +1,5 @@
 ﻿using System;
+using Game.Scripts.NPC.Behaviours.Common;
 using Game.Scripts.NPC.Runtime.Core;
 
 namespace Game.Scripts.NPC.Behaviours.Mimic
@@ -6,7 +7,7 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
     /// <summary>
     /// Знак ошибки (состояние Notice): мимик замер, рывком повернул голову к игроку, звук. Телом поворачивается за игроком. Клип и звук доигрывают целиком, и только
     /// тогда мимик решает: игрок всё ещё делает не то - бросается, начал делать то, что мимик показывал, или ушёл из виду -
-    /// мимик возвращается к своим действиям.
+    /// мимик возвращается к своим действиям. На игрока уже бросился другой из группы - этот не бросается.
     /// </summary>
     public class MimicWrongState : NpcState
     {
@@ -15,17 +16,23 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
         private readonly MimicSettingsSO m_Settings;
         private readonly MimicAnimations m_Animations;
         private readonly Func<MimicPlayerAction> m_PlayerAction;
+        private readonly Func<bool> m_CanAttack;
+        private readonly NpcHome m_Home;
         private float m_SettleTime;
         private float m_SignTime;
 
+        /// <param name="canAttack">Можно ли броситься.</param>
+        /// <param name="home">Место стоящего мимика; null - он ходит.</param>
         public MimicWrongState(MimicRoutine routine, MimicAnger anger, MimicSettingsSO settings, MimicAnimations animations,
-            Func<MimicPlayerAction> playerAction)
+            Func<MimicPlayerAction> playerAction, Func<bool> canAttack, NpcHome home)
         {
             m_Routine = routine;
             m_Anger = anger;
             m_Settings = settings;
             m_Animations = animations;
             m_PlayerAction = playerAction;
+            m_CanAttack = canAttack;
+            m_Home = home;
         }
 
         public override NpcStateId Id => NpcStateId.Notice;
@@ -37,6 +44,7 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
         {
             var npc = blackboard.Controller;
             IsSignShown = false;
+            m_Home?.Leave();
             NpcNavigation.Halt(blackboard.Agent);
             npc.StopActionLoops();
             npc.LogDebug($"злится: сам показывает {m_Routine.Act.Kind}, а игрок {m_PlayerAction()}");
@@ -76,7 +84,7 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
                 return null;
             }
 
-            if (m_Anger.IsFull)
+            if (m_Anger.IsFull && m_CanAttack())
             {
                 return NpcStateId.Chase;
             }

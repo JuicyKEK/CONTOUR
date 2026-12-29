@@ -1,0 +1,204 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11887c1e3c753f140bb3b94f0c944a2e, type: 3}
+  m_Name: 7_Saves
+  m_EditorClassIdentifier: GBS::GBS.Data.GBSGraphSO
+  m_GraphId: db71e3a1-9930-439c-ab8f-e8e5270ef8c3
+  m_GraphName: 7_Saves
+  m_Nodes:
+  - rid: 1143133197673169832
+  - rid: 1143133197673169833
+  - rid: 1143133197673169834
+  - rid: 1143133197673169835
+  - rid: 1143133197673169836
+  - rid: 1143133197673169837
+  - rid: 1143133197673169838
+  - rid: 1143133197673169839
+  m_Edges:
+  - m_FromNodeId: fa5157e5-ea13-4c84-af48-84ac4e95a9b6
+    m_FromPortId: out
+    m_ToNodeId: bed8c6e8-8a54-4b5f-956b-4a863f6065a5
+    m_ToPortId: in
+  - m_FromNodeId: bed8c6e8-8a54-4b5f-956b-4a863f6065a5
+    m_FromPortId: 8909c075-1f8c-4485-a18b-44655be70965
+    m_ToNodeId: 50486aa1-d615-446c-b281-9d94a3025c49
+    m_ToPortId: in
+  - m_FromNodeId: 50486aa1-d615-446c-b281-9d94a3025c49
+    m_FromPortId: 0597208d-c13e-4cbd-ac92-2b4af184d5fd
+    m_ToNodeId: 0b04e7ac-0a6b-4d16-9717-80550e55c032
+    m_ToPortId: in
+  - m_FromNodeId: 0b04e7ac-0a6b-4d16-9717-80550e55c032
+    m_FromPortId: d899a8e4-5e88-477f-9b2e-7bc60596343c
+    m_ToNodeId: 6ef972d5-1d43-401e-b611-ce571125827f
+    m_ToPortId: in
+  - m_FromNodeId: 6ef972d5-1d43-401e-b611-ce571125827f
+    m_FromPortId: fea8aebf-3004-4370-8c64-67ac007c31df
+    m_ToNodeId: 223bf1b2-0db7-4001-aada-7d0cd4dd7047
+    m_ToPortId: in
+  - m_FromNodeId: 223bf1b2-0db7-4001-aada-7d0cd4dd7047
+    m_FromPortId: bda0d8b7-3abf-4106-aea5-c32269dcfc22
+    m_ToNodeId: 1275768e-87cf-413a-afcc-b0010a7fb32f
+    m_ToPortId: in
+  - m_FromNodeId: 50486aa1-d615-446c-b281-9d94a3025c49
+    m_FromPortId: a3db77bd-4d8a-479a-a5e9-9b7ffc4b23b5
+    m_ToNodeId: 223bf1b2-0db7-4001-aada-7d0cd4dd7047
+    m_ToPortId: in
+  - m_FromNodeId: 1275768e-87cf-413a-afcc-b0010a7fb32f
+    m_FromPortId: 0ada0c4b-78e8-4d9e-80e1-20d88a8ccefb
+    m_ToNodeId: f03fb6f2-fe02-4f0b-8590-f38f3202e5db
+    m_ToPortId: in
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1143133197673169832
+      type: {class: GBSStartNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: fa5157e5-ea13-4c84-af48-84ac4e95a9b6
+        m_NodeName: Start
+        m_Position: {x: 0, y: 0}
+    - rid: 1143133197673169833
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: bed8c6e8-8a54-4b5f-956b-4a863f6065a5
+        m_NodeName: "\u0416\u0434\u0451\u043C \u0432\u0445\u043E\u0434\u0430 \u0432
+          \u0445\u043E\u043B\u043B \u0431\u0430\u0441\u0441\u0435\u0439\u043D\u0430"
+        m_Position: {x: 420, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 8909c075-1f8c-4485-a18b-44655be70965
+          m_BranchName: "\u0418\u0433\u0440\u043E\u043A \u0432 \u0445\u043E\u043B\u043B\u0435"
+          m_InlineCondition:
+            rid: 1143133197673169840
+    - rid: 1143133197673169834
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 50486aa1-d615-446c-b281-9d94a3025c49
+        m_NodeName: "\u0425\u043E\u043B\u043B: \u0436\u0434\u0451\u043C, \u043F\u043E\u043A\u0430
+          \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u0433\u043E\u043D\u0438\u0442\u0441\u044F"
+        m_Position: {x: 840, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 0597208d-c13e-4cbd-ac92-2b4af184d5fd
+          m_BranchName: "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E"
+          m_InlineCondition:
+            rid: 1143133197673169841
+        - m_Id: a3db77bd-4d8a-479a-a5e9-9b7ffc4b23b5
+          m_BranchName: "\u041D\u043E\u043C\u0435\u0440\u043E\u043A \u0443\u0436\u0435
+            \u0432\u0437\u044F\u0442, \u044D\u0442\u043E\u0442 \u0441\u0435\u0439\u0432
+            \u043D\u0435 \u043D\u0443\u0436\u0435\u043D"
+          m_InlineCondition:
+            rid: 1143133197673169842
+    - rid: 1143133197673169835
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 0b04e7ac-0a6b-4d16-9717-80550e55c032
+        m_NodeName: "\u0421\u0435\u0439\u0432 \u0432 \u0445\u043E\u043B\u043B\u0435"
+        m_Position: {x: 1260, y: 0}
+        m_Actions:
+        - rid: 1143133197673169843
+        - rid: 1143133197673169844
+        m_Branches:
+        - m_Id: d899a8e4-5e88-477f-9b2e-7bc60596343c
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143133197673169836
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 6ef972d5-1d43-401e-b611-ce571125827f
+        m_NodeName: "\u0416\u0434\u0451\u043C, \u043F\u043E\u043A\u0430 \u043D\u043E\u043C\u0435\u0440\u043E\u043A
+          \u0432\u043E\u0437\u044C\u043C\u0443\u0442"
+        m_Position: {x: 1680, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: fea8aebf-3004-4370-8c64-67ac007c31df
+          m_BranchName: "\u041D\u043E\u043C\u0435\u0440\u043E\u043A \u0443 \u0438\u0433\u0440\u043E\u043A\u0430"
+          m_InlineCondition:
+            rid: 1143133197673169845
+    - rid: 1143133197673169837
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 223bf1b2-0db7-4001-aada-7d0cd4dd7047
+        m_NodeName: "\u0421\u0430\u0443\u043D\u0430: \u0436\u0434\u0451\u043C, \u043F\u043E\u043A\u0430
+          \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u0433\u043E\u043D\u0438\u0442\u0441\u044F"
+        m_Position: {x: 2100, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: bda0d8b7-3abf-4106-aea5-c32269dcfc22
+          m_BranchName: "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E"
+          m_InlineCondition:
+            rid: 1143133197673169846
+    - rid: 1143133197673169838
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 1275768e-87cf-413a-afcc-b0010a7fb32f
+        m_NodeName: "\u0421\u0435\u0439\u0432 \u0443 \u0441\u0430\u0443\u043D\u044B"
+        m_Position: {x: 2520, y: 0}
+        m_Actions:
+        - rid: 1143133197673169847
+        - rid: 1143133197673169848
+        m_Branches:
+        - m_Id: 0ada0c4b-78e8-4d9e-80e1-20d88a8ccefb
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143133197673169839
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: f03fb6f2-fe02-4f0b-8590-f38f3202e5db
+        m_NodeName: End
+        m_Position: {x: 2940, y: 0}
+        m_OutcomeKey: 
+        m_OnCompleteActions: []
+    - rid: 1143133197673169840
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Pool/Lobby/Entered
+        m_Expected: 1
+    - rid: 1143133197673169841
+      type: {class: NobodyHuntsPlayer, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_CalmSeconds: 3
+        m_Checkpoint: Pool/Lobby
+    - rid: 1143133197673169842
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Pool/Token/Taken
+        m_Expected: 1
+    - rid: 1143133197673169843
+      type: {class: SetPlayerCheckpoint, ns: Game.Scripts.LocationScene.Story, asm: Assembly-CSharp}
+      data:
+        m_CheckpointId: Pool/Lobby
+    - rid: 1143133197673169844
+      type: {class: SaveGameOnce, ns: Game.Scripts.Utilities.Save.Story, asm: Assembly-CSharp}
+      data:
+        m_SavedFlag: Pool/Lobby/Saved
+    - rid: 1143133197673169845
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Pool/Token/Taken
+        m_Expected: 1
+    - rid: 1143133197673169846
+      type: {class: NobodyHuntsPlayer, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_CalmSeconds: 3
+        m_Checkpoint: Pool/Sauna
+    - rid: 1143133197673169847
+      type: {class: SetPlayerCheckpoint, ns: Game.Scripts.LocationScene.Story, asm: Assembly-CSharp}
+      data:
+        m_CheckpointId: Pool/Sauna
+    - rid: 1143133197673169848
+      type: {class: SaveGameOnce, ns: Game.Scripts.Utilities.Save.Story, asm: Assembly-CSharp}
+      data:
+        m_SavedFlag: Pool/Sauna/Saved

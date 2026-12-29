@@ -10,7 +10,8 @@ namespace Game.Scripts.Basement.Controllers
 {
     /// <summary>
     /// Струя пара или кипятка поперёк прохода. Бьёт до переключения насоса или после него: когда струям смениться,
-    /// решает сюжет (<see cref="IBasementStory"/>). Сменились: старая гаснет за Fade Duration, новая сначала дрожит и свистит Warning Duration секунд и только
+    /// решает сюжет (<see cref="IBasementStory"/>), а если струи в сцене меняются группами - переключатель группы
+    /// (<see cref="SteamJetSwitch"/> на любом из родителей струи). Сменились: старая гаснет за Fade Duration, новая сначала дрожит и свистит Warning Duration секунд и только
     /// потом бьёт. Игрок в зоне (триггер этого объекта) при бьющей струе погибает - об этом струя сообщает
     /// <see cref="IScaldDeath"/>. Монстрам струя не мешает.
     /// Сама ничего не сохраняет: какой струе бить, следует из сюжета, а при загрузке она сразу стоит в нужном виде.
@@ -76,9 +77,11 @@ namespace Game.Scripts.Basement.Controllers
         public void MethodStart()
         {
             // Сюжет к этому моменту уже помнит, сменились ли струи: эта сразу бьёт или её нет.
-            bool isSwitched = m_Story != null && m_Story.AreJetsSwitched.CurrentValue;
+            var group = GetComponentInParent<SteamJetSwitch>();
+            var switched = group != null ? group.IsSwitched : m_Story?.AreJetsSwitched;
+            bool isSwitched = switched != null && switched.CurrentValue;
             SetPhase(IsWorking(isSwitched) ? SteamJetPhase.On : SteamJetPhase.Off);
-            m_Subscription = m_Story?.AreJetsSwitched.Skip(1).Subscribe(OnJetsSwitched);
+            m_Subscription = switched?.Skip(1).Subscribe(OnJetsSwitched);
         }
 
         public void CustomUpdate()

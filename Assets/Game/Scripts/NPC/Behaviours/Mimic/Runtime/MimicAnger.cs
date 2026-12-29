@@ -44,7 +44,7 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
             // Мелькнул за машиной или сбоку от взгляда - ничего не забыто. Вышел из зала или спрятался - успокаивается сразу.
             if (!isPlayerSeen && isPlayerInHall && m_UnseenTime < m_Settings.KeepAngerSeconds)
             {
-                if (!m_Routine.IsShown && !m_IsWarned)
+                if (!m_Routine.IsDemanding && !m_IsWarned)
                 {
                     m_AdjustTime = 0f;
                 }
@@ -54,10 +54,10 @@ namespace Game.Scripts.NPC.Behaviours.Mimic
 
             // Время идёт, только пока действие видно целиком. Управление вернулось - подстроиться снова столько же.
             // Показал знак ошибки - действие больше не крутится, ждать его начала нечего.
-            bool isAdjusting = isPlayerSeen && (m_Routine.IsShown || m_IsWarned) && !player.IsHelpless;
+            bool isAdjusting = isPlayerSeen && (m_Routine.IsDemanding || m_IsWarned) && !player.IsHelpless;
             m_AdjustTime = isAdjusting ? m_AdjustTime + deltaTime : 0f;
 
-            if (!isPlayerSeen || m_Settings.IsRepeating(m_Routine.Act.Kind, player))
+            if (!isPlayerSeen || m_Routine.IsRepeatedBy(player))
             {
                 m_Level.Value = Mathf.Max(0f, m_Level.Value - deltaTime / m_Settings.CalmSeconds);
             }

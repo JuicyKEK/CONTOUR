@@ -1,0 +1,280 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11887c1e3c753f140bb3b94f0c944a2e, type: 3}
+  m_Name: 6_MainStory
+  m_EditorClassIdentifier: GBS::GBS.Data.GBSGraphSO
+  m_GraphId: d1d272e9-642c-4ff9-9bde-06d2b6781bfe
+  m_GraphName: 6_MainStory
+  m_Nodes:
+  - rid: 1143133197673169461
+  - rid: 1143133197673169462
+  - rid: 1143133197673169463
+  - rid: 1143133197673169464
+  - rid: 1143133197673169465
+  - rid: 1143133197673169466
+  - rid: 1143133197673169467
+  - rid: 1143133197673169468
+  - rid: 1143133197673169469
+  - rid: 1143133197673169470
+  m_Edges:
+  - m_FromNodeId: 5d297a38-fb43-46c7-9ab2-936fe524f0a9
+    m_FromPortId: out
+    m_ToNodeId: a9aa9882-a811-4278-9a4e-fab403f0d07b
+    m_ToPortId: in
+  - m_FromNodeId: a9aa9882-a811-4278-9a4e-fab403f0d07b
+    m_FromPortId: 6d48d018-e5c3-4f6a-969a-96518129eb90
+    m_ToNodeId: 3fbfc665-40c4-4546-b386-a23a985f2377
+    m_ToPortId: in
+  - m_FromNodeId: 3fbfc665-40c4-4546-b386-a23a985f2377
+    m_FromPortId: a9105ebf-564e-4f0b-91c9-b447c2502345
+    m_ToNodeId: 941c38d7-dddc-43fb-beab-cbfa8f911904
+    m_ToPortId: in
+  - m_FromNodeId: 941c38d7-dddc-43fb-beab-cbfa8f911904
+    m_FromPortId: 775619ab-6ad0-4b16-baab-c191af04d095
+    m_ToNodeId: 05e4a290-3c51-4024-a29d-75c824ddef27
+    m_ToPortId: in
+  - m_FromNodeId: 05e4a290-3c51-4024-a29d-75c824ddef27
+    m_FromPortId: c740ac4d-0cb4-45fa-82f7-5f65a1190e7d
+    m_ToNodeId: d9569b8a-aa83-44b5-aacb-2be6a50aa48e
+    m_ToPortId: in
+  - m_FromNodeId: d9569b8a-aa83-44b5-aacb-2be6a50aa48e
+    m_FromPortId: 5a935215-ba4b-4446-86b7-58864b43f69a
+    m_ToNodeId: 4135a6b6-925d-4a50-a6bc-576fc9735cf5
+    m_ToPortId: in
+  - m_FromNodeId: 4135a6b6-925d-4a50-a6bc-576fc9735cf5
+    m_FromPortId: e88da5a0-86a0-4ce0-8ef2-3d80f017c88b
+    m_ToNodeId: 6f278809-105d-45cb-ab4a-525abe19623a
+    m_ToPortId: in
+  - m_FromNodeId: 6f278809-105d-45cb-ab4a-525abe19623a
+    m_FromPortId: 908127cd-8c2a-4554-95b1-565e0da6d7b4
+    m_ToNodeId: 2a261939-8e8b-46fe-8779-a14f52e4dc9b
+    m_ToPortId: in
+  - m_FromNodeId: 2a261939-8e8b-46fe-8779-a14f52e4dc9b
+    m_FromPortId: aba8fec1-e066-4eb3-853c-64a8f08500fa
+    m_ToNodeId: b160d0c8-be59-4d03-8886-2c1418af3a51
+    m_ToPortId: in
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1143133197673169461
+      type: {class: GBSStartNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 5d297a38-fb43-46c7-9ab2-936fe524f0a9
+        m_NodeName: Start
+        m_Position: {x: 0, y: 0}
+    - rid: 1143133197673169462
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: a9aa9882-a811-4278-9a4e-fab403f0d07b
+        m_NodeName: "6.1 \u0416\u0434\u0451\u043C \u043F\u0440\u043E\u043F\u0443\u0441\u043A
+          \u0432 \u043F\u0440\u043E\u0445\u043E\u0434\u043D\u043E\u0439"
+        m_Position: {x: 420, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 6d48d018-e5c3-4f6a-969a-96518129eb90
+          m_BranchName: "\u041F\u0440\u043E\u043F\u0443\u0441\u043A \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D"
+          m_InlineCondition:
+            rid: 1143133197673169471
+    - rid: 1143133197673169463
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 3fbfc665-40c4-4546-b386-a23a985f2377
+        m_NodeName: "6.2 \u0414\u0432\u0435\u0440\u044C \u0432 \u0446\u0435\u0445
+          \u043E\u0442\u043A\u0440\u044B\u0442\u0430, \u0436\u0434\u0451\u043C \u0440\u0443\u0431\u0438\u043B\u044C\u043D\u0438\u043A
+          \u043A\u0440\u0430\u043D\u0430"
+        m_Position: {x: 840, y: 0}
+        m_Actions:
+        - rid: 1143133197673169472
+        m_Branches:
+        - m_Id: a9105ebf-564e-4f0b-91c9-b447c2502345
+          m_BranchName: "\u0420\u0443\u0431\u0438\u043B\u044C\u043D\u0438\u043A \u0432\u043A\u043B\u044E\u0447\u0451\u043D"
+          m_InlineCondition:
+            rid: 1143133197673169473
+    - rid: 1143133197673169464
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 941c38d7-dddc-43fb-beab-cbfa8f911904
+        m_NodeName: "6.3 \u041F\u0438\u0442\u0430\u043D\u0438\u0435 \u0435\u0441\u0442\u044C,
+          \u0436\u0434\u0451\u043C \u0440\u044B\u0447\u0430\u0433 \u043A\u0440\u0430\u043D\u0430"
+        m_Position: {x: 1260, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 775619ab-6ad0-4b16-baab-c191af04d095
+          m_BranchName: "\u0420\u044B\u0447\u0430\u0433 \u043F\u0435\u0440\u0435\u0434\u0432\u0438\u043D\u0443\u0442"
+          m_InlineCondition:
+            rid: 1143133197673169474
+    - rid: 1143133197673169465
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 05e4a290-3c51-4024-a29d-75c824ddef27
+        m_NodeName: "6.4 \u041A\u0440\u0430\u043D \u043F\u043E\u0434\u043D\u0438\u043C\u0430\u0435\u0442
+          \u043F\u043B\u0438\u0442\u0443, \u0436\u0434\u0451\u043C \u0441\u0442\u0440\u0435\u043B\u043A\u0443"
+        m_Position: {x: 1680, y: 0}
+        m_Actions:
+        - rid: 1143133197673169475
+        - rid: 1143133197673169476
+        m_Branches:
+        - m_Id: c740ac4d-0cb4-45fa-82f7-5f65a1190e7d
+          m_BranchName: "\u0421\u0442\u0440\u0435\u043B\u043A\u0430 \u043F\u0435\u0440\u0435\u0432\u0435\u0434\u0435\u043D\u0430"
+          m_InlineCondition:
+            rid: 1143133197673169477
+    - rid: 1143133197673169466
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: d9569b8a-aa83-44b5-aacb-2be6a50aa48e
+        m_NodeName: "6.5 \u0412\u0430\u0433\u043E\u043D \u043E\u0442\u043A\u0430\u0442\u044B\u0432\u0430\u0435\u0442\u0441\u044F,
+          \u0436\u0434\u0451\u043C \u0432\u0435\u043D\u0442\u0438\u043B\u044C 1"
+        m_Position: {x: 2100, y: 0}
+        m_Actions:
+        - rid: 1143133197673169478
+        - rid: 1143133197673169479
+        m_Branches:
+        - m_Id: 5a935215-ba4b-4446-86b7-58864b43f69a
+          m_BranchName: "\u0412\u0435\u043D\u0442\u0438\u043B\u044C 1 \u043E\u0442\u043A\u0440\u044B\u0442"
+          m_InlineCondition:
+            rid: 1143133197673169480
+    - rid: 1143133197673169467
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 4135a6b6-925d-4a50-a6bc-576fc9735cf5
+        m_NodeName: "6.6 \u041F\u0430\u0440 1 \u0443\u0432\u0435\u0434\u0451\u043D,
+          \u0436\u0434\u0451\u043C \u0432\u0435\u043D\u0442\u0438\u043B\u044C 2"
+        m_Position: {x: 2520, y: 0}
+        m_Actions:
+        - rid: 1143133197673169481
+        - rid: 1143133197673169482
+        m_Branches:
+        - m_Id: e88da5a0-86a0-4ce0-8ef2-3d80f017c88b
+          m_BranchName: "\u0412\u0435\u043D\u0442\u0438\u043B\u044C 2 \u043E\u0442\u043A\u0440\u044B\u0442"
+          m_InlineCondition:
+            rid: 1143133197673169483
+    - rid: 1143133197673169468
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 6f278809-105d-45cb-ab4a-525abe19623a
+        m_NodeName: "6.7 \u041F\u0430\u0440 2 \u0443\u0432\u0435\u0434\u0451\u043D,
+          \u0436\u0434\u0451\u043C \u0434\u0432\u0435\u0440\u044C \u0432 \u0445\u0430\u0431"
+        m_Position: {x: 2940, y: 0}
+        m_Actions:
+        - rid: 1143133197673169484
+        - rid: 1143133197673169485
+        m_Branches:
+        - m_Id: 908127cd-8c2a-4554-95b1-565e0da6d7b4
+          m_BranchName: "\u0414\u0432\u0435\u0440\u044C \u0442\u043E\u043B\u043A\u043D\u0443\u043B\u0438
+            \u0438\u0437\u043D\u0443\u0442\u0440\u0438"
+          m_InlineCondition:
+            rid: 1143133197673169486
+    - rid: 1143133197673169469
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 2a261939-8e8b-46fe-8779-a14f52e4dc9b
+        m_NodeName: "6.8 \u0414\u0432\u0435\u0440\u044C \xAB\u041B\u0415\u0421\u0422\u041D\u0418\u0426\u0410\xBB
+          \u043E\u0442\u043F\u0435\u0440\u0442\u0430"
+        m_Position: {x: 3360, y: 0}
+        m_Actions:
+        - rid: 1143133197673169487
+        m_Branches:
+        - m_Id: aba8fec1-e066-4eb3-853c-64a8f08500fa
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143133197673169470
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: b160d0c8-be59-4d03-8886-2c1418af3a51
+        m_NodeName: End
+        m_Position: {x: 3780, y: 0}
+        m_OutcomeKey: 
+        m_OnCompleteActions: []
+    - rid: 1143133197673169471
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Gate/PassShown
+        m_Expected: 1
+    - rid: 1143133197673169472
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Gate/Open
+        m_Value: 1
+    - rid: 1143133197673169473
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Crane/Powered
+        m_Expected: 1
+    - rid: 1143133197673169474
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Crane/LeverPulled
+        m_Expected: 1
+    - rid: 1143133197673169475
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Crane/Lift
+    - rid: 1143133197673169476
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Slab/Raised
+        m_Value: 1
+    - rid: 1143133197673169477
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Switch/Thrown
+        m_Expected: 1
+    - rid: 1143133197673169478
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Wagon/Roll
+    - rid: 1143133197673169479
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Wagon/Moved
+        m_Value: 1
+    - rid: 1143133197673169480
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Valve1/Opened
+        m_Expected: 1
+    - rid: 1143133197673169481
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Steam1/Divert
+    - rid: 1143133197673169482
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Steam1/Diverted
+        m_Value: 1
+    - rid: 1143133197673169483
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Valve2/Opened
+        m_Expected: 1
+    - rid: 1143133197673169484
+      type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Steam2/Divert
+    - rid: 1143133197673169485
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Steam2/Diverted
+        m_Value: 1
+    - rid: 1143133197673169486
+      type: {class: SignalRaised, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Stair/HubDoorPushed
+        m_OnlyAfterNodeEnter: 0
+    - rid: 1143133197673169487
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Workshop/Stair/HubDoorOpen
+        m_Value: 1

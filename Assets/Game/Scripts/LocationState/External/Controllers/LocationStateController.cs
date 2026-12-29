@@ -92,9 +92,16 @@ namespace Game.Scripts.LocationState.External.Controllers
 
             string key = stateObject.StateKey;
 
-            for (int i = 0; i < m_Objects.Count; i++)
+            for (int i = m_Objects.Count - 1; i >= 0; i--)
             {
-                if (m_Objects[i] != null && m_Objects[i].StateKey == key && !ReferenceEquals(m_Objects[i], stateObject))
+                // Предмет из выключенной группы удаляется без OnDestroy, поэтому сам из списка не уходит.
+                if (IsDestroyed(m_Objects[i]))
+                {
+                    m_Objects.RemoveAt(i);
+                    continue;
+                }
+
+                if (m_Objects[i].StateKey == key && !ReferenceEquals(m_Objects[i], stateObject))
                 {
                     Debug.LogError($"[LocationState] Два объекта с одним ключом сохранения '{key}' ('{NameOf(m_Objects[i])}' и " +
                                    $"'{NameOf(stateObject)}') - сохраните сцену, ключи станут разными.", stateObject as Object);

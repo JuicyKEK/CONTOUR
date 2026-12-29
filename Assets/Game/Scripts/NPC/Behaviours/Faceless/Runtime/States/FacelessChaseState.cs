@@ -11,9 +11,9 @@ namespace Game.Scripts.NPC.Behaviours.Faceless
     public class FacelessChaseState : NpcShortChaseState
     {
         private readonly FacelessGaze m_Gaze;
-        private readonly FacelessHome m_Home;
+        private readonly NpcHome m_Home;
 
-        public FacelessChaseState(FacelessGaze gaze, FacelessHome home, FacelessGazeSettingsSO settings, Func<bool> isPlayerHidden)
+        public FacelessChaseState(FacelessGaze gaze, NpcHome home, FacelessGazeSettingsSO settings, Func<bool> isPlayerHidden)
             : base(settings.LoseSightSeconds, isPlayerHidden)
         {
             m_Gaze = gaze;

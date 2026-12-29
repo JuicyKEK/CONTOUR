@@ -45,6 +45,13 @@ namespace Game.Scripts.InteractionObjects.View
 
         [SerializeField, Min(0.01f)] private float m_BounceDuration = 0.15f;
 
+        [Tooltip("На сколько градусов створка опрокидывается: 90 - ложится плашмя. Чуть больше - дальний край касается пола, " +
+                 "а ближний остаётся приподнятым (мешают ручки или рама), под него кладут обломки.")]
+        [SerializeField, Range(80f, 100f)] private float m_RestAngle = 90f;
+
+        [Tooltip("Обломки под ближним краем створки: видны, только пока дверь выбита. Можно не назначать.")]
+        [SerializeField] private GameObject m_Debris;
+
         private readonly CompositeDisposable m_Disposables = new();
         private readonly Subject<Unit> m_IsPlaySound = new();
         private IBreakableDoor m_BreakableDoor;
@@ -71,6 +78,13 @@ namespace Game.Scripts.InteractionObjects.View
             {
                 Debug.LogWarning($"[{nameof(DoorTearOffView)}] {name}: не найдена выбиваемая дверь (IBreakableDoor).", this);
                 return;
+            }
+
+            if (m_Debris != null)
+            {
+                m_BreakableDoor.IsBroken
+                    .Subscribe(isBroken => m_Debris.SetActive(isBroken))
+                    .AddTo(m_Disposables);
             }
 
             m_BreakableDoor.IsBroken
@@ -139,11 +153,11 @@ namespace Game.Scripts.InteractionObjects.View
         {
             float fall = Mathf.Clamp01(time / m_FallDuration);
             float slide = m_Slide * (1f - (1f - fall) * (1f - fall) * (1f - fall));
-            float tip = 90f * fall * fall;
+            float tip = m_RestAngle * fall * fall;
 
             if (time > m_FallDuration)
             {
-                tip = 90f - m_BounceAngle * Mathf.Sin(Mathf.PI * Mathf.Clamp01((time - m_FallDuration) / m_BounceDuration));
+                tip = m_RestAngle - m_BounceAngle * Mathf.Sin(Mathf.PI * Mathf.Clamp01((time - m_FallDuration) / m_BounceDuration));
             }
 
             float yaw = m_Yaw * fall * fall * (3f - 2f * fall);

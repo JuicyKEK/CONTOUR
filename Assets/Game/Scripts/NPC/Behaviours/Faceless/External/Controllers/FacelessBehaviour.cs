@@ -67,7 +67,7 @@ namespace Game.Scripts.NPC.Behaviours.Faceless.Controllers
                 return;
             }
 
-            var home = new FacelessHome(transform);
+            var home = new NpcHome(transform);
             m_Gaze = new FacelessGaze(m_Settings);
             m_FaceSight = new FacelessFace(m_Settings, transform, m_Face, () => Blackboard.PlayerTransform);
             m_ControlTaken = new PlayerControlTakenCheck(() => Blackboard.PlayerTransform, m_ItemInspection);

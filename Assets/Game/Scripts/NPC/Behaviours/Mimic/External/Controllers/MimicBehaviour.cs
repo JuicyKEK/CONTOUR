@@ -20,16 +20,21 @@ namespace Game.Scripts.NPC.Behaviours.Mimic.Controllers
     ///     Держит E - «идёт» и «замер» засчитаны; управление у игрока отнято (осмотр, подбор, рывок рычага) - злость не копится.
     ///  3. Знак ошибки: замирает и поворачивает голову, а телом поворачивается за игроком, переступая ногами (MimicTurnSteps). Злость полная - бежит и убивает (штатная погоня и убийство).
     /// Пока игрок схвачен или спрятан, мимик его не замечает.
+    /// Стоящий (Is Standing) по залу не ходит: в «идёт» ждёт на месте и требует только не бежать, после погони возвращается.
+    /// У зоны зала есть MimicGroup - действие, которое нужно повторять, у всех её мимиков одно, и бросается только один.
     /// Тип бота - агрессия «Фиксированное значение», агрессивный на старте; начальное и спокойное состояние - Wander.
     /// </summary>
     [JDIMonoController]
-    public class MimicBehaviour : NpcBehaviourModule, IUpdateSequence
+    public class MimicBehaviour : NpcBehaviourModule, IUpdateSequence, IMimicGroupMember
     {
         [Tooltip("Действия мимика, сколько они длятся, числа злости.")]
         [SerializeField] private MimicSettingsSO m_Settings;
 
         [Tooltip("Animator модели.")]
         [SerializeField] private Animator m_Animator;
+
+        [Tooltip("Стоит там, где поставлен, пока его не разозлят: по залу не ходит, а после погони возвращается на место.")]
+        [SerializeField] private bool m_IsStanding;
 
         [Inject(IsOptional = true)] private IPlayerCapture m_PlayerCapture;
         [Inject(IsOptional = true)] private IPlayerHiding m_PlayerHiding;
@@ -42,11 +47,33 @@ namespace Game.Scripts.NPC.Behaviours.Mimic.Controllers
         private MimicHall m_Hall;
         private MimicWrongState m_WrongState;
         private MimicTurnSteps m_TurnSteps;
+        private MimicGroupRoutine m_Group;
+        private NpcHome m_Home;
+        private PlayerSightCheck m_PlayerSight;
 
         public MimicSettingsSO Settings => m_Settings;
 
         /// <summary>Злость: 0 - спокоен, 1 - бросается (для отладки и видов).</summary>
         public float AngerLevel => m_Anger != null ? m_Anger.Level.CurrentValue : 0f;
+
+        MimicRoutine IMimicGroupMember.Routine => m_Routine;
+
+        bool IMimicGroupMember.IsPerforming => isActiveAndEnabled && Npc.CurrentState == NpcStateId.Wander && !IsAwayFromHome;
+
+        bool IMimicGroupMember.IsWarning => isActiveAndEnabled && Npc.CurrentState == NpcStateId.Notice;
+
+        bool IMimicGroupMember.IsAttacking =>
+            isActiveAndEnabled && Npc.CurrentState is NpcStateId.Chase or NpcStateId.Attack or NpcStateId.Perform;
+
+        bool IMimicGroupMember.IsWalking => !m_IsStanding;
+
+        bool IMimicGroupMember.IsPlayerSeen => isActiveAndEnabled && !IsPlayerCaptured && IsPlayerSeen();
+
+        bool IMimicGroupMember.IsSeenByPlayer => m_PlayerSight.IsMet;
+
+        private bool IsAwayFromHome => m_Home != null && m_Home.IsAway;
+
+        private bool IsAttackedByOther => m_Group != null && m_Group.IsAttackedByOther(this);
 
         private bool IsPlayerHidden => m_PlayerHiding != null && m_PlayerHiding.IsHidden.CurrentValue;
 
@@ -69,17 +96,29 @@ namespace Game.Scripts.NPC.Behaviours.Mimic.Controllers
 
             m_Hall = new MimicHall(Npc.SearchArea);
             var animations = new MimicAnimations(Npc, m_Animator, m_Settings);
-            m_Routine = new MimicRoutine(m_Settings, animations.IsStepAt);
+            m_Home = m_IsStanding ? new NpcHome(transform) : null;
+            m_Group = FindGroup();
+            m_Routine = new MimicRoutine(m_Settings, animations.IsStepAt, m_IsStanding, m_Group);
             m_Anger = new MimicAnger(m_Settings, m_Routine);
             var controlTaken = new PlayerControlTakenCheck(() => Blackboard.PlayerTransform, m_ItemInspection);
             m_PlayerReader = new MimicPlayerReader(m_Settings, controlTaken, () => IsPlayerBusy);
 
-            m_WrongState = new MimicWrongState(m_Routine, m_Anger, m_Settings, animations, m_PlayerReader.Read);
+            m_PlayerSight = new PlayerSightCheck(transform, blackboard.Definition.EyeHeight, () => Blackboard.PlayerTransform);
+
+            m_WrongState = new MimicWrongState(m_Routine, m_Anger, m_Settings, animations, m_PlayerReader.Read, () => !IsAttackedByOther, m_Home);
             m_TurnSteps = new MimicTurnSteps(transform, m_Animator, m_Settings);
 
-            stateMachine.Register(new MimicRoutineState(m_Routine, m_Anger, m_Hall, m_Settings, animations, IsPlayerSeen));
+            stateMachine.Register(new MimicRoutineState(m_Routine, m_Anger, m_Hall, m_Settings, animations,
+                () => m_Routine.IsLed || IsPlayerSeen(), m_Home));
             stateMachine.Register(m_WrongState);
-            stateMachine.Register(new MimicChaseState(m_Anger, m_Hall, m_Settings, animations, () => IsPlayerHidden));
+            stateMachine.Register(new MimicChaseState(m_Anger, m_Hall, m_Settings, animations, () => IsPlayerHidden, m_Home));
+
+            if (m_Home != null)
+            {
+                stateMachine.Register(new MimicReturnState(m_Anger, m_Home));
+            }
+
+            m_Group?.Add(this);
         }
 
         public void CustomUpdate()
@@ -93,12 +132,12 @@ namespace Game.Scripts.NPC.Behaviours.Mimic.Controllers
             m_TurnSteps.Tick(state == NpcStateId.Notice && m_WrongState.IsSignShown, Time.deltaTime);
 
             // Бросился или занят командой сюжета - что делает игрок, уже не важно.
-            if (state != NpcStateId.Wander && state != NpcStateId.Notice)
+            if (state != NpcStateId.Wander && state != NpcStateId.Notice && !(state == NpcStateId.MoveTo && IsAwayFromHome))
             {
                 return;
             }
 
-            if (IsPlayerCaptured)
+            if (IsPlayerCaptured || IsAttackedByOther)
             {
                 m_Anger.Reset();
                 return;
@@ -114,8 +153,14 @@ namespace Game.Scripts.NPC.Behaviours.Mimic.Controllers
 
         protected override void OnDestroy()
         {
+            m_Group?.Remove(this);
             m_Anger?.Dispose();
             base.OnDestroy();
+        }
+
+        private MimicGroupRoutine FindGroup()
+        {
+            return Npc.SearchArea != null && Npc.SearchArea.TryGetComponent(out MimicGroup group) ? group.Routine : null;
         }
 
         private bool IsPlayerSeen()
