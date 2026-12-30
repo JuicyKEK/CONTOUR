@@ -1,5 +1,8 @@
-﻿using DG.Tweening;
+﻿using System;
+using DG.Tweening;
+using Game.Scripts.Localization.Core;
 using JuicyDI.Attributes;
+using R3;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,8 +27,13 @@ namespace Game.Scripts.InfectionZone.External.View
         [Tooltip("Формат заголовка. {0} подставляется именем текущей зоны.")]
         [SerializeField] private string m_TitleFormat = "Уровень заражения {0}:";
 
+        private string m_ZoneDisplayName;
+        private IDisposable m_LanguageSubscription;
+
         private void Awake()
         {
+            m_LanguageSubscription = Localizer.TextLanguage.Skip(1).Subscribe(_ => ShowTitle());
+
             if (m_Slider != null)
             {
                 m_Slider.minValue = 0f;
@@ -35,10 +43,8 @@ namespace Game.Scripts.InfectionZone.External.View
 
         public void SetTitle(string zoneDisplayName)
         {
-            if (m_TitleText != null)
-            {
-                m_TitleText.text = string.Format(m_TitleFormat, zoneDisplayName);
-            }
+            m_ZoneDisplayName = zoneDisplayName;
+            ShowTitle();
         }
 
         public void SetSliderValueImmediate(float value)
@@ -94,6 +100,19 @@ namespace Game.Scripts.InfectionZone.External.View
 
             m_Slider.value = fromValue;
             return m_Slider.DOValue(toValue, duration).SetEase(Ease.InOutSine);
+        }
+
+        private void ShowTitle()
+        {
+            if (m_TitleText != null)
+            {
+                m_TitleText.text = Localizer.Format(m_TitleFormat, m_ZoneDisplayName);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            m_LanguageSubscription?.Dispose();
         }
     }
 }

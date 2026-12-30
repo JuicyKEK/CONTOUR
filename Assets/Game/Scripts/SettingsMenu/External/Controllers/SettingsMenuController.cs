@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Game.Scripts.Localization.Data;
 using Game.Scripts.SettingsMenu.Core;
 using Game.Scripts.SettingsMenu.Data;
 using Game.Scripts.SettingsMenu.View;
@@ -13,6 +14,7 @@ namespace Game.Scripts.SettingsMenu.Controllers
     /// </summary>
     public class SettingsMenuController : MonoBehaviour
     {
+        [SerializeField] private LocalizationConfig m_LocalizationConfig;
         [SerializeField] private AudioSettingsConfig m_AudioConfig;
         [SerializeField] private VideoSettingsConfig m_VideoConfig;
 
@@ -59,13 +61,13 @@ namespace Game.Scripts.SettingsMenu.Controllers
                 return;
             }
 
-            var session = GameSettingsSession.GetOrCreate(m_AudioConfig, m_VideoConfig);
+            var session = GameSettingsSession.GetOrCreate(m_LocalizationConfig, m_AudioConfig, m_VideoConfig);
             var autotune = new AutotuneService(session.Video, new LocationAutotunePlace(m_VideoConfig.Autotune),
                 new FrameTimeMeter(m_VideoConfig.Autotune));
 
             var audioTab = new AudioSettingsTabViewModel(session.Audio);
             var videoTab = new VideoSettingsTabViewModel(session.Video, autotune);
-            var gameTab = new GameSettingsTabViewModel();
+            var gameTab = new GameSettingsTabViewModel(session.Language);
             m_Tabs.AddRange(new ISettingsTab[] { audioTab, videoTab, gameTab });
 
             m_AudioTab.Bind(audioTab);

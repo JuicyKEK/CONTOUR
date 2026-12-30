@@ -1,6 +1,7 @@
 ﻿using System;
 using Cysharp.Threading.Tasks;
 using Game.Scripts.Inventory.External.Controllers.Interfaces;
+using Game.Scripts.Localization.Core;
 using Game.Scripts.Pool.Runtime.Core;
 using Game.Scripts.Workshop.Controllers;
 using Game.Scripts.Workshop.Runtime.Data;
@@ -56,7 +57,7 @@ namespace Game.Scripts.Pool.Controllers
             }
 
             m_VisibleUntil = Time.time + m_Duration;
-            m_HintView.ShowAsync(string.Format(m_Text, m_Code.Code), m_Duration, destroyCancellationToken).Forget();
+            m_HintView.ShowAsync(Localizer.Format(m_Text, m_Code.Code), m_Duration, destroyCancellationToken).Forget();
         }
 
         private void Reset()

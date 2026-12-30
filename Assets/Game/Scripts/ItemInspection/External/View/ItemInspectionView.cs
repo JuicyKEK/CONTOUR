@@ -10,7 +10,8 @@ namespace Game.Scripts.ItemInspection.View
     /// <summary>
     /// Интерфейс осмотра предмета (<see cref="Controllers.ItemInspectionController"/>): название предмета под ним,
     /// подсказка и кнопка "Принять" - или две кнопки, "Взять" и "Отказаться", если от предмета можно отказаться
-    /// (<see cref="MandatorySelection"/>). Пока осмотра нет, объект выключен. Появлением и исчезновением управляет контроллер.
+    /// (<see cref="MandatorySelection"/>). У предмета с текстом под ним ещё и панель с переводом. Пока осмотра нет, объект
+    /// выключен. Появлением и исчезновением управляет контроллер.
     /// </summary>
     [JDIMonoController]
     public class ItemInspectionView : MonoBehaviour
@@ -27,6 +28,10 @@ namespace Game.Scripts.ItemInspection.View
         [SerializeField] private Button m_GetButton;
         [Tooltip("Кнопка \"Отказаться\" - то же, что Esc: предмет возвращается туда, где был.")]
         [SerializeField] private Button m_RefuseButton;
+        [Tooltip("Панель под предметом с переводом того, что на нём нарисовано. Включена, только когда есть что показать.")]
+        [SerializeField] private GameObject m_TextPanel;
+        [Tooltip("Перевод на этой панели.")]
+        [SerializeField] private TMP_Text m_Text;
 
         private Action m_OnAccept;
         private Action m_OnRefuse;
@@ -37,6 +42,11 @@ namespace Game.Scripts.ItemInspection.View
         /// Кнопки "Взять" и "Отказаться" назначены - выбор есть чем показать.
         /// </summary>
         public bool HasChoiceButtons => m_AcceptButtons != null && m_GetButton != null && m_RefuseButton != null;
+
+        /// <summary>
+        /// Панель для перевода назначена.
+        /// </summary>
+        public bool HasTextPanel => m_TextPanel != null && m_Text != null;
 
         public void Init(Action onAccept, Action onRefuse)
         {
@@ -77,11 +87,22 @@ namespace Game.Scripts.ItemInspection.View
             }
         }
 
-        public void Show(string itemName)
+        /// <param name="text">Уже переведённый текст с предмета. null - панели с текстом нет.</param>
+        public void Show(string itemName, string text)
         {
             if (m_NameText != null)
             {
                 m_NameText.text = itemName;
+            }
+
+            if (m_TextPanel != null)
+            {
+                m_TextPanel.SetActive(text != null);
+            }
+
+            if (m_Text != null)
+            {
+                m_Text.text = text;
             }
 
             gameObject.SetActive(true);

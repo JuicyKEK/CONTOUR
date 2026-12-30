@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Game.Scripts.Localization.Core;
 using Game.Scripts.SettingsMenu.Data;
 using UnityEngine;
 
@@ -93,7 +94,8 @@ namespace Game.Scripts.SettingsMenu.Core
                 var values = m_Video.Presets.CreateValues(0);
                 values.Find(value => value.Id == renderScale.Id).Level = level;
 
-                string title = $"{m_Video.Presets.GetTitle(0)}, {renderScale.Title.ToLower()} {renderScale.GetLevelTitle(level)}";
+                string title = Localizer.Format("{0}, масштаб рендера {1}", m_Video.Presets.GetTitle(0),
+                    renderScale.GetLevelTitle(level));
                 candidates.Add(new AutotuneCandidate(title, true, values));
             }
 

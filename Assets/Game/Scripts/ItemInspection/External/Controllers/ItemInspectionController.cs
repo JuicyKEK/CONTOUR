@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using AZE.AdvancedFirstPerson;
 using Game.Scripts.Contracts;
 using Game.Scripts.ItemInspection.View;
+using Game.Scripts.Localization.Core;
 using Game.Scripts.Player.External.Controllers;
 using JuicyDI;
 using JuicyDI.Attributes;
@@ -39,6 +40,9 @@ namespace Game.Scripts.ItemInspection.Controllers
     /// (<see cref="IItemInspectionSizeSource"/>). О начале осмотра и закрытии окна узнают <see cref="IItemInspectionListener"/>
     /// на предмете и его дочерних объектах. Предмет может и сам вести окно (<see cref="IItemInspectionTakeover"/>): тогда
     /// кнопки, E, Esc, вращение и приближение не работают, а копию двигает и окно закрывает он.
+    ///
+    /// Если на предмете нарисован текст (<see cref="IItemInspectionTextSource"/>), а язык игры не русский, под предметом
+    /// показывается перевод, а сам он стоит выше и мельче.
     ///
     /// На время осмотра: курсор виден, движение и поворот камеры выключены, клавиши E/F/R/TAB/цифры в игре не
     /// действуют, игра по желанию на паузе (Time.timeScale = 0, сам осмотр анимируется по реальному времени).
@@ -87,6 +91,13 @@ namespace Game.Scripts.ItemInspection.Controllers
         [SerializeField, Range(-0.4f, 0.4f)] private float m_ScreenOffsetY = 0.06f;
         [Tooltip("Скорость вращения предмета мышью, градусов на пиксель (при высоте экрана 1080).")]
         [SerializeField, Min(0f)] private float m_RotateSpeed = 0.35f;
+
+        [Header("Текст под предметом")]
+        [Tooltip("Какую часть высоты экрана занимает предмет, когда под ним показан перевод. Предмет, который и так " +
+                 "мельче, не увеличивается.")]
+        [SerializeField, Range(0.1f, 0.9f)] private float m_TextScreenSize = 0.52f;
+        [Tooltip("Сдвиг такого предмета вверх от центра экрана, доля высоты экрана - вместо общего и своего сдвига предмета.")]
+        [SerializeField, Range(-0.4f, 0.4f)] private float m_TextScreenOffsetY = 0.245f;
 
         [Header("Приближение колёсиком")]
         [Tooltip("Во сколько раз предмет можно уменьшить колёсиком мыши (1 - размер при осмотре).")]
@@ -232,7 +243,8 @@ namespace Game.Scripts.ItemInspection.Controllers
 
             m_Source.Hide();
             m_Cameras.Show(baseCamera, layer);
-            m_Pose = CreatePose(source);
+            string text = GetTranslatedText(source);
+            m_Pose = CreatePose(source, text != null);
             m_Takeover = source.TryGetComponent(out IItemInspectionTakeover takeover) && takeover.TryTakeOver(this) ? takeover : null;
             m_PlayerLock.Lock(m_ControlHandles, m_HideWhileInspecting, m_PauseGame);
 
@@ -243,7 +255,7 @@ namespace Game.Scripts.ItemInspection.Controllers
             }
 
             m_View.MandatorySelection(!m_CanRefuse);
-            m_View.Show(string.IsNullOrEmpty(displayName) ? source.name : displayName);
+            m_View.Show(string.IsNullOrEmpty(displayName) ? source.name : displayName, text);
             m_Mouse.Begin(m_Pose.Scale, m_Pose.MaxZoom);
             m_Phase = Phase.FlyIn;
             m_Flight.FlyIn(m_Copy.Root, m_Pose, m_FlyInDuration, () => m_Phase = Phase.Inspect);
@@ -251,7 +263,18 @@ namespace Game.Scripts.ItemInspection.Controllers
             return true;
         }
 
-        private ItemInspectionPose CreatePose(GameObject source)
+        /// <summary>
+        /// Перевод текста, нарисованного на предмете. null - показывать под предметом нечего.
+        /// </summary>
+        private string GetTranslatedText(GameObject source)
+        {
+            return m_View.HasTextPanel && source.TryGetComponent(out IItemInspectionTextSource textSource) &&
+                   Localizer.TryTranslate(textSource.Text, out string translation)
+                ? translation
+                : null;
+        }
+
+        private ItemInspectionPose CreatePose(GameObject source, bool hasText)
         {
             float screenSize = m_ScreenSize;
             float screenOffsetY = m_ScreenOffsetY;
@@ -260,6 +283,12 @@ namespace Game.Scripts.ItemInspection.Controllers
             {
                 screenSize = sizeSource.ScreenSize;
                 screenOffsetY += sizeSource.ScreenOffsetY;
+            }
+
+            if (hasText)
+            {
+                screenSize = Mathf.Min(screenSize, m_TextScreenSize);
+                screenOffsetY = m_TextScreenOffsetY;
             }
 
             return ItemInspectionPose.Create(m_InspectionCamera, m_Copy.Root.rotation, m_Copy.Radius, m_Distance, screenSize,

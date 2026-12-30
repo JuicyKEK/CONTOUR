@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Game.Scripts.Localization.Core;
 using Game.Scripts.SettingsMenu.Data;
 using R3;
 using UnityEngine;
@@ -20,6 +21,7 @@ namespace Game.Scripts.SettingsMenu.Core
         private readonly ReactiveProperty<bool> m_IsRunning = new(false);
         private readonly ReactiveProperty<float> m_Progress = new(0f);
         private readonly ReactiveProperty<string> m_Status = new(string.Empty);
+        private readonly IDisposable m_LanguageSubscription;
 
         private CancellationTokenSource m_Cancellation;
 
@@ -32,6 +34,9 @@ namespace Game.Scripts.SettingsMenu.Core
 
             m_TargetFrameRate.SetValues(config.TargetFrameRates);
             m_TargetFrameRate.Select(config.DefaultTargetFrameRate);
+
+            // Итог собран на прежнем языке, и к этому моменту он уже сохранён вместе с языком.
+            m_LanguageSubscription = Localizer.TextLanguage.Skip(1).Subscribe(_ => ClearStatus());
         }
 
         public IOptionRow TargetFrameRate => m_TargetFrameRate;
@@ -72,6 +77,7 @@ namespace Game.Scripts.SettingsMenu.Core
         public void Dispose()
         {
             m_Cancellation?.Cancel();
+            m_LanguageSubscription.Dispose();
             m_TargetFrameRate.Dispose();
             m_IsRunning.Dispose();
             m_Progress.Dispose();
@@ -120,7 +126,9 @@ namespace Game.Scripts.SettingsMenu.Core
             }
 
             m_Progress.Value = progress.Value;
-            m_Status.Value = progress.Title != null ? $"Проверяем: {progress.Title}" : "Загружаем тяжёлое место игры";
+            m_Status.Value = progress.Title != null
+                ? Localizer.Format("Проверяем: {0}", progress.Title)
+                : "Загружаем тяжёлое место игры";
         }
 
         private void ShowFailure(string status)
@@ -137,9 +145,9 @@ namespace Game.Scripts.SettingsMenu.Core
             int frameRate = Mathf.RoundToInt(1000f / result.Forecast.Total);
 
             return result.IsTargetReached
-                ? $"Подобрано: {result.Title}. Чтобы применить, нажмите Сохранить"
-                : $"Для {m_TargetFrameRate.Value} FPS не хватает и самых лёгких настроек: в тяжёлых местах будет около " +
-                  $"{frameRate} FPS. Чтобы применить, нажмите Сохранить";
+                ? Localizer.Format("Подобрано: {0}. Чтобы применить, нажмите Сохранить", result.Title)
+                : Localizer.Format("Для {0} FPS не хватает и самых лёгких настроек: в тяжёлых местах будет около {1} FPS. " +
+                                   "Чтобы применить, нажмите Сохранить", m_TargetFrameRate.Value, frameRate);
         }
     }
 }
