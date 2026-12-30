@@ -16,6 +16,7 @@ namespace Game.Scripts.Pool.Controllers
     /// <summary>
     /// Напоминание кода у замка: игрок начал набирать, а номерок у него - внизу появляется, что на номерке выбито. Перечитать
     /// номерок из инвентаря нельзя, а бассейн далеко. Набирает код игрок сам. Вешается на тот же объект, что и CodeLock.
+    /// Код узнали не из предмета, а из записки (снимок, лента ЭВМ) - вместо предмета смотрит на флаг.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(135)]
@@ -26,6 +27,8 @@ namespace Game.Scripts.Pool.Controllers
         [SerializeField] private DoorCodeSO m_Code;
         [Tooltip("Ключ (ObjectKey) номерка в инвентаре.")]
         [SerializeField] private string m_ItemKey = "Locker Token";
+        [Tooltip("Флаг сюжета: игрок узнал код. Задан - смотрим на него, а не на предмет.")]
+        [SerializeField, StoryKey(StoryKeyKind.Flag)] private string m_KnownFlag;
         [Tooltip("Текст подсказки. {0} - код.")]
         [SerializeField, TextArea] private string m_Text = "На номерке выбито: {0}";
         [Tooltip("Сколько секунд видна подсказка.")]
@@ -34,6 +37,7 @@ namespace Game.Scripts.Pool.Controllers
         // В сцене без ядра игры нет ни инвентаря, ни подсказок.
         [Inject(IsOptional = true)] private IInventoryContent m_Content;
         [Inject(IsOptional = true)] private IStoryHintView m_HintView;
+        [Inject(IsOptional = true)] private IStoryState m_State;
 
         private IDisposable m_Subscription;
         private float m_VisibleUntil;
@@ -51,13 +55,18 @@ namespace Game.Scripts.Pool.Controllers
 
         private void Show()
         {
-            if (m_HintView == null || Time.time < m_VisibleUntil || string.IsNullOrEmpty(m_Code.Code) || !InventorySearch.Has(m_Content, m_ItemKey))
+            if (m_HintView == null || Time.time < m_VisibleUntil || string.IsNullOrEmpty(m_Code.Code) || !IsCodeKnown())
             {
                 return;
             }
 
             m_VisibleUntil = Time.time + m_Duration;
             m_HintView.ShowAsync(Localizer.Format(m_Text, m_Code.Code), m_Duration, destroyCancellationToken).Forget();
+        }
+
+        private bool IsCodeKnown()
+        {
+            return string.IsNullOrEmpty(m_KnownFlag) ? InventorySearch.Has(m_Content, m_ItemKey) : m_State != null && m_State.GetFlag(m_KnownFlag);
         }
 
         private void Reset()

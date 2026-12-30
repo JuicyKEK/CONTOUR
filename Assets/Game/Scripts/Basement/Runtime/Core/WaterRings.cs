@@ -14,6 +14,7 @@ namespace Game.Scripts.Basement.Runtime.Core
 
         private static readonly int s_RingsId = Shader.PropertyToID("_BasementWaterRings");
         private static readonly int s_CountId = Shader.PropertyToID("_BasementWaterRingCount");
+        private static readonly int s_BreakId = Shader.PropertyToID("_BasementWaterRingBreak");
 
         private readonly WaterRingSettings m_Settings;
         private readonly Vector2[] m_Centers = new Vector2[Capacity];
@@ -29,6 +30,9 @@ namespace Game.Scripts.Basement.Runtime.Core
 
         /// <summary>Сколько кругов сейчас на воде.</summary>
         public int Count => m_Count;
+
+        /// <summary>Круги неровные и рваные: рядом с живой водой ровные кольца выглядят чужими.</summary>
+        public bool IsBroken { get; set; }
 
         public void Add(Vector3 position, float strength)
         {
@@ -77,6 +81,7 @@ namespace Game.Scripts.Basement.Runtime.Core
         {
             Shader.SetGlobalVectorArray(s_RingsId, m_ShaderRings);
             Shader.SetGlobalInteger(s_CountId, m_Count);
+            Shader.SetGlobalFloat(s_BreakId, IsBroken ? 1f : 0f);
         }
 
         private int FindOldest()

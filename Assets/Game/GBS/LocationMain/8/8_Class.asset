@@ -1,0 +1,170 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11887c1e3c753f140bb3b94f0c944a2e, type: 3}
+  m_Name: 8_Class
+  m_EditorClassIdentifier: GBS::GBS.Data.GBSGraphSO
+  m_GraphId: 8ffd55a5-0362-4083-ab15-5c0247d965cf
+  m_GraphName: 8_Class
+  m_Nodes:
+  - rid: 1143133222269354229
+  - rid: 1143133222269354230
+  - rid: 1143133222269354231
+  - rid: 1143133222269354232
+  - rid: 1143133222269354233
+  - rid: 1143133222269354234
+  - rid: 1143133222269354235
+  m_Edges:
+  - m_FromNodeId: 5e4e5e15-54bc-4096-b0a5-d8e6cbe62504
+    m_FromPortId: out
+    m_ToNodeId: 97249c5f-76ce-4d1d-9e97-af619b61d285
+    m_ToPortId: in
+  - m_FromNodeId: 97249c5f-76ce-4d1d-9e97-af619b61d285
+    m_FromPortId: 87fb8ab5-67ca-4fe2-af60-5fc8191d0276
+    m_ToNodeId: f13564a9-283b-4463-b1f8-efe166d33eec
+    m_ToPortId: in
+  - m_FromNodeId: f13564a9-283b-4463-b1f8-efe166d33eec
+    m_FromPortId: 858b5c97-fc8e-4cec-8923-def3afba1461
+    m_ToNodeId: 3546472e-a9ae-4d36-9651-ebc019ae1067
+    m_ToPortId: in
+  - m_FromNodeId: 3546472e-a9ae-4d36-9651-ebc019ae1067
+    m_FromPortId: 54ef563b-bcd2-4c8d-b20d-40c098f373bd
+    m_ToNodeId: 7df5d560-2ab6-4822-a3d7-b3c779dd8e6e
+    m_ToPortId: in
+  - m_FromNodeId: 7df5d560-2ab6-4822-a3d7-b3c779dd8e6e
+    m_FromPortId: 787f91ad-6075-48a3-b357-99f2c0411721
+    m_ToNodeId: ea618f8c-165d-4952-a58b-d62aa4086632
+    m_ToPortId: in
+  - m_FromNodeId: ea618f8c-165d-4952-a58b-d62aa4086632
+    m_FromPortId: 1b6bb951-0ee9-4ad5-b0ec-ce52da4765e5
+    m_ToNodeId: 336ddfe5-cf54-48da-8b06-896a9d730d85
+    m_ToPortId: in
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1143133222269354229
+      type: {class: GBSStartNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 5e4e5e15-54bc-4096-b0a5-d8e6cbe62504
+        m_NodeName: Start
+        m_Position: {x: 0, y: 0}
+    - rid: 1143133222269354230
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 97249c5f-76ce-4d1d-9e97-af619b61d285
+        m_NodeName: "\u0416\u0434\u0451\u043C \u0438\u0433\u0440\u043E\u043A\u0430
+          \u0432 \u043A\u043B\u0430\u0441\u0441\u0435"
+        m_Position: {x: 420, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 87fb8ab5-67ca-4fe2-af60-5fc8191d0276
+          m_BranchName: "\u0418\u0433\u0440\u043E\u043A \u0432 \u043A\u043B\u0430\u0441\u0441\u0435"
+          m_InlineCondition:
+            rid: 1143133222269354236
+    - rid: 1143133222269354231
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: f13564a9-283b-4463-b1f8-efe166d33eec
+        m_NodeName: "\u041D\u0430 \u0434\u043E\u0441\u043A\u0435 \u0442\u0440\u0438
+          \u0441\u0442\u0440\u043E\u043A\u0438, \u0436\u0434\u0451\u043C \u0443\u0447\u0438\u0442\u0435\u043B\u044F"
+        m_Position: {x: 840, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 858b5c97-fc8e-4cec-8923-def3afba1461
+          m_BranchName: "\u0414\u043E\u0441\u043B\u0438\u0437\u0430\u043B"
+          m_InlineCondition:
+            rid: 1143133222269354237
+    - rid: 1143133222269354232
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 3546472e-a9ae-4d36-9651-ebc019ae1067
+        m_NodeName: "\u041F\u0435\u0440\u0432\u0430\u044F \u0441\u0442\u0440\u043E\u043A\u0430
+          \u0441\u043B\u0438\u0437\u0430\u043D\u0430"
+        m_Position: {x: 1260, y: 0}
+        m_Actions:
+        - rid: 1143133222269354238
+        m_Branches:
+        - m_Id: 54ef563b-bcd2-4c8d-b20d-40c098f373bd
+          m_BranchName: "\u0414\u043E\u0441\u043B\u0438\u0437\u0430\u043B"
+          m_InlineCondition:
+            rid: 1143133222269354239
+    - rid: 1143133222269354233
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 7df5d560-2ab6-4822-a3d7-b3c779dd8e6e
+        m_NodeName: "\u0412\u0442\u043E\u0440\u0430\u044F \u0441\u0442\u0440\u043E\u043A\u0430
+          \u0441\u043B\u0438\u0437\u0430\u043D\u0430"
+        m_Position: {x: 1680, y: 0}
+        m_Actions:
+        - rid: 1143133222269354240
+        m_Branches:
+        - m_Id: 787f91ad-6075-48a3-b357-99f2c0411721
+          m_BranchName: "\u0414\u043E\u0441\u043B\u0438\u0437\u0430\u043B"
+          m_InlineCondition:
+            rid: 1143133222269354241
+    - rid: 1143133222269354234
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: ea618f8c-165d-4952-a58b-d62aa4086632
+        m_NodeName: "\u0414\u043E\u0441\u043A\u0430 \u0447\u0438\u0441\u0442\u0430\u044F"
+        m_Position: {x: 2100, y: 0}
+        m_Actions:
+        - rid: 1143133222269354242
+        m_Branches:
+        - m_Id: 1b6bb951-0ee9-4ad5-b0ec-ce52da4765e5
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143133222269354235
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 336ddfe5-cf54-48da-8b06-896a9d730d85
+        m_NodeName: End
+        m_Position: {x: 2520, y: 0}
+        m_OutcomeKey: 
+        m_OnCompleteActions: []
+    - rid: 1143133222269354236
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Lab/Class/Entered
+        m_Expected: 1
+    - rid: 1143133222269354237
+      type: {class: SignalRaised, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Lab/Class/BoardLicked
+        m_OnlyAfterNodeEnter: 1
+    - rid: 1143133222269354238
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Lab/Class/Line1Gone
+        m_Value: 1
+    - rid: 1143133222269354239
+      type: {class: SignalRaised, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Lab/Class/BoardLicked
+        m_OnlyAfterNodeEnter: 1
+    - rid: 1143133222269354240
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Lab/Class/Line2Gone
+        m_Value: 1
+    - rid: 1143133222269354241
+      type: {class: SignalRaised, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Lab/Class/BoardLicked
+        m_OnlyAfterNodeEnter: 1
+    - rid: 1143133222269354242
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Lab/Class/Line3Gone
+        m_Value: 1

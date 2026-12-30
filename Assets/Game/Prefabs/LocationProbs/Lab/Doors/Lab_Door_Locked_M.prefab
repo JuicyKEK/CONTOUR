@@ -1,0 +1,100 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &9067804146578187947
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4444710298470456222, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 4598406589966233955, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: m_Name
+      value: Lab_Door_Locked_M
+      objectReference: {fileID: 0}
+    - target: {fileID: 7234465184253724728, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      propertyPath: _isLockedOnStart
+      value: 1
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 3743715732672512055, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 3131396197875808165}
+    - targetCorrespondingSourceObject: {fileID: 3743715732672512055, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2253308894292275995}
+  m_SourcePrefab: {fileID: 100100000, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+--- !u!1 &5630368476031346332 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 3743715732672512055, guid: 7ee84c36d41165a4a901ec62e2360e55, type: 3}
+  m_PrefabInstance: {fileID: 9067804146578187947}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &3131396197875808165
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5630368476031346332}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c04461207c483fd418aecb9de0c41e14, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionHints.Controllers.InteractionHint
+  m_Text: "\u0417\u0430\u043F\u0435\u0440\u0442\u043E"
+  m_Duration: 4
+--- !u!114 &2253308894292275995
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5630368476031346332}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 20c80b55374023a4398cced167463271, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionHints.Controllers.LockedDoorHintCondition

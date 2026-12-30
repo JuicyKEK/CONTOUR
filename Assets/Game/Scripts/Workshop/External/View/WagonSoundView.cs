@@ -21,6 +21,7 @@ namespace Game.Scripts.Workshop.View
         [SerializeField] private Vector2 m_RollPitch = new(0.75f, 1.05f);
         [SerializeField] private AudioSource m_OneShotSource;
         [SerializeField] private AudioClip m_StartClip;
+        [Tooltip("Удар в упор. Пусто - вагон встаёт мягко, без удара.")]
         [SerializeField] private AudioClip m_StopClip;
 
         private readonly CompositeDisposable m_Disposables = new();
@@ -32,7 +33,7 @@ namespace Game.Scripts.Workshop.View
         public void MethodStart()
         {
             m_Wagon.IsRolling.Skip(1).Subscribe(OnRollingChanged).AddTo(m_Disposables);
-            m_Wagon.Stopped.Subscribe(_ => m_OneShotSource.PlayOneShot(m_StopClip)).AddTo(m_Disposables);
+            m_Wagon.Stopped.Where(_ => m_StopClip != null).Subscribe(_ => m_OneShotSource.PlayOneShot(m_StopClip)).AddTo(m_Disposables);
         }
 
         public void CustomUpdate()

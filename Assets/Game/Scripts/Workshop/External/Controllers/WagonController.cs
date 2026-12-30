@@ -40,6 +40,8 @@ namespace Game.Scripts.Workshop.Controllers
         [Tooltip("Разгон, м/с за секунду.")]
         [SerializeField, Min(0.01f)] private float m_Acceleration = 0.35f;
         [SerializeField, Min(0.1f)] private float m_MaxSpeed = 1.7f;
+        [Tooltip("За сколько метров до последней точки начинает замедляться, чтобы встать мягко. 0 - не замедляется, доезжает до упора на ходу.")]
+        [SerializeField, Min(0f)] private float m_StopDistance;
 
         [Header("Игрок на пути")]
         [Tooltip("Ближе этого перед вагоном игрок - вагон тормозит, м.")]
@@ -92,7 +94,7 @@ namespace Game.Scripts.Workshop.Controllers
                 return;
             }
 
-            float target = IsPlayerAhead() ? 0f : m_MaxSpeed;
+            float target = IsPlayerAhead() ? 0f : GetRunSpeed();
             m_Speed = Mathf.MoveTowards(m_Speed, target, (target > m_Speed ? m_Acceleration : m_Braking) * Time.deltaTime);
             float step = Mathf.Min(m_Speed * Time.deltaTime, m_Track.Length - m_Position);
             m_Position += step;
@@ -139,6 +141,16 @@ namespace Game.Scripts.Workshop.Controllers
             {
                 wheel.localRotation *= Quaternion.AngleAxis(angle, Vector3.forward);
             }
+        }
+
+        /// <summary>
+        /// Скорость на этом месте пути. У остановки падает плавно, но не до нуля: последние сантиметры вагон доползает сам.
+        /// </summary>
+        private float GetRunSpeed()
+        {
+            return m_StopDistance > 0f
+                ? m_MaxSpeed * Mathf.Clamp(Mathf.Sqrt((m_Track.Length - m_Position) / m_StopDistance), 0.05f, 1f)
+                : m_MaxSpeed;
         }
 
         private bool IsPlayerAhead()

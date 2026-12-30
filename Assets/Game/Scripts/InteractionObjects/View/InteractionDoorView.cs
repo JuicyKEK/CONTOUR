@@ -205,6 +205,9 @@ namespace Game.Scripts.InteractionObjects.Controllers
 
             }
 
+            // Локацию могли выгрузить, пока створка поворачивалась: этой двери уже нет.
+            if (_collider == null) return;
+
             // Дверь могли выбить, пока створка поворачивалась: у сорванной створки коллайдера нет.
             _collider.enabled = !_door.IsBroken.CurrentValue;
         }

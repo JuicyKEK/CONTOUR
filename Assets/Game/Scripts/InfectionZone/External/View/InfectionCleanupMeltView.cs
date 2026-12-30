@@ -28,6 +28,8 @@ namespace Game.Scripts.InfectionZone.External.View
     /// Так же исчезает объект из списка <see cref="InfectionRangeObject"/>, когда заражение выходит из его диапазона
     /// (<see cref="IInfectionObjectAnimation"/>); вернулось в диапазон, пока объект плавился, - плавление прерывается,
     /// объект снова целый.
+    /// Материал, который умеет плавиться сам (есть _CleanseProgress, например корни Custom/InfectedRoot), остаётся собой:
+    /// ток и биение не обрываются. Из материала плавления он берёт только цвета кислоты и силу плавления.
     /// Копии материалов и пузыри готовятся заранее: когда запускается сцена локации (MethodStart - и у выключенных
     /// аномалий), по одному объекту за кадр (<see cref="InfectionEffectPreparation"/>). В момент очистки остаётся
     /// подменить материалы и запустить анимацию. Не подготовлено (сцена без ядра игры) - всё создаётся при плавлении.
@@ -50,6 +52,16 @@ namespace Game.Scripts.InfectionZone.External.View
         private static readonly int s_MeltBoundsMax = Shader.PropertyToID("_MeltBoundsMax");
         private static readonly int s_MeltSpread = Shader.PropertyToID("_MeltSpread");
         private static readonly int s_MeltSag = Shader.PropertyToID("_MeltSag");
+        // то, что материал, который плавится сам, берёт из материала плавления
+        private static readonly int[] s_MeltColors =
+        {
+            Shader.PropertyToID("_AcidColor"), Shader.PropertyToID("_AcidDarkColor"), Shader.PropertyToID("_FoamColor")
+        };
+        private static readonly int[] s_MeltNumbers =
+        {
+            Shader.PropertyToID("_AcidGlow"), Shader.PropertyToID("_NoiseScale"), Shader.PropertyToID("_MeltDrips"),
+            Shader.PropertyToID("_MeltWobble"), s_MeltSag, s_MeltSpread
+        };
         private const string TriplanarKeyword = "_CLEANSE_TRIPLANAR";
         private const int BubblePointCount = 400;
 
@@ -83,6 +95,10 @@ namespace Game.Scripts.InfectionZone.External.View
 
         [Tooltip("Насколько ниже объекта искать пол, на который он стечёт, метры.")]
         [SerializeField] private float m_FloorSearch = 4f;
+
+        [Tooltip("На какую высоту стекает объект: пустышка на полу. Нужна, где пол под объектом ниже, чем вокруг (мост над ямой). " +
+                 "Пусто - пол ищется лучами.")]
+        [SerializeField] private Transform m_Floor;
 
         // в сцене без ядра игры прогрева нет
         [Inject(IsOptional = true)] private IShaderPrewarmService m_ShaderPrewarm;
@@ -251,7 +267,7 @@ namespace Game.Scripts.InfectionZone.External.View
                 particles.Stop(false, ParticleSystemStopBehavior.StopEmitting);
             }
 
-            m_FloorY = FindFloor();
+            m_FloorY = m_Floor != null ? m_Floor.position.y : FindFloor();
 
             foreach (var original in m_Originals)
             {
@@ -501,8 +517,23 @@ namespace Game.Scripts.InfectionZone.External.View
         // всё, что зависит только от материала и меша; границы плавления (зависят от пола) - в SetMeltBounds
         private Material CreateMeltMaterial(Material source, Mesh mesh, bool triplanar)
         {
-            var material = new Material(m_MeltMaterial);
-            if (source != null)
+            bool meltsItself = source != null && source.HasProperty(s_Progress);
+            var material = new Material(meltsItself ? source : m_MeltMaterial);
+            if (meltsItself)
+            {
+                foreach (int color in s_MeltColors)
+                {
+                    material.SetColor(color, m_MeltMaterial.GetColor(color));
+                }
+
+                foreach (int number in s_MeltNumbers)
+                {
+                    material.SetFloat(number, m_MeltMaterial.GetFloat(number));
+                }
+
+                triplanar = false;
+            }
+            else if (source != null)
             {
                 string baseName = source.HasProperty(s_BaseMap) ? "_BaseMap" : source.HasProperty("_MainTex") ? "_MainTex" : null;
                 if (baseName != null && source.GetTexture(baseName) != null)

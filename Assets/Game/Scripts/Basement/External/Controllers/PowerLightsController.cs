@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using Game.Scripts.Basement.Runtime.Interfaces;
+using GBS;
 using JuicyDI;
 using JuicyDI.Attributes;
 using R3;
@@ -9,7 +10,7 @@ using UnityEngine;
 namespace Game.Scripts.Basement.Controllers
 {
     /// <summary>
-    /// Обычный свет подвала. Пока он не включён, горят только аварийные лампы. Включает его сюжет, когда рубильник дал
+    /// Обычный свет подвала (и зала лаборатории). Пока он не включён, горят только аварийные лампы. Включает его сюжет, когда рубильник дал
     /// питание (<see cref="IBasementStory"/>): лампы загораются с морганием по цепочке, от щитовой вдаль. Часть ламп мертва, часть так и мигает; какая
     /// именно - зависит от места лампы, поэтому после загрузки те же самые.
     /// Лампа - любой объект внутри группы, у которого есть ребёнок On (горящая колба и свет): он включается и выключается.
@@ -39,6 +40,8 @@ namespace Game.Scripts.Basement.Controllers
         [SerializeField] private bool m_EmergencyOffWithPower;
 
         [Header("Включение")]
+        [Tooltip("Флаг сюжета: свет включён. Пусто - включает сюжет подвала (IBasementStory).")]
+        [SerializeField, StoryKey(StoryKeyKind.Flag)] private string m_OnFlag;
         [Tooltip("Откуда бежит свет: щиток.")]
         [SerializeField] private Transform m_Origin;
         [Tooltip("С какой скоростью бежит, м/с.")]
@@ -55,6 +58,7 @@ namespace Game.Scripts.Basement.Controllers
         [SerializeField] private Vector2 m_FlickerPause = new(0.8f, 6f);
 
         [Inject(IsOptional = true)] private IBasementStory m_Story;
+        [Inject(IsOptional = true)] private IStoryState m_State;
 
         private readonly List<Lamp> m_Lamps = new();
         private IDisposable m_Subscription;
@@ -88,6 +92,12 @@ namespace Game.Scripts.Basement.Controllers
 
         public void MethodStart()
         {
+            if (!string.IsNullOrEmpty(m_OnFlag))
+            {
+                BindFlag();
+                return;
+            }
+
             if (m_Story == null)
             {
                 return;
@@ -141,6 +151,30 @@ namespace Game.Scripts.Basement.Controllers
             }
         }
 
+        private void BindFlag()
+        {
+            if (m_State == null)
+            {
+                return;
+            }
+
+            if (m_State.GetFlag(m_OnFlag))
+            {
+                TurnOnAtOnce();
+                return;
+            }
+
+            m_State.Changed += OnStoryChanged;
+        }
+
+        private void OnStoryChanged(string key)
+        {
+            if (key == m_OnFlag && !m_IsOn && m_State.GetFlag(m_OnFlag))
+            {
+                StartWave();
+            }
+        }
+
         private void StartWave()
         {
             m_IsOn = true;
@@ -187,6 +221,11 @@ namespace Game.Scripts.Basement.Controllers
         private void OnDestroy()
         {
             m_Subscription?.Dispose();
+
+            if (m_State != null)
+            {
+                m_State.Changed -= OnStoryChanged;
+            }
         }
     }
 }

@@ -1,5 +1,36 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3208893223257317430
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1633500226323140043}
+  m_Layer: 0
+  m_Name: DropPlane
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1633500226323140043
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3208893223257317430}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: -0.03, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6925441153572363699}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &6437778675750086294
 GameObject:
   m_ObjectHideFlags: 0
@@ -45,27 +76,51 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 739c700d93cb14449b6439897d343ef2, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Basement.Controllers.WaterSurfaceController
+  m_Motion: 1
+  m_FlowShader: {fileID: 7200000, guid: 7844b99cc6a441c9a8fadbe88edebc86, type: 3}
+  m_LiveWater:
+    BodyShare: 0.32
+    RunShare: 0.21
+    BodyGrip: 9
+    BodyRadius: 0.28
+    LegHeight: 0.045
+    LegRadius: 0.1
+    StepDepth: 0.02
+    FootAhead: 0.3
+    FootSide: 0.13
+    Variety: 0.6
+    Depth: 0.9
+    FlowFade: 1.1
+    LevelFade: 2.5
+    RippleDamping: 0.7
+    Viscosity: 0.0006
+    MudFade: 6
+    ChopFade: 2.2
+    Walls:
+      serializedVersion: 2
+      m_Bits: 1
+    ChecksPerFrame: 96
   m_Rings:
-    Speed: 1.8
-    Reach: 2
-    Life: 2.6
-    StartRadius: 0.03
-    Height: 0.012
+    Speed: 5.5
+    Reach: 4
+    Life: 2.2
+    StartRadius: 0.22
+    Height: 0.014
     MaxDistance: 25
   m_Walk:
     Ring: 1
-    Splash: 4
+    Splash: 16
   m_Sprint:
     Ring: 1.6
-    Splash: 16
+    Splash: 55
   m_Crouch:
-    Ring: 0
+    Ring: 0.35
     Splash: 0
   m_Landing:
     Ring: 2.2
-    Splash: 30
-  m_FootAhead: 0.35
-  m_FootSide: 0.1
+    Splash: 75
+  m_FootAhead: 1.15
+  m_FootSide: 0.15
   m_SplashParticles: {fileID: 3232256177271524856}
 --- !u!1 &8106607597397424548
 GameObject:
@@ -97,7 +152,8 @@ Transform:
   m_LocalPosition: {x: 0, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1633500226323140043}
   m_Father: {fileID: 3507141079355525172}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!198 &3232256177271524856
@@ -183,8 +239,8 @@ ParticleSystem:
     startLifetime:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.5
-      minScalar: 0.25
+      scalar: 0.65
+      minScalar: 0.2
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -236,7 +292,7 @@ ParticleSystem:
     startSpeed:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 2.4
+      scalar: 3.2
       minScalar: 0.8
       maxCurve:
         serializedVersion: 2
@@ -354,8 +410,8 @@ ParticleSystem:
     startSize:
       serializedVersion: 2
       minMaxState: 3
-      scalar: 0.02
-      minScalar: 0.006
+      scalar: 0.009
+      minScalar: 0.003
       maxCurve:
         serializedVersion: 2
         m_Curve:
@@ -3695,7 +3751,7 @@ ParticleSystem:
         m_NumAlphaKeys: 2
     range: {x: 0, y: 1}
   CollisionModule:
-    enabled: 0
+    enabled: 1
     serializedVersion: 4
     type: 0
     collisionMode: 0
@@ -3703,11 +3759,12 @@ ParticleSystem:
     multiplyColliderForceByParticleSize: 0
     multiplyColliderForceByParticleSpeed: 0
     multiplyColliderForceByCollisionAngle: 1
-    m_Planes: []
+    m_Planes:
+    - {fileID: 1633500226323140043}
     m_Dampen:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0
+      scalar: 1
       minScalar: 0
       maxCurve:
         serializedVersion: 2
@@ -3760,7 +3817,7 @@ ParticleSystem:
     m_Bounce:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 1
+      scalar: 0
       minScalar: 1
       maxCurve:
         serializedVersion: 2
@@ -3813,7 +3870,7 @@ ParticleSystem:
     m_EnergyLossOnCollision:
       serializedVersion: 2
       minMaxState: 0
-      scalar: 0
+      scalar: 1
       minScalar: 0
       maxCurve:
         serializedVersion: 2
@@ -3865,7 +3922,7 @@ ParticleSystem:
         m_RotationOrder: 4
     minKillSpeed: 0
     maxKillSpeed: 10000
-    radiusScale: 1
+    radiusScale: 0.01
     collidesWith:
       serializedVersion: 2
       m_Bits: 4294967295
@@ -4858,7 +4915,7 @@ ParticleSystemRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: 3b9de37fa5218b846bdba36389fecee9, type: 2}
+  - {fileID: 2100000, guid: 9efff535a3baa2846833de9d323a4153, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -4887,8 +4944,8 @@ ParticleSystemRenderer:
   m_MinParticleSize: 0
   m_MaxParticleSize: 0.5
   m_CameraVelocityScale: 0
-  m_VelocityScale: 0.03
-  m_LengthScale: 1.4
+  m_VelocityScale: 0.012
+  m_LengthScale: 1.3
   m_SortingFudge: 0
   m_NormalDirection: 1
   m_ShadowBias: 0

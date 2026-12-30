@@ -73,6 +73,9 @@ namespace Game.Scripts.NPC.Runtime.Core
         /// <summary>Сколько шагов прозвучало (для отладки и проверок).</summary>
         public int FootstepCount { get; private set; }
 
+        /// <summary>Последний прозвучавший шаг был беговым.</summary>
+        public bool IsLastFootstepRunning { get; private set; }
+
         public void SetProfile(NpcSoundProfileSO profile)
         {
             m_Profile = profile;
@@ -343,6 +346,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_FootstepSource.pitch = Random.Range(0.92f, 1.08f);
             m_FootstepSource.PlayOneShot(clip, isRunning ? m_Profile.RunStepVolume : m_Profile.StepVolume);
             FootstepCount++;
+            IsLastFootstepRunning = isRunning;
         }
 
         private void TickFootsteps(Vector3 position, float speed)

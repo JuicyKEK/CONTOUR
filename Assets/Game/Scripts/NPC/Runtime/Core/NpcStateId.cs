@@ -89,6 +89,12 @@
         Cower = 20,
 
         /// <summary>Охота поверху (по полкам).</summary>
-        ShelfHunt = 21
+        ShelfHunt = 21,
+        /// <summary>Дёргается в оковах: зажим лебёдки взял руку или шею, или рука вырвалась (ChainedSuit).</summary>
+        Snared = 22,
+        /// <summary>Скован за обе руки: мечется на месте (ChainedSuit).</summary>
+        Bound = 23,
+        /// <summary>Скован за шею: на коленях навсегда (ChainedSuit).</summary>
+        Kneel = 24
     }
 }

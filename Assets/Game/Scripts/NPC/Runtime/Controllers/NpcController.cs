@@ -228,6 +228,9 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         /// <summary>Сколько шагов бота прозвучало (для отладки и проверок).</summary>
         public int FootstepCount => m_Audio?.FootstepCount ?? 0;
 
+        /// <summary>Последний прозвучавший шаг бота был беговым.</summary>
+        public bool IsLastFootstepRunning => m_Audio?.IsLastFootstepRunning ?? false;
+
         /// <summary>Шкала злости 0..1 (только для режима "Шкала злости", иначе 0).</summary>
         public float Anger => m_Aggression?.Meter?.Anger.CurrentValue ?? 0f;
 

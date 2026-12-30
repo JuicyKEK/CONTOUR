@@ -16,6 +16,7 @@ namespace Game.Scripts.FogZone.External.View
     public class FogZoneView : MonoBehaviour
     {
         private const int IgnoreRaycastLayer = 2;
+        private const float VisibleDensity = 0.001f;
 
         [Tooltip("Тег объекта игрока.")]
         [SerializeField] private string m_PlayerTag = "Player";
@@ -126,9 +127,16 @@ namespace Game.Scripts.FogZone.External.View
                 m_ChangedScenes.Add(SceneManager.GetActiveScene());
             }
 
-            RenderSettings.fogColor = m_Color;
-            m_Tween = DOTween
-                .To(() => RenderSettings.fogDensity, value => RenderSettings.fogDensity = value, density, m_Duration)
+            // Из одной зоны сразу в другую (туннель - станция): цвет меняется вместе с густотой, без скачка. Тумана нет - цвет сразу.
+            var colorFrom = RenderSettings.fogDensity > VisibleDensity ? RenderSettings.fogColor : m_Color;
+            float densityFrom = RenderSettings.fogDensity;
+            RenderSettings.fogColor = colorFrom;
+            m_Tween = DOVirtual
+                .Float(0f, 1f, m_Duration, progress =>
+                {
+                    RenderSettings.fogDensity = Mathf.LerpUnclamped(densityFrom, density, progress);
+                    RenderSettings.fogColor = Color.Lerp(colorFrom, m_Color, progress);
+                })
                 .SetEase(Ease.InOutSine);
         }
     }

@@ -1877,6 +1877,7 @@ GameObject:
   - component: {fileID: 1437348731337257930}
   - component: {fileID: 2139065758444964434}
   - component: {fileID: 555286481529845585}
+  - component: {fileID: 8702493287332287035}
   m_Layer: 2
   m_Name: FirstPersonCam
   m_TagString: Untagged
@@ -2189,6 +2190,30 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Player.View.PlayerCameraOffsetView
   m_Recomposer: {fileID: 1437348731337257930}
   m_CameraOffset: {fileID: 2139065758444964434}
+--- !u!114 &8702493287332287035
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4867533760695548634}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 00b2d199b96b516448144ab30fb26aed, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.Cinemachine::Unity.Cinemachine.CinemachineImpulseListener
+  ApplyAfter: 2
+  ChannelMask: 1
+  Gain: 0.05
+  Use2DDistance: 0
+  UseCameraSpace: 1
+  SignalCombinationMode: 1
+  ReactionSettings:
+    m_SecondaryNoise: {fileID: 11400000, guid: 7231e038ef505f34594da61ed4ee66ba, type: 2}
+    AmplitudeGain: 4
+    FrequencyGain: 1
+    Duration: 0.2
+    m_NoiseOffsets: {x: 0, y: 0, z: 0}
 --- !u!1 &4892875732879797954
 GameObject:
   m_ObjectHideFlags: 0

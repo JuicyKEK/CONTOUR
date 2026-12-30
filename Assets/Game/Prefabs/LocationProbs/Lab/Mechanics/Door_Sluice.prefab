@@ -1,0 +1,116 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!1001 &320069956505586942
+PrefabInstance:
+  m_ObjectHideFlags: 0
+  serializedVersion: 2
+  m_Modification:
+    serializedVersion: 3
+    m_TransformParent: {fileID: 0}
+    m_Modifications:
+    - target: {fileID: 2436422069659868028, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_Name
+      value: Door_Sluice
+      objectReference: {fileID: 0}
+    - target: {fileID: 3697456901137362891, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: _isLockedOnStart
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalPosition.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalPosition.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalPosition.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 8832996129610040370, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
+    m_RemovedComponents: []
+    m_RemovedGameObjects: []
+    m_AddedGameObjects: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 471020301877368006, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 4769859050901189523}
+    - targetCorrespondingSourceObject: {fileID: 471020301877368006, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2893385716798251913}
+  m_SourcePrefab: {fileID: 100100000, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+--- !u!1 &214056866268813368 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 471020301877368006, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+  m_PrefabInstance: {fileID: 320069956505586942}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &4769859050901189523
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 214056866268813368}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 215d20cd2d7a5804a9a9bb796dd74273, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Workshop.Controllers.LoadingDoor
+  m_Door: {fileID: 3972487801858007861}
+  m_RequiredFlag: Lab/Winches/Unlocked
+  m_Locations: []
+  m_Transitions: []
+--- !u!114 &2893385716798251913
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 214056866268813368}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: c04461207c483fd418aecb9de0c41e14, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InteractionHints.Controllers.InteractionHint
+  m_Text: "\u0417\u0430\u043F\u0435\u0440\u0442\u043E. \u041E\u0442\u043A\u0440\u044B\u0432\u0430\u0435\u0442\u0441\u044F
+    \u0441 \u043F\u0443\u043B\u044C\u0442\u0430"
+  m_Duration: 4
+--- !u!114 &3972487801858007861 stripped
+MonoBehaviour:
+  m_CorrespondingSourceObject: {fileID: 3697456901137362891, guid: 69709055ed1271546a4bf9e4e5450cbb, type: 3}
+  m_PrefabInstance: {fileID: 320069956505586942}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 214056866268813368}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 4f2b7ed0cf193af4b80c1cc151b69e36, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::InteractionDoor

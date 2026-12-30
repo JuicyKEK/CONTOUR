@@ -1,0 +1,362 @@
+// Живая вода вокруг игрока (LiveWater.cs). Окно 12,8 x 12,8 м едет за игроком; клетка текстуры - место в мире по кругу
+// (мир повторяется через 12,8 м), поэтому при движении окна ничего не копируется, только обнуляются въехавшие клетки.
+// Течение, 128 x 128, клетка 10 см: высота воды и скорость. Тело толкает воду, та встаёт валом впереди, расходится клином,
+// идёт дальше сама и отражается от стен. Гребень круче спереди, потому что высокая вода бежит быстрее низкой.
+// Рябь, 256 x 256, клетка 5 см: волны от ног. Длинные бегут быстрее коротких, как на настоящей воде, поэтому след шага
+// распадается на неровные гребни, а не остаётся ровным кольцом.
+#pragma kernel Clear
+#pragma kernel PushFlow
+#pragma kernel MoveLevel
+#pragma kernel DriftRipples
+#pragma kernel SpreadRipples
+#pragma kernel BuildSurface
+
+#define COARSE 128
+#define FINE 256
+#define COARSE_CELL 0.1
+#define FINE_CELL 0.05
+#define GRAVITY 9.81
+// Столько же, сколько в LiveWater.cs.
+#define BODY_MAX 4
+#define LEG_MAX 8
+#define HIT_MAX 32
+
+Texture2D<float4> _Flow;
+Texture2D<float4> _Carry;
+Texture2D<float2> _Ripples;
+Texture2D<float> _Solid;
+SamplerState sampler_LinearRepeat;
+
+RWTexture2D<float4> _FlowOut;
+RWTexture2D<float4> _CarryOut;
+RWTexture2D<float2> _RipplesOut;
+RWTexture2D<float4> _SurfaceOut;
+
+// xy - первая клетка окна (10 см), zw - она же на прошлом шаге.
+float4 _Origin;
+// x - шаг расчёта, с; y - глубина воды, м; z, w - во сколько раз за шаг слабеют скорость и высота течения.
+float4 _FlowSettings;
+// x - затухание ряби, 1/с; y - вязкость, м2/с; z, w - во сколько раз за шаг слабеют муть и взбитость.
+float4 _RippleSettings;
+// Тела в воде, первое - игрок: xy - середина, zw - скорость.
+float4 _Bodies[BODY_MAX];
+// x - радиус, м; y - доля, на которую вода за шаг догоняет тело; z - какую часть скорости тела она берёт; w - взбаламученность.
+float4 _BodyShapes[BODY_MAX];
+// Нога в воде: откуда (xy) и куда (zw) перешла за шаг; высота и радиус бугра.
+float4 _Legs[LEG_MAX];
+float4 _LegShapes[LEG_MAX];
+// Удар по воде: место, глубина ямки, радиус.
+float4 _Hits[HIT_MAX];
+float _HitCount;
+
+int2 CoarseCell(uint2 texel)
+{
+    int2 origin = (int2)_Origin.xy;
+    return origin + (((int2)texel - origin) & (COARSE - 1));
+}
+
+int2 FineCell(uint2 texel)
+{
+    int2 origin = (int2)_Origin.xy * 2;
+    return origin + (((int2)texel - origin) & (FINE - 1));
+}
+
+bool IsNew(int2 coarseCell)
+{
+    int2 previous = (int2)_Origin.zw;
+    return any(coarseCell < previous) || any(coarseCell >= previous + COARSE);
+}
+
+float Open(int2 coarse)
+{
+    return _Solid[coarse & (COARSE - 1)] < 0.5 ? 1 : 0;
+}
+
+float OpenFine(int2 fine)
+{
+    return Open((fine & (FINE - 1)) >> 1);
+}
+
+float4 Flow(int2 coarse)
+{
+    return _Flow[coarse & (COARSE - 1)];
+}
+
+float2 Ripple(int2 fine)
+{
+    return _Ripples[fine & (FINE - 1)];
+}
+
+// У края окна волны гаснут: иначе они вошли бы с другой стороны.
+float Rim(float2 cell, float size)
+{
+    float2 inside = min(cell, size - cell) / size;
+    return smoothstep(0.0, 0.08, min(inside.x, inside.y));
+}
+
+[numthreads(8, 8, 1)]
+void Clear(uint3 id : SV_DispatchThreadID)
+{
+    _RipplesOut[id.xy] = 0;
+    _SurfaceOut[id.xy] = 0;
+
+    if (all(id.xy < COARSE))
+    {
+        _FlowOut[id.xy] = 0;
+        _CarryOut[id.xy] = 0;
+    }
+}
+
+// Скорость воды на гранях клеток: перенос самой собой, уклон поверхности, трение, тело, стены.
+[numthreads(8, 8, 1)]
+void PushFlow(uint3 id : SV_DispatchThreadID)
+{
+    int2 t = id.xy;
+    int2 cell = CoarseCell(id.xy);
+    float4 self = Flow(t);
+
+    if (IsNew(cell))
+    {
+        _FlowOut[id.xy] = 0;
+        return;
+    }
+
+    float dt = _FlowSettings.x;
+    float4 right = Flow(t + int2(1, 0));
+    float4 up = Flow(t + int2(0, 1));
+    // Грань x - между клеткой и правой соседкой, грань z - между клеткой и верхней.
+    float2 faceX = cell + float2(1, 0.5);
+    float2 faceZ = cell + float2(0.5, 1);
+    float crossX = 0.25 * (self.z + right.z + Flow(t + int2(0, -1)).z + Flow(t + int2(1, -1)).z);
+    float crossZ = 0.25 * (self.y + up.y + Flow(t + int2(-1, 0)).y + Flow(t + int2(-1, 1)).y);
+    // Вода несёт скорость вполсилы: на такой клетке полный перенос размазывал бы волны.
+    float2 fromX = faceX - float2(self.y, crossX) * 0.5 * dt / COARSE_CELL - float2(0.5, 0);
+    float2 fromZ = faceZ - float2(crossZ, self.z) * 0.5 * dt / COARSE_CELL - float2(0, 0.5);
+    float2 velocity;
+    velocity.x = _Flow.SampleLevel(sampler_LinearRepeat, fromX / COARSE, 0).y;
+    velocity.y = _Flow.SampleLevel(sampler_LinearRepeat, fromZ / COARSE, 0).z;
+
+    velocity -= GRAVITY * dt / COARSE_CELL * (float2(right.x, up.x) - self.x);
+    velocity *= _FlowSettings.z;
+
+    for (int i = 0; i < BODY_MAX; i++)
+    {
+        [branch] if (_BodyShapes[i].y > 0)
+        {
+            float2 toX = faceX * COARSE_CELL - _Bodies[i].xy;
+            float2 toZ = faceZ * COARSE_CELL - _Bodies[i].xy;
+            float2 grip = exp(-float2(dot(toX, toX), dot(toZ, toZ)) / (2 * _BodyShapes[i].x * _BodyShapes[i].x)) * _BodyShapes[i].y;
+            velocity += (_Bodies[i].zw * _BodyShapes[i].z - velocity) * grip;
+        }
+    }
+
+    float open = Open(t);
+    velocity *= float2(open * Open(t + int2(1, 0)), open * Open(t + int2(0, 1)));
+    velocity *= lerp(0.8, 1, Rim(cell - (int2)_Origin.xy + 0.5, COARSE));
+    _FlowOut[id.xy] = float4(self.x, clamp(velocity, -4, 4), 0);
+}
+
+// Глубина на грани: среднее соседей и немного той стороны, откуда течёт. Только средняя дрожит у крутого гребня, только
+// та, откуда течёт, размазывает волну за полметра.
+float FaceDepth(float before, float after, float velocity, float depth)
+{
+    float upstream = velocity > 0 ? before : after;
+    return max(depth + lerp(0.5 * (before + after), upstream, 0.2), 0.05);
+}
+
+// Высота воды: сколько пришло через грани, столько и поднялось. Заодно едут муть, взбитость и сдвиг плёнки.
+[numthreads(8, 8, 1)]
+void MoveLevel(uint3 id : SV_DispatchThreadID)
+{
+    int2 t = id.xy;
+    int2 cell = CoarseCell(id.xy);
+    float4 self = Flow(t);
+    float4 left = Flow(t + int2(-1, 0));
+    float4 right = Flow(t + int2(1, 0));
+    float4 down = Flow(t + int2(0, -1));
+    float4 up = Flow(t + int2(0, 1));
+
+    if (Open(t) < 0.5)
+    {
+        // В стене воды нет: высота берётся у соседей, чтобы у самой стены вода не проваливалась.
+        float4 open = float4(Open(t + int2(-1, 0)), Open(t + int2(1, 0)), Open(t + int2(0, -1)), Open(t + int2(0, 1)));
+        float level = dot(open, float4(left.x, right.x, down.x, up.x)) / max(dot(open, 1), 1);
+        _FlowOut[id.xy] = float4(level, 0, 0, 0);
+        _CarryOut[id.xy] = 0;
+        return;
+    }
+
+    float dt = _FlowSettings.x;
+    float depth = _FlowSettings.y;
+    float outRight = self.y * FaceDepth(self.x, right.x, self.y, depth);
+    float inLeft = left.y * FaceDepth(left.x, self.x, left.y, depth);
+    float outUp = self.z * FaceDepth(self.x, up.x, self.z, depth);
+    float inDown = down.z * FaceDepth(down.x, self.x, down.z, depth);
+    float height = (self.x - dt / COARSE_CELL * (outRight - inLeft + outUp - inDown)) * _FlowSettings.w;
+    float rim = Rim(cell - (int2)_Origin.xy + 0.5, COARSE);
+    _FlowOut[id.xy] = float4(clamp(height, -0.2, 0.25) * lerp(0.8, 1, rim), self.yz, 0);
+
+    if (IsNew(cell))
+    {
+        _CarryOut[id.xy] = 0;
+        return;
+    }
+
+    float2 velocity = 0.5 * float2(self.y + left.y, self.z + down.z);
+    float4 carry = _Carry.SampleLevel(sampler_LinearRepeat, (cell + 0.5 - velocity * dt / COARSE_CELL) / COARSE, 0);
+    float stir = 0;
+
+    for (int i = 0; i < BODY_MAX; i++)
+    {
+        [branch] if (_BodyShapes[i].w > 0)
+        {
+            float2 toBody = (cell + 0.5) * COARSE_CELL - _Bodies[i].xy;
+            stir += exp(-dot(toBody, toBody) / (2 * _BodyShapes[i].x * _BodyShapes[i].x)) * _BodyShapes[i].w * dt;
+        }
+    }
+
+    carry.x = carry.x * _RippleSettings.z + stir * 3 * (1 - carry.x);
+    carry.y = carry.y * _RippleSettings.w + stir * 4 * (1 - carry.y);
+    // На сколько метров уехала поверхность. За полминуты рисунок плёнки возвращается сам.
+    carry.zw = clamp((carry.zw + velocity * dt) * (1 - dt / 30), -3, 3);
+    _CarryOut[id.xy] = float4(saturate(carry.xy), carry.zw);
+}
+
+// Рябь едет вместе с водой. Нога переносит бугор воды с собой, удар оставляет ямку с валиком вокруг.
+[numthreads(8, 8, 1)]
+void DriftRipples(uint3 id : SV_DispatchThreadID)
+{
+    int2 t = id.xy;
+    int2 cell = FineCell(id.xy);
+
+    if (IsNew(cell >> 1) || OpenFine(t) < 0.5)
+    {
+        _RipplesOut[id.xy] = 0;
+        return;
+    }
+
+    float2 position = (cell + 0.5) * FINE_CELL;
+    float2 uv = position / (COARSE * COARSE_CELL);
+    float halfCell = 0.5 / COARSE;
+    float2 velocity = float2(_Flow.SampleLevel(sampler_LinearRepeat, uv - float2(halfCell, 0), 0).y,
+                             _Flow.SampleLevel(sampler_LinearRepeat, uv - float2(0, halfCell), 0).z);
+    float2 shift = clamp(velocity * _FlowSettings.x / FINE_CELL, -0.9, 0.9);
+    float2 self = Ripple(t);
+    float2 left = Ripple(t + int2(-1, 0));
+    float2 right = Ripple(t + int2(1, 0));
+    float2 down = Ripple(t + int2(0, -1));
+    float2 up = Ripple(t + int2(0, 1));
+    float2 moved = self - shift.x * 0.5 * (right - left) + shift.x * shift.x * 0.5 * (right - 2 * self + left)
+                        - shift.y * 0.5 * (up - down) + shift.y * shift.y * 0.5 * (up - 2 * self + down);
+
+    float bump = 0;
+
+    for (int i = 0; i < LEG_MAX; i++)
+    {
+        [branch] if (_LegShapes[i].x > 0)
+        {
+            float2 from = position - _Legs[i].xy;
+            float2 to = position - _Legs[i].zw;
+            float spread = 2 * _LegShapes[i].y * _LegShapes[i].y;
+            bump += _LegShapes[i].x * (exp(-dot(to, to) / spread) - exp(-dot(from, from) / spread));
+        }
+    }
+
+    for (int j = 0; j < (int)_HitCount; j++)
+    {
+        float2 toPoint = (position - _Hits[j].xy) / _Hits[j].w;
+        float distance2 = dot(toPoint, toPoint);
+        bump -= _Hits[j].z * (1 - distance2) * exp(-distance2);
+    }
+
+    _RipplesOut[id.xy] = moved + bump;
+}
+
+// Сосед в стене отвечает своей же высотой - волна от стены отражается.
+float2 Neighbour(int2 t, int2 offset, float2 self)
+{
+    return OpenFine(t + offset) > 0.5 ? Ripple(t + offset) : self;
+}
+
+float Ring4(int2 t, int a, float2 self)
+{
+    return Neighbour(t, int2(a, 0), self).x + Neighbour(t, int2(-a, 0), self).x +
+           Neighbour(t, int2(0, a), self).x + Neighbour(t, int2(0, -a), self).x - 4 * self.x;
+}
+
+[numthreads(8, 8, 1)]
+void SpreadRipples(uint3 id : SV_DispatchThreadID)
+{
+    int2 t = id.xy;
+
+    if (OpenFine(t) < 0.5)
+    {
+        _RipplesOut[id.xy] = 0;
+        return;
+    }
+
+    // x - высота сейчас, y - шагом раньше.
+    float2 self = Ripple(t);
+    float2 near = Neighbour(t, int2(1, 0), self) + Neighbour(t, int2(-1, 0), self) +
+                  Neighbour(t, int2(0, 1), self) + Neighbour(t, int2(0, -1), self) - 4 * self;
+    float corners = Neighbour(t, int2(1, 1), self).x + Neighbour(t, int2(-1, 1), self).x +
+                    Neighbour(t, int2(1, -1), self).x + Neighbour(t, int2(-1, -1), self).x - 4 * self.x;
+    float knights = Neighbour(t, int2(4, 2), self).x + Neighbour(t, int2(-4, 2), self).x +
+                    Neighbour(t, int2(4, -2), self).x + Neighbour(t, int2(-4, -2), self).x +
+                    Neighbour(t, int2(2, 4), self).x + Neighbour(t, int2(-2, 4), self).x +
+                    Neighbour(t, int2(2, -4), self).x + Neighbour(t, int2(-2, -4), self).x - 8 * self.x;
+    // Веса подобраны так, чтобы скорость волны зависела от длины, как у воды глубиной 25 см: w2 = g k th(k d).
+    // Верны только для клетки 5 см. При шаге 1/60 с запас устойчивости в 17 раз.
+    float pull = 62.64 * near.x + 20.33 * corners + 4.05 * Ring4(t, 4, self) + 9.68 * knights;
+
+    float dt = _FlowSettings.x;
+    float damping = _RippleSettings.x * dt * 0.5;
+    float viscosity = _RippleSettings.y * dt / (FINE_CELL * FINE_CELL) * (near.x - near.y);
+    float height = (2 * self.x - self.y * (1 - damping) + dt * dt * pull + viscosity) / (1 + damping);
+    float rim = lerp(0.7, 1, Rim(FineCell(id.xy) - (int2)_Origin.xy * 2 + 0.5, FINE));
+    _RipplesOut[id.xy] = clamp(float2(height, self.x) * rim, -0.12, 0.12);
+}
+
+float Height(int2 cell)
+{
+    return Ripple(cell).x + _Flow.SampleLevel(sampler_LinearRepeat, (cell + 0.5) / FINE, 0).x;
+}
+
+// Для шейдера воды: уклон (xy), высота (z), выпуклость (w: гребень больше нуля, впадина меньше), 1/м.
+[numthreads(8, 8, 1)]
+void BuildSurface(uint3 id : SV_DispatchThreadID)
+{
+    int2 t = id.xy;
+
+    if (OpenFine(t) < 0.5)
+    {
+        // В стене - то же, что у ближайшей воды: иначе вдоль стен шла бы тёмная черта.
+        int2 best = t;
+
+        for (int i = 0; i < 8; i++)
+        {
+            static const int2 offsets[8] = { int2(1, 0), int2(-1, 0), int2(0, 1), int2(0, -1), int2(1, 1), int2(-1, 1), int2(1, -1), int2(-1, -1) };
+
+            if (all(best == t) && OpenFine(t + offsets[i]) > 0.5)
+            {
+                best = t + offsets[i];
+            }
+        }
+
+        if (all(best == t))
+        {
+            _SurfaceOut[id.xy] = 0;
+            return;
+        }
+
+        t = best;
+    }
+
+    float self = Height(t);
+    float left = OpenFine(t + int2(-1, 0)) > 0.5 ? Height(t + int2(-1, 0)) : self;
+    float right = OpenFine(t + int2(1, 0)) > 0.5 ? Height(t + int2(1, 0)) : self;
+    float down = OpenFine(t + int2(0, -1)) > 0.5 ? Height(t + int2(0, -1)) : self;
+    float up = OpenFine(t + int2(0, 1)) > 0.5 ? Height(t + int2(0, 1)) : self;
+    float bulge = (4 * self - left - right - down - up) / (FINE_CELL * FINE_CELL);
+    _SurfaceOut[id.xy] = float4(float2(right - left, up - down) / (2 * FINE_CELL), self, bulge);
+}

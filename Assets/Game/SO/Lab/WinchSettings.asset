@@ -1,0 +1,66 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 34d358d35d6ba3c4d97b216b149c5a73, type: 3}
+  m_Name: WinchSettings
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Lab.Runtime.Data.WinchSettingsSO
+  m_CircleRadius: 1.2
+  m_ClampSpeed: 25
+  m_ClampFlightSeconds: 0.3
+  m_MissLieSeconds: 0.4
+  m_ReelSeconds: 2.5
+  m_LeashLength: 24
+  m_ChainSlack: 0.3
+  m_HoldSlackDraw: 1
+  m_TautSagPerMeter: 0.01
+  m_TakeUpSeconds: 0.5
+  m_PayOutSeconds: 0.8
+  m_TakeUpSound: {fileID: 8300000, guid: 0cdcf366613a49f2a877bf16f12d00e0, type: 3}
+  m_TautSound: {fileID: 8300000, guid: 7a13492ab2fb48c59204de08d397d1aa, type: 3}
+  m_TautVolume: 1
+  m_TrembleGain: 0.004
+  m_TrembleMax: 0.08
+  m_TrembleDecay: 0.3
+  m_TrembleFrequency: 9
+  m_WindNoiseRadius: 30
+  m_FireNoiseRadius: 20
+  m_FireNoiseSeconds: 1
+  m_ReelNoiseRadius: 30
+  m_DrumDegrees: 360
+  m_CrankDegrees: 1570
+  m_PinionPerDrum: 4.36
+  m_DrumRadius: 0.44000006
+  m_SheaveRadius: 0.24225008
+  m_FeedLoop: 0.2
+  m_LeverPulledAngle: -40
+  m_LeverMoveSeconds: 0.15
+  m_StopperOpenAngle: 70
+  m_StopperMoveSeconds: 0.5
+  m_JawOpenAngle: 50
+  m_JawNeckAngle: 18
+  m_JawMoveSeconds: 0.08
+  m_LinkPrefab: {fileID: 919132149155446097, guid: 0adec75e4f324a6386f09c165f42c98f, type: 3}
+  m_LinkScale: 1
+  m_LinkStep: 1
+  m_LinkIsPiece: 1
+  m_Sag: 0.12
+  m_MaxLinks: 40
+  m_CircleMaterial: {fileID: 2100000, guid: 485bc33067796a344b85e7e06638d61e, type: 2}
+  m_CircleLineWidth: 0.06
+  m_WindLoop: {fileID: 8300000, guid: c5d07785d3037904b8b322b16cc14ec5, type: 3}
+  m_ReelLoop: {fileID: 0}
+  m_ReelPitch: 1.25
+  m_FireSound: {fileID: 8300000, guid: 624784391b283394792e12c5c528334d, type: 3}
+  m_CatchSound: {fileID: 8300000, guid: 607767d457efc8e45a046326ca91631e, type: 3}
+  m_CatchSoundDelay: 0.2
+  m_PayOutSoundSpeed: 0.3
+  m_MissSound: {fileID: 8300000, guid: 837c1310909557c40b8472bfdae0d534, type: 3}
+  m_Volume: 0.9

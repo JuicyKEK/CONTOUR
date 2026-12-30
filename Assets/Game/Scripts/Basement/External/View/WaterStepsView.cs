@@ -10,7 +10,8 @@ namespace Game.Scripts.Basement.View
     /// <summary>
     /// Шаги монстра по воде: круги, брызги и, если назначены, всплески. Вешается на корень монстра. Заданы стопы (Feet) -
     /// шаг, когда кость стопы опустилась; не заданы - через каждые Step Length метров пути, слева и справа от корня по
-    /// очереди. На сухом полу и в сцене без воды ничего не делает.
+    /// очереди. Рядом с игроком тело монстра ещё и толкает воду, от шагов это не зависит. На сухом полу и в сцене без воды
+    /// ничего не делает.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(126)]
@@ -48,6 +49,7 @@ namespace Game.Scripts.Basement.View
 
         // Монстр может стоять в сцене без воды.
         [Inject(IsOptional = true)] private IWaterSurface m_Water;
+        [Inject(IsOptional = true)] private IWaterBodies m_Bodies;
 
         private bool[] m_IsLifted;
         private Vector3 m_LastPosition;
@@ -73,6 +75,7 @@ namespace Game.Scripts.Basement.View
                 return;
             }
 
+            m_Bodies?.Wade(transform);
             var position = transform.position;
             float moved = Vector2.Distance(new Vector2(position.x, position.z), new Vector2(m_LastPosition.x, m_LastPosition.z));
             m_LastPosition = position;

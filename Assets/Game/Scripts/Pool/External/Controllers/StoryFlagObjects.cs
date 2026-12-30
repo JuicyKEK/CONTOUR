@@ -13,7 +13,7 @@ namespace Game.Scripts.Pool.Controllers
     [SequenceParticipant(120)]
     public class StoryFlagObjects : MonoBehaviour, ISequence
     {
-        [Tooltip("Флаг сюжета: объекты есть.")]
+        [Tooltip("Флаг сюжета: объекты есть. Пусто - есть с самого начала, пока не поднят флаг ниже.")]
         [SerializeField, StoryKey(StoryKeyKind.Flag)] private string m_ShownFlag;
         [Tooltip("Флаг сюжета: объектов уже нет (предмет взяли). Необязательно.")]
         [SerializeField, StoryKey(StoryKeyKind.Flag)] private string m_GoneFlag;
@@ -54,7 +54,7 @@ namespace Game.Scripts.Pool.Controllers
 
         private bool IsShown()
         {
-            return m_State.GetFlag(m_ShownFlag) && (string.IsNullOrEmpty(m_GoneFlag) || !m_State.GetFlag(m_GoneFlag));
+            return (string.IsNullOrEmpty(m_ShownFlag) || m_State.GetFlag(m_ShownFlag)) && (string.IsNullOrEmpty(m_GoneFlag) || !m_State.GetFlag(m_GoneFlag));
         }
 
         private void Apply()
