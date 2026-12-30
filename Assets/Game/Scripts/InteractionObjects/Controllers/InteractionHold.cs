@@ -16,15 +16,47 @@ namespace Game.Scripts.InteractionObjects.Controllers
     /// </summary>
     public class InteractionHold : MonoBehaviour, IInteraction, IHoldInteraction
     {
-        public ReadOnlyReactiveProperty<float> HoldProgress => m_HoldProgress;
-        public ReadOnlyReactiveProperty<bool> IsHolding => m_IsHolding;
-        public ReadOnlyReactiveProperty<bool> IsCompleted => m_IsCompleted;
+        // На выключенном объекте (этажи комплекса в билде загружаются выключенными) Awake ещё не было, а на состояние уже
+        // подписываются: свойство создаёт его само.
+        public ReadOnlyReactiveProperty<float> HoldProgress
+        {
+            get
+            {
+                EnsureState();
+                return m_HoldProgress;
+            }
+        }
+
+        public ReadOnlyReactiveProperty<bool> IsHolding
+        {
+            get
+            {
+                EnsureState();
+                return m_IsHolding;
+            }
+        }
+
+        public ReadOnlyReactiveProperty<bool> IsCompleted
+        {
+            get
+            {
+                EnsureState();
+                return m_IsCompleted;
+            }
+        }
 
         /// <summary>
         /// Действие выполнено и подействовало: предмет лёг, по нему и за него можно пройти. Из сохранения и на старте -
         /// сразу вместе с IsCompleted.
         /// </summary>
-        public ReadOnlyReactiveProperty<bool> IsSettled => m_IsSettled;
+        public ReadOnlyReactiveProperty<bool> IsSettled
+        {
+            get
+            {
+                EnsureState();
+                return m_IsSettled;
+            }
+        }
 
         /// <summary>
         /// Идёт RestoreState: виды, получив в этот момент изменение состояния, должны сразу встать в нужное положение -

@@ -16,9 +16,10 @@ namespace Game.Scripts.Utilities.Save
         bool HasSave { get; }
 
         /// <summary>
-        /// Записать текущее состояние механики в её файл сохранения.
+        /// Записать текущее состояние механики в её файл сохранения. Возвращает false, если состояние
+        /// не записано (причину механика пишет в лог сама).
         /// </summary>
-        void Save();
+        bool Save();
 
         /// <summary>
         /// Удалить файл сохранения механики (новая игра).
@@ -39,7 +40,7 @@ namespace Game.Scripts.Utilities.Save
         bool HasSave { get; }
 
         /// <summary>
-        /// Сохранить состояние всех механик.
+        /// Сохранить состояние всех механик. Чем кончилось - в <see cref="IGameSaveEvents"/>.
         /// </summary>
         void SaveGame();
 

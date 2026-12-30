@@ -1,3 +1,4 @@
+using Game.Scripts.LocationScene.External.Data;
 using Game.Scripts.LocationScene.Runtime.Controllers;
 using Game.Scripts.LocationScene.Runtime.Data;
 using Game.Scripts.Utilities.Save;
@@ -18,8 +19,10 @@ namespace Game.Scripts.LocationScene.External.Controllers
     {
         [Tooltip("Каталог локаций: из него берётся сцена ядра игры.")]
         [SerializeField] private LocationCatalogSO m_Catalog;
-        [Tooltip("Кнопка 'Загрузить игру' - недоступна, пока нет сохранений. Можно не назначать.")]
+        [Tooltip("Кнопка 'Загрузить игру' - видна, только когда есть сохранение, которое можно загрузить. Можно не назначать.")]
         [SerializeField] private Button m_ContinueButton;
+        [Tooltip("Имя файла местоположения игрока - то же, что в PlayerCheckpointController ядра: с него начинается загрузка.")]
+        [SerializeField] private string m_PlayerLocationFileName = "player_location.json";
 
         private bool m_IsLoading;
 
@@ -27,7 +30,7 @@ namespace Game.Scripts.LocationScene.External.Controllers
         {
             if (m_ContinueButton != null)
             {
-                m_ContinueButton.interactable = JsonSaveFile.HasAnySave();
+                m_ContinueButton.gameObject.SetActive(HasLoadableSave());
             }
 
             // Обход для записи прогрева шейдеров (аргумент -warmupTour) запускает игру сам и нажатия не ждёт. Сохранения
@@ -66,6 +69,17 @@ namespace Game.Scripts.LocationScene.External.Controllers
 #else
             Application.Quit();
 #endif
+        }
+
+        /// <summary>
+        /// Есть сохранение, с которого игра продолжится: файл местоположения игрока читается, и его локация есть в каталоге.
+        /// Без него ядро начало бы игру со стартовой локации, даже если остальные файлы на месте.
+        /// </summary>
+        private bool HasLoadableSave()
+        {
+            return m_Catalog != null
+                   && JsonSaveFile.TryRead(m_PlayerLocationFileName, out PlayerCheckpointSaveData save, this)
+                   && m_Catalog.FindLocation(save.LocationId) != null;
         }
 
         private void LoadGame(bool waitForContinue)

@@ -7,12 +7,12 @@ namespace Game.Scripts.NPC.Runtime.Data
 {
     /// <summary>
     /// Анимации HoleFace: кроме общих, он встаёт на задние ноги перед погоней и опускается после неё промежуточными
-    /// анимациями, шаг и бег у него начинаются с места, его бег подстраивается под скорость, а при убийстве ударом в глаза на
-    /// экране в месте удара появляется красный круг с линиями-щупальцами, потом чернеет.
+    /// анимациями, шаг и бег у него начинаются с места и подстраиваются под скорость, а при убийстве ударом в глаза на экране в
+    /// месте удара появляется красный круг с линиями-щупальцами, потом чернеет.
     /// </summary>
     [CreateAssetMenu(menuName = "NPC/Animation Profile - Hole Face", fileName = "NpcAnimationProfile")]
     public class HoleFaceAnimationProfileSO : NpcAnimationProfileSO, INpcTransitionAnimations, INpcWalkAnimations,
-        INpcRunAnimationSpeed, INpcKillScreenEffect
+        INpcRunAnimationSpeed, INpcWalkAnimationSpeed, INpcKillScreenEffect
     {
         [Header("Промежуточные анимации")]
         [Tooltip("Встаёт на задние ноги перед погоней ('Chase_Rise', из осмотра игрока - 'Chase_Rise_Stare') и опускается " +
@@ -31,6 +31,12 @@ namespace Game.Scripts.NPC.Runtime.Data
                  "каждый кадр выставляет параметр аниматора RunSpeedMultiplier = скорость бота / (эта скорость × масштаб бота); " +
                  "в контроллере он - множитель скорости состояния бега. 0 - параметр не выставляется, бег играет как есть.")]
         [SerializeField, Min(0f)] private float m_RunClipSpeed;
+
+        [Header("Скорость анимации шага")]
+        [Tooltip("То же для шага: в этих состояниях бот каждый кадр выставляет параметр аниматора WalkSpeedMultiplier = " +
+                 "скорость бота / (скорость клипа × масштаб бота); в контроллере он - множитель скорости этих состояний. " +
+                 "Пусто - шаг играет как есть.")]
+        [SerializeField] private NpcWalkClipSpeed[] m_WalkClipSpeeds = Array.Empty<NpcWalkClipSpeed>();
 
         [Header("Экран при убийстве в глаза")]
         [Tooltip("По ходу этой анимации убийства в местах ударов в глаза появляются красные круги с линиями, потом чернеет " +
@@ -65,6 +71,7 @@ namespace Game.Scripts.NPC.Runtime.Data
         public IReadOnlyList<NpcTransitionClip> TransitionClips => m_TransitionClips ?? Array.Empty<NpcTransitionClip>();
         public IReadOnlyList<string> WalkStates => m_WalkStates ?? Array.Empty<string>();
         public float RunClipSpeed => m_RunClipSpeed;
+        public IReadOnlyList<NpcWalkClipSpeed> WalkClipSpeeds => m_WalkClipSpeeds ?? Array.Empty<NpcWalkClipSpeed>();
         public NpcKillScreenEffect KillScreenEffect => m_KillScreenEffect;
     }
 }

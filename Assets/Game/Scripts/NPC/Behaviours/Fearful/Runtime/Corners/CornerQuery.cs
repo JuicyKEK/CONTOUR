@@ -29,28 +29,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         /// <summary>Путь ближе этого к игроку (м, без стены между ними) закрыт.</summary>
         public float HoldRadius;
 
-        public FearfulEscapeArea CurrentArea
-        {
-            get
-            {
-                if (Settings.RouteSpace == null || Settings.EscapeAreas == null)
-                {
-                    return null;
-                }
-
-                var origin = Agent.isOnNavMesh ? Agent.nextPosition : Self.position;
-                var local = Settings.RouteSpace.InverseTransformPoint(origin);
-                foreach (var area in Settings.EscapeAreas)
-                {
-                    if (area != null && area.Exits != null && area.Exits.Length > 0 && area.LocalBounds.Contains(local))
-                    {
-                        return area;
-                    }
-                }
-
-                return null;
-            }
-        }
+        public FearfulEscapeArea CurrentArea => GetArea(Agent.isOnNavMesh ? Agent.nextPosition : Self.position);
 
         public NavMeshQueryFilter Filter => new()
         {
@@ -59,6 +38,26 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         };
 
         public Vector3 PlayerPosition => Player != null ? Player.position : Self.position;
+
+        /// <summary>Помещение, в котором эта точка; в коридоре - null.</summary>
+        public FearfulEscapeArea GetArea(Vector3 point)
+        {
+            if (Settings.RouteSpace == null || Settings.EscapeAreas == null)
+            {
+                return null;
+            }
+
+            var local = Settings.RouteSpace.InverseTransformPoint(point);
+            foreach (var area in Settings.EscapeAreas)
+            {
+                if (area != null && area.Exits != null && area.Exits.Length > 0 && area.LocalBounds.Contains(local))
+                {
+                    return area;
+                }
+            }
+
+            return null;
+        }
 
         public float DistanceToPlayer(Vector3 point)
         {
@@ -79,6 +78,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         private const float SampleDistance = 1f;
         // Игрок на другом этаже (по высоте дальше этого, м) путь не загораживает.
         private const float SameFloorHeight = 1.5f;
+        // Игрок уже рядом: путь может пройти не дальше этого (м) вдоль него и не ближе к нему, чем сейчас, на столько же.
+        private const float LeaveDistance = 0.7f;
+        private const float LeaveApproach = 0.1f;
         // На какой высоте над путём ищется дверь, м (как NpcDoorNavigator).
         private const float DoorCastHeight = 0.9f;
 
@@ -156,25 +158,31 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 return false;
             }
 
-            if (query.Passages.IsPathBlocked(path.Points, path.Count))
+            if (query.Passages.IsPathBlocked(query, path, first))
             {
                 return false;
             }
 
             bool isLeaving = first;
+            float current = query.DistanceToPlayer(path.Points[0]);
+            // На ширину тела к игроку не подходит и так: много мелких шагов навстречу дали бы проход вплотную.
+            float closest = Mathf.Max(current - LeaveApproach, Mathf.Min(current, query.Settings.BodyHalfWidth * 2f));
 
             for (int i = 1; i < path.Count; i++)
             {
                 Vector3 a = path.Points[i - 1], b = path.Points[i];
-                length += Vector3.Distance(a, b);
+                float start = length;
+                float step = Vector3.Distance(a, b);
+                length += step;
                 if (query.Player == null)
                 {
                     continue;
                 }
 
                 float distance = DistanceToSegment(query.PlayerPosition, a, b, out float along);
-                // Если игрок уже рядом, разрешаем начать движение от него - до первого поворота.
-                isLeaving &= along <= 0.001f;
+                // Если игрок уже рядом, разрешаем бежать от него - до первого поворота.
+                isLeaving &= along <= 0.001f || (start + along * step <= LeaveDistance && distance >= closest);
+
                 bool isAllowed = isLeaving;
                 isLeaving &= !path.IsTurn(i);
 

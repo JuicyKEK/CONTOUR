@@ -6,10 +6,34 @@ using UnityEngine;
 
 public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction, IBreakableDoor
 {
-    public ReadOnlyReactiveProperty<bool> IsOpen => _isOpen;
-    public ReadOnlyReactiveProperty<bool> IsLocked => _isLocked;
-    public ReadOnlyReactiveProperty<DoorOpenerKind> LastOpener => _lastOpener;
-    public Subject<Unit> IsTryingOpenLockedDoor => _isTryingOpenLockedDoor;
+    // На выключенном объекте (этажи комплекса в билде загружаются выключенными) Awake ещё не было, а на состояние уже
+    // подписываются: свойство создаёт его само.
+    public ReadOnlyReactiveProperty<bool> IsOpen
+    {
+        get
+        {
+            EnsureState();
+            return _isOpen;
+        }
+    }
+
+    public ReadOnlyReactiveProperty<bool> IsLocked
+    {
+        get
+        {
+            EnsureState();
+            return _isLocked;
+        }
+    }
+
+    public ReadOnlyReactiveProperty<DoorOpenerKind> LastOpener
+    {
+        get
+        {
+            EnsureState();
+            return _lastOpener;
+        }
+    }
 
     public ReadOnlyReactiveProperty<bool> IsBroken
     {
@@ -20,6 +44,8 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction, IB
         }
     }
 
+    public Subject<Unit> IsTryingOpenLockedDoor => _isTryingOpenLockedDoor;
+
     [SerializeField] private bool _isLockedOnStart;
     [SerializeField] private bool _isOpenOnStart;
 
@@ -27,10 +53,12 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction, IB
     public bool IsRushOpen => _isRushOpen;
     public bool IsOpenReversed => _isOpenReversed;
     public bool IsSlamClose => _isSlamClose;
+    public bool IsTrySoundReplaced => _isTrySoundReplaced;
 
     private bool _isRushOpen;
     private bool _isOpenReversed;
     private bool _isSlamClose;
+    private bool _isTrySoundReplaced;
     private ReactiveProperty<bool> _isOpen;
     private ReactiveProperty<bool> _isLocked;
     private ReactiveProperty<bool> _isBroken;
@@ -138,7 +166,7 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction, IB
     /// Используется NPC вместо Interact(): только открывает (никогда не закрывает
     /// уже открытую дверь). Возвращает false, если дверь заперта.
     /// </summary>
-    public bool TryOpenBy(DoorOpenerKind opener)
+    public bool TryOpenBy(DoorOpenerKind opener, bool hasOwnSound = false)
     {
         // Выбитая дверь: проём открыт.
         if (IsBroken.CurrentValue)
@@ -150,7 +178,9 @@ public class InteractionDoor : MonoBehaviour, IInteractionDoor, IInteraction, IB
 
         if (_isLocked.Value)
         {
+            _isTrySoundReplaced = hasOwnSound;
             _isTryingOpenLockedDoor.OnNext(Unit.Default);
+            _isTrySoundReplaced = false;
             return false;
         }
 

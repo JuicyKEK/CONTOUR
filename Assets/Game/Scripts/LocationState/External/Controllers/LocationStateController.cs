@@ -139,8 +139,7 @@ namespace Game.Scripts.LocationState.External.Controllers
             }
         }
 
-        [ContextMenu("Save")]
-        public void Save()
+        public bool Save()
         {
             CaptureAll();
 
@@ -152,7 +151,7 @@ namespace Game.Scripts.LocationState.External.Controllers
             }
 
             data.Objects.Sort((a, b) => string.CompareOrdinal(a.Key, b.Key));
-            JsonSaveFile.TryWrite(m_FileName, data, this);
+            return JsonSaveFile.TryWrite(m_FileName, data, this);
         }
 
         public bool Load()
@@ -183,6 +182,12 @@ namespace Game.Scripts.LocationState.External.Controllers
         {
             JsonSaveFile.Delete(m_FileName, this);
             m_States.Clear();
+        }
+
+        [ContextMenu("Save")]
+        private void SaveFromContextMenu()
+        {
+            Save();
         }
 
         [ContextMenu("Log State")]

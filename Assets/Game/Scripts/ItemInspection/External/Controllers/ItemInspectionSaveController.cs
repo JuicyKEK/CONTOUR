@@ -49,13 +49,12 @@ namespace Game.Scripts.ItemInspection.Controllers
         {
         }
 
-        [ContextMenu("Save")]
-        public void Save()
+        public bool Save()
         {
             if (m_Registry == null)
             {
                 Debug.LogError("[ItemInspectionSaveController] Реестр осмотров не заинжекчен - сохранение невозможно.", this);
-                return;
+                return false;
             }
 
             var data = new ItemInspectionSaveData();
@@ -64,7 +63,7 @@ namespace Game.Scripts.ItemInspection.Controllers
             data.InspectedTypes.Sort(StringComparer.Ordinal);
             m_KeysBuffer.Clear();
 
-            JsonSaveFile.TryWrite(m_FileName, data, this);
+            return JsonSaveFile.TryWrite(m_FileName, data, this);
         }
 
         public bool Load()
@@ -97,6 +96,12 @@ namespace Game.Scripts.ItemInspection.Controllers
         public void DeleteSave()
         {
             JsonSaveFile.Delete(m_FileName, this);
+        }
+
+        [ContextMenu("Save")]
+        private void SaveFromContextMenu()
+        {
+            Save();
         }
 
         [ContextMenu("Load")]

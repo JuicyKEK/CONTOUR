@@ -4085,6 +4085,18 @@ PrefabInstance:
       propertyPath: m_IsActive
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 2624577140366667831, guid: 5b6795fc22db29c4b9ed4d15ed066a01, type: 3}
+      propertyPath: m_HoldClip
+      value: 
+      objectReference: {fileID: 8300000, guid: e5276095fefc359d19829696cbf3b01b, type: 3}
+    - target: {fileID: 2624577140366667831, guid: 5b6795fc22db29c4b9ed4d15ed066a01, type: 3}
+      propertyPath: m_MaxPitch
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 2624577140366667831, guid: 5b6795fc22db29c4b9ed4d15ed066a01, type: 3}
+      propertyPath: m_MinPitch
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 2671549010300524790, guid: 5b6795fc22db29c4b9ed4d15ed066a01, type: 3}
       propertyPath: m_LocalScale.x
       value: 84.810005
@@ -19902,6 +19914,7 @@ GameObject:
   m_Component:
   - component: {fileID: 846399232}
   - component: {fileID: 846399233}
+  - component: {fileID: 846399234}
   m_Layer: 0
   m_Name: StoryReactions
   m_TagString: Untagged
@@ -20014,6 +20027,34 @@ MonoBehaviour:
             m_StringArgument: 
             m_BoolArgument: 0
           m_CallState: 2
+  - Key: 2_Story/PipeHead/Stop
+    Response:
+      m_PersistentCalls:
+        m_Calls:
+        - m_Target: {fileID: 855611963}
+          m_TargetAssemblyTypeName: UnityEngine.Behaviour, UnityEngine
+          m_MethodName: set_enabled
+          m_Mode: 6
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: 
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
+        - m_Target: {fileID: 910767670}
+          m_TargetAssemblyTypeName: UnityEngine.AudioSource, UnityEngine
+          m_MethodName: Stop
+          m_Mode: 1
+          m_Arguments:
+            m_ObjectArgument: {fileID: 0}
+            m_ObjectArgumentAssemblyTypeName: 
+            m_IntArgument: 0
+            m_FloatArgument: 0
+            m_StringArgument: 
+            m_BoolArgument: 0
+          m_CallState: 2
   - Key: 2_Story/Lift/Arrive
     Response:
       m_PersistentCalls:
@@ -20080,6 +20121,22 @@ MonoBehaviour:
             m_StringArgument: 
             m_BoolArgument: 0
           m_CallState: 2
+--- !u!114 &846399234
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 846399231}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: ada909fa7589c0445b709562be56a446, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Pool.Controllers.StoryFlagObjects
+  m_ShownFlag: 2_Story/PipeHead/Shown
+  m_GoneFlag: 
+  m_Objects:
+  - {fileID: 855611964}
 --- !u!4 &849643818 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 5598068478449436389, guid: 4a21fbff3a5a1914ab16d39f33d3fb49, type: 3}
@@ -20128,7 +20185,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 4689566891265429049, guid: 26fd0464079cf314b931f50f4b149175, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 4689566891265429049, guid: 26fd0464079cf314b931f50f4b149175, type: 3}
       propertyPath: m_StaticEditorFlags
@@ -20222,6 +20279,11 @@ Transform:
 --- !u!95 &855611963 stripped
 Animator:
   m_CorrespondingSourceObject: {fileID: 6161574225602524591, guid: 26fd0464079cf314b931f50f4b149175, type: 3}
+  m_PrefabInstance: {fileID: 855611961}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1 &855611964 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 4689566891265429049, guid: 26fd0464079cf314b931f50f4b149175, type: 3}
   m_PrefabInstance: {fileID: 855611961}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &858727481

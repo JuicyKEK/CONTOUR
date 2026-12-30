@@ -10,13 +10,17 @@ namespace Game.Scripts.Scares
     public sealed class StaringFaceSoundView : IDisposable
     {
         private readonly AudioSource m_ChatterAudio;
+        private readonly AudioClip[] m_ChatterClips;
         private readonly AudioSource m_ScreamAudio;
         private readonly CompositeDisposable m_Disposables = new();
 
+        private int m_LastClip = -1;
+
         public StaringFaceSoundView(Observable<StaringFaceAnimator.FaceMode> mode, Observable<Unit> teethClacked,
-            AudioSource chatterAudio, AudioSource screamAudio)
+            AudioSource chatterAudio, AudioClip[] chatterClips, AudioSource screamAudio)
         {
             m_ChatterAudio = chatterAudio;
+            m_ChatterClips = chatterClips;
             m_ScreamAudio = screamAudio;
 
             mode
@@ -61,10 +65,35 @@ namespace Game.Scripts.Scares
 
         private void PlayClack()
         {
-            if (m_ChatterAudio != null && m_ChatterAudio.clip != null)
+            if (m_ChatterAudio == null)
             {
-                m_ChatterAudio.PlayOneShot(m_ChatterAudio.clip);
+                return;
             }
+
+            var clip = PickClack();
+
+            if (clip != null)
+            {
+                m_ChatterAudio.PlayOneShot(clip);
+            }
+        }
+
+        private AudioClip PickClack()
+        {
+            if (m_ChatterClips == null || m_ChatterClips.Length == 0)
+            {
+                return m_ChatterAudio.clip;
+            }
+
+            int index = UnityEngine.Random.Range(0, m_ChatterClips.Length);
+
+            if (index == m_LastClip)
+            {
+                index = (index + 1) % m_ChatterClips.Length;
+            }
+
+            m_LastClip = index;
+            return m_ChatterClips[index];
         }
     }
 }

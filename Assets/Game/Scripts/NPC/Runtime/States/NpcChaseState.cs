@@ -304,13 +304,7 @@ namespace Game.Scripts.NPC.Runtime.States
             if (blackboard.DoorKnockTimer <= 0f)
             {
                 blackboard.DoorKnockTimer = blackboard.Definition.KnockInterval;
-
-                if (blackboard.Definition.CanOpenDoors)
-                {
-                    door.TryOpenBy(blackboard.Controller.GetDoorOpener(true));
-                }
-
-                blackboard.Controller.PlayAnimationSound("DoorLockedTry");
+                blackboard.Controller.TryLockedDoor(door, true);
             }
 
             if (!blackboard.IsHunting && blackboard.DoorBlockedTimer >= blackboard.Definition.LockedDoorGiveUpDelay)

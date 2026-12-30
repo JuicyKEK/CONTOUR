@@ -10,9 +10,9 @@ using UnityEngine;
 namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
 {
     /// <summary>
-    /// Двойняшки у спуска ждут взгляда игрока. При погоне ищут обход. Закрывают головы, только когда один выход из
-    /// комнаты перегорожен креслом-каталкой (IPassageBlocker), а другой держит игрок. Подбор ключа доступен только после
-    /// посадки (NpcTearApartBehaviour).
+    /// Двойняшки у спуска ждут взгляда игрока. При погоне ищут обход, мимо игрока вплотную не бегут. Закрывают головы, когда
+    /// бежать некуда: одну сторону держит игрок, другую - стена, запертая дверь или кресло-каталка (IPassageBlocker). Подбор
+    /// ключа доступен только после посадки (NpcTearApartBehaviour).
     /// </summary>
     [JDIMonoController]
     public class FearfulBehaviour : NpcBehaviourModule, IUpdateSequence, INpcTearTarget, INpcDeathState
@@ -55,15 +55,14 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
         [SerializeField, Min(0f)] private float m_FleeSpeed = 5.5f;
         [Tooltip("Предпочтительная дистанция от игрока на открытых участках маршрута (м).")]
         [SerializeField, Min(0f)] private float m_PassRadius = 2.5f;
-        [Tooltip("Минимальный зазор при обходе, если безопаснее не пройти (м).")]
-        [SerializeField, Min(0.5f)] private float m_MinPassRadius = 1.3f;
-        [Tooltip("Выходы не перегорожены креслом-каталкой, а путь загородил игрок: двойняшки проскакивают мимо него, если " +
-                 "от середины до середины не меньше этого (м). Их тела соприкасаются на 0,6.")]
-        [SerializeField, Min(0.6f)] private float m_SlipRadius = 0.75f;
+        [Tooltip("Ближе этого (м, от середины до середины) мимо игрока двойняшки не бегут никогда: другого пути нет - садятся. " +
+                 "Коридор шириной 2 м игрок держит целиком, если здесь не меньше 1,5.")]
+        [SerializeField, Min(0.5f)] private float m_MinPassRadius = 1.6f;
         [Tooltip("Один выход из комнаты перегорожен креслом-каталкой: мимо игрока к другому двойняшки не бегут, если путь проходит " +
                  "ближе этого (м) и между ними нет стены. Меньше - легче проскочить, поймать труднее.")]
         [SerializeField, Min(0.6f)] private float m_HoldRadius = 3.5f;
-        [Tooltip("Кресло-каталка в широком проёме: мимо неё двойняшки не бегут, если до края проёма не больше этого (м).")]
+        [Tooltip("Кресло-каталка в самом проёме, на линии стены: мимо неё двойняшки не бегут, если до края проёма не больше " +
+                 "этого (м). Кресло в коридоре рядом с широким проёмом его не закрывает.")]
         [SerializeField, Min(0f)] private float m_BlockerGap = 3.2f;
         [Tooltip("Промежуточные точки обхода в локальных X/Z родителя Start Corner. Проверяются по NavMesh.")]
         [SerializeField] private Vector2[] m_Bypasses =
@@ -138,7 +137,6 @@ namespace Game.Scripts.NPC.Behaviours.Fearful.Controllers
                 NoticeDistance = m_NoticeDistance,
                 ConfirmSeconds = m_ConfirmSeconds,
                 MinPassRadius = Mathf.Min(m_PassRadius, m_MinPassRadius),
-                SlipRadius = Mathf.Min(m_SlipRadius, m_MinPassRadius),
                 HoldRadius = m_HoldRadius,
                 BlockerGap = m_BlockerGap,
                 Bypasses = m_Bypasses,

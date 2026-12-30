@@ -210,9 +210,8 @@ namespace GBS
             }
         }
 
-        /// <summary>Сохранить прогресс сюжета в файл.</summary>
-        [ContextMenu("Save Progress")]
-        public void SaveProgress()
+        /// <summary>Сохранить прогресс сюжета в файл. false - не записано (причина в логе).</summary>
+        public bool SaveProgress()
         {
             var data = new GBSSaveData();
 
@@ -230,7 +229,13 @@ namespace GBS
                 data.StateValues.Add(pair.Value);
             }
 
-            GBSSaveSystem.Save(data);
+            return GBSSaveSystem.Save(data);
+        }
+
+        [ContextMenu("Save Progress")]
+        private void SaveProgressFromContextMenu()
+        {
+            SaveProgress();
         }
 
         /// <summary>Загрузить прогресс. Вызывается автоматически на старте (m_LoadOnStart).</summary>

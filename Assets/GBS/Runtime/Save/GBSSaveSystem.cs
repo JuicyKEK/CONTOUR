@@ -6,7 +6,7 @@ namespace GBS.Save
 {
     /// <summary>
     /// Файловое хранилище прогресса сюжета (JSON в Application.persistentDataPath/Saves).
-    /// Запись атомарная: сначала во временный файл, потом подмена.
+    /// Запись атомарная, с повторами, если файл занят другой программой (<see cref="SafeTextFile"/>).
     /// Очистить сейвы можно из редактора: UnityDev/GBS/Saves/Clear Saves.
     /// </summary>
     public static class GBSSaveSystem
@@ -27,34 +27,25 @@ namespace GBS.Save
             return File.Exists(FilePath);
         }
 
-        public static void Save(GBSSaveData data)
+        /// <summary>
+        /// Записывает сохранение. false - не записано (причина в логе).
+        /// </summary>
+        public static bool Save(GBSSaveData data)
         {
             if (data == null)
             {
-                return;
+                return false;
             }
 
             string path = FilePath;
-            string tempPath = path + ".tmp";
 
-            try
+            if (!SafeTextFile.TryWrite(path, JsonUtility.ToJson(data, true), out var error))
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(tempPath, JsonUtility.ToJson(data, true));
+                Debug.LogError($"[GBS] Не удалось записать сохранение '{path}': {error}");
+                return false;
+            }
 
-                if (File.Exists(path))
-                {
-                    File.Replace(tempPath, path, null);
-                }
-                else
-                {
-                    File.Move(tempPath, path);
-                }
-            }
-            catch (Exception exception)
-            {
-                Debug.LogError($"[GBS] Не удалось записать сохранение '{path}': {exception}");
-            }
+            return true;
         }
 
         public static GBSSaveData Load()
@@ -66,9 +57,15 @@ namespace GBS.Save
                 return null;
             }
 
+            if (!SafeTextFile.TryRead(path, out string json, out var error))
+            {
+                Debug.LogError($"[GBS] Не удалось прочитать сохранение '{path}': {error}");
+                return null;
+            }
+
             try
             {
-                var data = JsonUtility.FromJson<GBSSaveData>(File.ReadAllText(path));
+                var data = JsonUtility.FromJson<GBSSaveData>(json);
 
                 if (data == null)
                 {

@@ -22,9 +22,9 @@ namespace Game.Scripts.Instructions.View
         [Tooltip("Подпись под кассетой при осмотре.")]
         [SerializeField] private string m_NormalDisplayName = "Кассета";
 
-        [Header("Злая кассета")]
+        [Header("Заражённая кассета (AudioTapeDefinitionSO.IsEvilCassette)")]
         [SerializeField] private string m_EvilTypeKey = "AudioTape_Evil";
-        [SerializeField] private string m_EvilDisplayName = "Злая кассета";
+        [SerializeField] private string m_EvilDisplayName = "Заражённая кассета";
 
         [Inject] private CassettePlayerModelView m_CassettePlayerModel;
 

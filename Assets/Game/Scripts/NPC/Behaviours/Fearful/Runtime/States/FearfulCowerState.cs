@@ -119,7 +119,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                         m_Stalled += deltaTime;
                     }
 
-                    if (m_Stalled >= 1f || FearfulMoves.HandleDoorAhead(blackboard, true) ||
+                    if (m_Stalled >= 1f || !IsSeatPathSafe(blackboard) || FearfulMoves.HandleDoorAhead(blackboard, true) ||
                         (agent.hasPath && agent.pathStatus != NavMeshPathStatus.PathComplete))
                     {
                         TurnInPlace(blackboard);
@@ -191,11 +191,14 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 return true;
             }
 
-            var query = m_Context.CreateQuery(blackboard);
-            var area = query.CurrentArea;
+            return m_Context.Escape.CanEscape(m_Context.CreateQuery(blackboard));
+        }
 
-            // Сдаётся только там, где выход перегорожен креслом-каталкой.
-            return !m_Context.Passages.HasClosed(area) || m_Context.Escape.CanLeave(query, area);
+        // Игрок встал между монстром и углом - к углу мимо него не бежит, садится здесь.
+        private bool IsSeatPathSafe(NpcBlackboard blackboard)
+        {
+            var query = m_Context.CreateSeatQuery(blackboard);
+            return m_Context.Runner.IsRestSafe(query) || CornerPaths.TryGetSafePath(query, m_Seat.Next, out _);
         }
 
         private void SitDown(NpcBlackboard blackboard)

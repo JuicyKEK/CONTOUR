@@ -565,7 +565,7 @@ MonoBehaviour:
       type: {class: NpcNearPoint, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data:
         m_PointKey: W2Living
-        m_Distance: 3.5
+        m_Distance: 2.5
     - rid: 1143132717568491660
       type: {class: NpcNotSeesPlayer, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data:
@@ -686,6 +686,7 @@ MonoBehaviour:
         m_FacePointRotation: 0
         m_IsExact: 0
         m_WaitForArrival: 0
+        m_WaitForTurn: 0
     - rid: 1143132717568491691
       type: {class: NpcArrived, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data:
@@ -698,6 +699,7 @@ MonoBehaviour:
         m_FacePointRotation: 1
         m_IsExact: 0
         m_WaitForArrival: 0
+        m_WaitForTurn: 0
     - rid: 1143132717568491694
       type: {class: NpcArrived, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
       data:
@@ -748,6 +750,7 @@ MonoBehaviour:
         m_FacePointRotation: 1
         m_IsExact: 1
         m_WaitForArrival: 0
+        m_WaitForTurn: 0
     - rid: 1143132717568491762
       type: {class: AllOf, ns: GBS.Steps, asm: GBS}
       data:
@@ -770,7 +773,9 @@ MonoBehaviour:
       type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
       data:
         m_Id: 9691469d-0bdb-44ec-ac15-46e440895332
-        m_NodeName: "3-4. \u0423\u0432\u0438\u0434\u0435\u043B \u0438\u0433\u0440\u043E\u043A\u0430 \u0443 \u0434\u0432\u0435\u0440\u0438 - \u043F\u043E\u0433\u043E\u043D\u044F \u043D\u0435 \u0441\u0431\u0440\u0430\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F"
+        m_NodeName: "3-4. \u0423\u0432\u0438\u0434\u0435\u043B \u0438\u0433\u0440\u043E\u043A\u0430
+          \u0443 \u0434\u0432\u0435\u0440\u0438 - \u043F\u043E\u0433\u043E\u043D\u044F
+          \u043D\u0435 \u0441\u0431\u0440\u0430\u0441\u044B\u0432\u0430\u0435\u0442\u0441\u044F"
         m_Position: {x: 2700, y: 150}
         m_Actions:
         - rid: 1143132717568491793

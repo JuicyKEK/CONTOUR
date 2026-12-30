@@ -34,7 +34,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
         {
-            if (m_Truce.Tick(blackboard.CanSeePlayer, deltaTime))
+            if (m_Truce.IsMet(blackboard))
             {
                 return HoleFaceChaseTruce.Accept(blackboard);
             }
@@ -46,8 +46,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
                 return NpcStateId.GoToLastSeen;
             }
 
-            var next = base.Tick(blackboard, deltaTime);
-            return next == NpcStateId.Chase && m_Truce.CanAcceptFound() ? HoleFaceChaseTruce.Accept(blackboard) : next;
+            return base.Tick(blackboard, deltaTime);
         }
 
         protected override NpcStateId? ReactToPlayer(NpcBlackboard blackboard)

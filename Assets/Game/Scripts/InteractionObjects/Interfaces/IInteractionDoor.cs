@@ -17,7 +17,13 @@ namespace Game.Scripts.InteractionObjects.Interfaces
         /// заперта - возвращает false и поднимает IsTryingOpenLockedDoor (визуальная
         /// "дверь не поддаётся"), если не заперта - открывает и возвращает true.
         /// </summary>
-        public bool TryOpenBy(DoorOpenerKind opener);
+        /// <param name="hasOwnSound">У того, кто дёргает, свой звук удара по двери: дверь трясётся молча.</param>
+        public bool TryOpenBy(DoorOpenerKind opener, bool hasOwnSound = false);
+
+        /// <summary>
+        /// Запертую дверь сейчас дёргает тот, у кого свой звук удара (<see cref="TryOpenBy"/>), - звук двери молчит.
+        /// </summary>
+        public bool IsTrySoundReplaced { get; }
 
         /// <summary>
         /// Распахнуть дверь с разбега: в неё вбегает игрок или монстр в погоне - нажимать не нужно. Створка

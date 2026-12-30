@@ -23,6 +23,9 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         private const float ReverseSpeed = 0.2f;
         // Быстрее этого (градусов в секунду) направление бега не меняется.
         private const float TurnRate = 540f;
+        // Круче этого (градусов) - разворот. Игрок ближе NearPlayer (м) - дугой в его сторону не разворачивается.
+        private const float ReverseAngle = 90f;
+        private const float NearPlayer = 2.5f;
         private const float MinSpeed = 0.1f;
 
         private readonly BodyClearance m_Clearance;
@@ -93,7 +96,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 
             m_IsLeading = true;
             agent.updateRotation = false;
-            Lead(agent, left, deltaTime);
+            Lead(agent, left, blackboard.PlayerTransform, deltaTime);
             m_Facing.Turn(blackboard.Self, agent, GetPointAhead(BodyFacing.NoseDistance) - agent.nextPosition, deltaTime);
         }
 
@@ -140,7 +143,15 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             return true;
         }
 
-        private void Lead(NavMeshAgent agent, float left, float deltaTime)
+        /// <summary>
+        /// По остатку пути ещё можно бежать: его не занял игрок и не перегородило кресло.
+        /// </summary>
+        public bool IsRestSafe(CornerQuery query)
+        {
+            return TryGetRest(query, out var rest) && CornerPaths.IsSafe(query, rest, true, out _, out _);
+        }
+
+        private void Lead(NavMeshAgent agent, float left, Transform player, float deltaTime)
         {
             var target = Flat(GetPointAhead(LookAhead) - agent.nextPosition).normalized;
             var velocity = Flat(agent.velocity);
@@ -150,8 +161,24 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             float maxSpeed = agent.speed * Mathf.Max(ReverseSpeed, 1f - turn / 180f);
             // К концу пути тормозит, как агент.
             maxSpeed = Mathf.Min(maxSpeed, Mathf.Sqrt(2f * agent.acceleration * left));
+            target = TurnFromPlayer(heading, target, agent.nextPosition, player);
             heading = Vector3.RotateTowards(heading, target, TurnRate * Mathf.Deg2Rad * deltaTime, 0f);
             agent.velocity = heading * Mathf.MoveTowards(speed, maxSpeed, agent.acceleration * deltaTime);
+        }
+
+        // На бегу разворот занимает больше полуметра: рядом с игроком дуга идёт от него, а не через него.
+        private static Vector3 TurnFromPlayer(Vector3 heading, Vector3 target, Vector3 position, Transform player)
+        {
+            if (player == null || Vector3.Angle(heading, target) < ReverseAngle)
+            {
+                return target;
+            }
+
+            var toPlayer = Flat(player.position - position);
+            var side = Vector3.Cross(Vector3.up, heading);
+            float playerSide = Mathf.Sign(Vector3.Dot(side, toPlayer));
+            bool isAway = toPlayer.sqrMagnitude > NearPlayer * NearPlayer || Vector3.Dot(side, target) * playerSide <= 0f;
+            return isAway ? target : side * -playerSide;
         }
 
         // Ближайшее к телу место пути, не дальше SearchDistance впереди прежнего.

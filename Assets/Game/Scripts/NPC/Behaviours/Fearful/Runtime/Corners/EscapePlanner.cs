@@ -11,9 +11,6 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public Vector3 Target;
         public Vector3? Via;
 
-        /// <summary>Проскакивает мимо игрока: насколько близко (м). 0 - обычный путь.</summary>
-        public float SlipRadius;
-
         public Vector3 Next => Via ?? Target;
     }
 
@@ -31,10 +28,10 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         }
 
         private const float PlayerRunSpeed = 5f;
-        // За столько попыток просвет, в который монстр проскакивает мимо игрока, сужается до Slip Radius.
-        private const int SlipSteps = 2;
-        // Точка сбоку от игрока - на столько (м) дальше просвета: по дороге к ней путь проходит чуть ближе.
-        private const float SlipMargin = 0.25f;
+        // Рядом с игроком бежит, только если другой выход хуже больше чем на столько секунд.
+        private const float TightSeconds = 3f;
+        // В тупик прячется, только если больше некуда.
+        private const float DeadEndCost = 100f;
         private readonly FearfulSettings m_Settings;
         private readonly EscapePointFinder m_OpenSpace;
         private readonly List<Passage> m_Passages = new();
@@ -91,14 +88,14 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 bool hidden = PlayerSightCheck.IsHiddenFromPlayer(corner.LookPoint, query.Self, query.Player);
                 // Игрок может добежать до выхода первым. Для него оцениваем путь по полу,
                 // чтобы не считать сплошную стену коротким путём наперерез.
-                float lead = PlayerDistance(query, end, away) / PlayerRunSpeed - length / Mathf.Max(0.1f, m_Settings.FleeSpeed);
+                float lead = GetLead(query, end, away, length);
                 if (away < minAway && (!hidden || lead <= 0f))
                 {
                     continue;
                 }
 
                 float score = (hidden ? 30f : 0f) + (lead > 0f ? 15f : 0f)
-                              + Mathf.Min(away, 20f) - length * 0.25f - (tight ? 60f : 0f);
+                              + Mathf.Min(away, 20f) - length * 0.25f - (tight ? 60f : 0f) - (IsDeadEnd(query, end) ? DeadEndCost : 0f);
                 if ((loop && !hasLoop) || score > best)
                 {
                     hasLoop = loop;
@@ -125,64 +122,55 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         }
 
         /// <summary>
-        /// Выходы свободны, но за спиной у игрока: проскочить мимо него там, где просвет шире.
+        /// Есть куда бежать: из комнаты - наружу, из коридора - подальше от игрока.
         /// </summary>
-        public bool TrySlip(CornerQuery query, out EscapeRoute route)
+        public bool CanEscape(CornerQuery query)
         {
-            route = default;
             var area = query.CurrentArea;
-
-            for (int i = 1; i <= SlipSteps; i++)
-            {
-                query.HoldRadius = Mathf.Lerp(m_Settings.MinPassRadius, m_Settings.SlipRadius, i / (float)SlipSteps);
-                bool isFound;
-
-                if (area != null)
-                {
-                    FindPassages(query, query.Self.position);
-                    isFound = TryExit(query, area, out route);
-                }
-                else
-                {
-                    isFound = TryFind(query, out route);
-                }
-
-                if (isFound)
-                {
-                    route.SlipRadius = query.HoldRadius;
-                    return true;
-                }
-            }
-
-            return false;
+            return area != null ? CanLeave(query, area) : TryFind(query, out _);
         }
 
-        // Первый выход, у которого нет игрока. Все рядом с ним - любой из них.
+        // Выход, у которого монстр окажется раньше игрока с самым большим запасом. Мимо игрока - только если других нет.
         private bool TryExit(CornerQuery query, FearfulEscapeArea area, out EscapeRoute exit)
         {
             exit = default;
             bool isFound = false;
+            float best = float.NegativeInfinity;
             var space = m_Settings.RouteSpace;
             foreach (var local in area.Exits)
             {
                 var point = space.TransformPoint(new Vector3(local.x, 0f, local.y));
                 if (!NavMesh.SamplePosition(point, out var hit, 0.45f, query.Filter) ||
                     area.LocalBounds.Contains(space.InverseTransformPoint(hit.position)) ||
-                    !TryRoute(query, hit.position, out var via, out _, out bool tight) || (tight && isFound))
+                    !TryRoute(query, hit.position, out var via, out float length, out bool tight))
                 {
                     continue;
                 }
 
-                exit = new EscapeRoute { Target = hit.position, Via = via };
-                isFound = true;
+                float lead = GetLead(query, hit.position, query.DistanceToPlayer(hit.position), length) - (tight ? TightSeconds : 0f);
 
-                if (!tight)
+                if (lead > best)
                 {
-                    break;
+                    best = lead;
+                    exit = new EscapeRoute { Target = hit.position, Via = via };
+                    isFound = true;
                 }
             }
 
             return isFound;
+        }
+
+        // На сколько секунд раньше игрока, если тот побежит туда же.
+        private float GetLead(CornerQuery query, Vector3 target, float straight, float length)
+        {
+            return PlayerDistance(query, target, straight) / PlayerRunSpeed - length / Mathf.Max(0.1f, m_Settings.FleeSpeed);
+        }
+
+        // Комната, из которой открыт один выход: игрок встанет в нём - бежать будет некуда.
+        private static bool IsDeadEnd(CornerQuery query, Vector3 target)
+        {
+            var area = query.GetArea(target);
+            return area != null && query.Passages.CountOpen(area) < 2;
         }
 
         // В узком углу прямой путь к позе может проходить через игрока.
@@ -237,6 +225,19 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 }
             }
 
+            // Кратчайший путь может вести через выход, который держит игрок: проверяем и остальные.
+            if (query.CurrentArea != null)
+            {
+                foreach (var local in query.CurrentArea.Exits)
+                {
+                    var point = m_Settings.RouteSpace.TransformPoint(new Vector3(local.x, 0f, local.y));
+                    if (NavMesh.SamplePosition(point, out var hit, 0.45f, query.Filter))
+                    {
+                        AddPassage(query, origin, hit.position);
+                    }
+                }
+            }
+
             // В открытой комнате обогнуть игрока можно даже без размеченного проёма.
             Vector3 offset = origin - query.PlayerPosition;
             offset.y = 0f;
@@ -244,11 +245,6 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             {
                 var side = Vector3.Cross(Vector3.up, offset.normalized);
                 AddSides(query, origin, side * m_Settings.PassRadius);
-
-                if (query.HoldRadius < m_Settings.MinPassRadius)
-                {
-                    AddSides(query, origin, side * (query.HoldRadius + SlipMargin));
-                }
             }
         }
 

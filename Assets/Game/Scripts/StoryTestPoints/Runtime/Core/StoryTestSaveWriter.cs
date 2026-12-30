@@ -103,8 +103,7 @@ namespace Game.Scripts.StoryTestPoints.Core
                 return false;
             }
 
-            GBSSaveSystem.Save(save.Story);
-            return GBSSaveSystem.Exists()
+            return GBSSaveSystem.Save(save.Story)
                    && JsonSaveFile.TryWrite(m_PlayerLocationFileName, save.PlayerLocation)
                    && TryWriteInventory(save.Inventory);
         }
