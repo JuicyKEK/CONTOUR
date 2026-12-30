@@ -1,0 +1,105 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9691c53618943299a0c98a57a73f0c0, type: 3}
+  m_Name: NpcSoundProfile
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.NPC.Runtime.Data.NpcSoundProfileSO
+  m_Actions:
+  - Key: ArmUnfold
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 97ab90dfca6ce484aa8dc1133fc6367a, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: Kill_RedCapOfficer
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 1be809ca55cb4f24fbba9f623ba35dfc, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: Notice
+    Sounds:
+    - Clip: {fileID: 8300000, guid: 19f496656ebef4d4982449d3d5abed07, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  - Key: Signal
+    Sounds:
+    - Clip: {fileID: 8300000, guid: c8cbc68ef31e144418561563dd43fe74, type: 3}
+      Delay: 0
+      Volume: 0
+      Loop: 0
+  m_FootstepsFromAnimation: 0
+  m_WalkSteps:
+  - {fileID: 8300000, guid: a6ae1202043abaa4caf1e78da981b16b, type: 3}
+  - {fileID: 8300000, guid: 94f5e112044fa0b47b9f1bdf1e9a22f9, type: 3}
+  - {fileID: 8300000, guid: 1b80ad3d911f594448cf4f431c0d87b4, type: 3}
+  - {fileID: 8300000, guid: d37fedf9f6b73ec419196cf613bae91c, type: 3}
+  - {fileID: 8300000, guid: 3459ae72fa1f3344e92bbeeb2416ec65, type: 3}
+  - {fileID: 8300000, guid: a62edcde398c9e0478310e7ad9dd6ee5, type: 3}
+  m_RunSteps:
+  - {fileID: 8300000, guid: fe7a7098716540843b82258e060434a7, type: 3}
+  - {fileID: 8300000, guid: ad26152055b11be4f95d0849c51e8e3e, type: 3}
+  - {fileID: 8300000, guid: f8f8eaff907bd6546b761c7773b52156, type: 3}
+  - {fileID: 8300000, guid: ebad36003e2beb141b777016a2e8fd29, type: 3}
+  - {fileID: 8300000, guid: 2539924d7d9d1644f80b3d9cc5a580dc, type: 3}
+  - {fileID: 8300000, guid: 193f203fb1cf01b4e871dc7f8546c07c, type: 3}
+  m_RunSpeedThreshold: 3
+  m_WalkStepDistance: 0.597
+  m_RunStepDistance: 1.471
+  m_WalkStepLengths: []
+  m_StepVolume: 0.85
+  m_RunStepVolume: 1
+  m_Voices:
+  - State: 0
+    Clips:
+    - {fileID: 8300000, guid: 3708e6f345c75524d8ea20d734b7a86b, type: 3}
+    - {fileID: 8300000, guid: 05637c599d1c3a74f8475387e28cb864, type: 3}
+    - {fileID: 8300000, guid: 9fcce37c2c17d3742a2c809fceb1eada, type: 3}
+    - {fileID: 8300000, guid: 5ebdf278deb880842ad62c9cb90b6b7b, type: 3}
+    Loop: 0
+    MinInterval: 4
+    MaxInterval: 9
+    Volume: 0.85
+  - State: 2
+    Clips:
+    - {fileID: 8300000, guid: 3708e6f345c75524d8ea20d734b7a86b, type: 3}
+    - {fileID: 8300000, guid: 05637c599d1c3a74f8475387e28cb864, type: 3}
+    - {fileID: 8300000, guid: 9fcce37c2c17d3742a2c809fceb1eada, type: 3}
+    - {fileID: 8300000, guid: 5ebdf278deb880842ad62c9cb90b6b7b, type: 3}
+    Loop: 0
+    MinInterval: 4
+    MaxInterval: 9
+    Volume: 0.85
+  - State: 6
+    Clips:
+    - {fileID: 8300000, guid: 60c7d9db3e74e9141a242fc17ad32115, type: 3}
+    - {fileID: 8300000, guid: 933f9e96ad4ad3849bbaad668b0884c6, type: 3}
+    - {fileID: 8300000, guid: 9d7d2fa5a7f37794dbd2902a22aa0351, type: 3}
+    Loop: 0
+    MinInterval: 2
+    MaxInterval: 5
+    Volume: 0.95
+  - State: 3
+    Clips:
+    - {fileID: 8300000, guid: 9f954f4bb2cfadc4e904b57edc6dbd3f, type: 3}
+    - {fileID: 8300000, guid: bbc6ec16e453ac7469d0aed91efba625, type: 3}
+    - {fileID: 8300000, guid: 63a9cf0316e641f49afe29edcb206f66, type: 3}
+    - {fileID: 8300000, guid: 510a8090814ba0b47b8021f5f0af911e, type: 3}
+    Loop: 0
+    MinInterval: 0.7
+    MaxInterval: 1.8
+    Volume: 1
+  m_MinDistance: 1.5
+  m_MaxDistance: 18
+  m_FloorHearing:
+    m_FloorHeight: 0
+    m_NextFloorDistance: 4.5

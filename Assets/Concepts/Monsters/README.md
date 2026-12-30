@@ -714,3 +714,40 @@
 Сами модели с анимациями лежат в `Assets/Models/Horror/Monsters/<Имя>/Rigged/`.
 
 **Всё вышеперечисленное решил я:** какие детали рисовать отдельно и их вид там, где на концепте они мелкие.
+
+## Крупные головы, кисти и Т-позы для ещё 14 моделей (29 декабря 2026)
+
+Твоё сообщение:
+
+> Сделай еще моделей с анимациями: Canteen_03_RubberDishwasher, Kiln_04_Corkscrew, Kiln_06_LongFingerOperator, Lab_02_BurstHazmat, Lab_07_GlassChemist, Lab_09_RootFingerOperator, Lab_18_BackToBackPair, Lab_14_ChestFaceGuard, Pool_02_EelSwimmer, Railway_02_RedCapOfficer, Railway_08_ReverseKneeShunter, Railway_09_BroomCleaner, Workshop_10_RebarStilts, FilmWrapped, InfectedDog, LowerSectorSuit, TeacherLicker, Ukutysh. Если есть повторяющиеся, то не обращай на них внимание. И размести всех монстров со всеми анимациями и со всеми звуками на шоукейс, чтобы я их мог просмотреть в том же формате как и сейчас там реальзовано
+
+Модели целиком делались по твоим концептам. Голову и кисти я рисовал отдельно и крупно по тому же концепту, потому что с целой фигуры они выходят неразборчивыми. Т-позы отдельно понадобились там, где по картинке скелет не поставить: у пары спинами, у охранника с лицом на животе и у фигуры в плёнке.
+
+| Файл | Что это |
+|---|---|
+| `ByLocation/Canteen/Canteen_03_RubberDishwasher_ModelHead.png` | Голова посудомойщицы: косынка, распаренная кожа. |
+| `ByLocation/Canteen/Canteen_03_RubberDishwasher_ModelHand.png` | Кисть в вросшей резиновой перчатке. |
+| `ByLocation/Kiln/Kiln_04_Corkscrew_ModelHead.png` | Голова «штопора»: кожа закручена вокруг шеи. |
+| `ByLocation/Kiln/Kiln_06_LongFingerOperator_ModelHead.png` | Голова пультовика: круглые очки, длинная шея. |
+| `ByLocation/Kiln/Kiln_06_LongFingerOperator_ModelHand.png` | Кисть с длинными пальцами. |
+| `ByLocation/Lab/Lab_02_BurstHazmat_ModelHead.png` | Капюшон с противогазом и грибами. |
+| `ByLocation/Lab/Lab_07_GlassChemist_ModelHead.png` | Голова химика с вросшим противогазом. |
+| `ByLocation/Lab/Lab_09_RootFingerOperator_ModelHead.png` | Голова оператора с грибом на черепе. |
+| `ByLocation/Lab/Lab_09_RootFingerOperator_ModelHand.png` | Кисть, у которой пальцы стали корнями. |
+| `ByLocation/Lab/Lab_14_ChestFaceGuard_ModelTPose.png` | Охранник в Т-позе с открытым ртом на животе. |
+| `ByLocation/Lab/Lab_18_BackToBackPair_ModelTPose_Man.png` | Мужчина из пары, отдельно, в Т-позе. |
+| `ByLocation/Lab/Lab_18_BackToBackPair_ModelTPose_Woman.png` | Женщина из пары, отдельно, в Т-позе. |
+| `ByLocation/Lab/Lab_18_BackToBackPair_ModelHead_Man.png` | Голова мужчины. |
+| `ByLocation/Lab/Lab_18_BackToBackPair_ModelHead_Woman.png` | Голова женщины. |
+| `ByLocation/Pool/Pool_02_EelSwimmer_ModelHead.png` | Голова пловца: шапочка и вросшие очки. |
+| `ByLocation/Railway/Railway_02_RedCapOfficer_ModelHead.png` | Голова дежурного в красной фуражке. |
+| `ByLocation/Railway/Railway_08_ReverseKneeShunter_ModelHead.png` | Голова сцепщика. |
+| `ByLocation/Workshop/Workshop_10_RebarStilts_ModelHead.png` | Голова строителя в каске. |
+| `FilmWrapped/FilmWrapped_ModelTPose.png` | Гладкий манекен под плёнкой, в Т-позе. |
+| `FilmWrapped/FilmWrapped_ModelHead.png` | Голова под плёнкой крупно. |
+| `LowerSectorSuit/LowerSectorSuit_ModelHead.png` | Шлем с противогазом и обрезанным шлангом. |
+| `LowerSectorSuit/LowerSectorSuit_ModelHand.png` | Кисть в кожаной перчатке. |
+
+Сами модели с анимациями лежат в `Assets/Models/Horror/Monsters/<Имя>/Rigged/`.
+
+**Всё вышеперечисленное решил я:** какие детали рисовать отдельно и их вид там, где на концепте они мелкие.
