@@ -70,6 +70,9 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         public NpcSoundProfileSO Profile => m_Profile;
 
+        /// <summary>Нет - бота слышно только на его этаже (NpcSoundProfileSO.FloorHearing).</summary>
+        public bool IsHeardFromOtherFloors { get; set; } = true;
+
         /// <summary>Сколько шагов прозвучало (для отладки и проверок).</summary>
         public int FootstepCount { get; private set; }
 
@@ -314,7 +317,7 @@ namespace Game.Scripts.NPC.Runtime.Core
         {
             if (m_Profile != null && listener != null)
             {
-                m_FloorHearing.Update(m_Profile.FloorHearing, position.y - listener.position.y);
+                m_FloorHearing.Update(m_Profile.FloorHearing, position.y - listener.position.y, !IsHeardFromOtherFloors);
             }
         }
 

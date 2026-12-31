@@ -88,8 +88,8 @@ float IC_SurfaceHeight(float3 positionOS)
 // Сдвиг вершины по нормали на высоту вен (и волдырей) и новая нормаль (по двум соседним точкам на поверхности).
 void IC_Displace(float3 positionOS, float3 normalOS, out float3 displacedOS, out float3 displacedNormalOS)
 {
-    float3 n = normalize(normalOS);
-    float3 tangent = normalize(cross(n, abs(n.y) < 0.95 ? float3(0, 1, 0) : float3(1, 0, 0)));
+    float3 n = SafeNormalize(normalOS);
+    float3 tangent = SafeNormalize(cross(n, abs(n.y) < 0.95 ? float3(0, 1, 0) : float3(1, 0, 0)));
     float3 bitangent = cross(n, tangent);
     const float eps = 0.006;
     float h0 = IC_SurfaceHeight(positionOS);
@@ -98,7 +98,7 @@ void IC_Displace(float3 positionOS, float3 normalOS, out float3 displacedOS, out
     displacedOS = positionOS + n * h0;
     float3 pt = positionOS + tangent * eps + n * ht;
     float3 pb = positionOS + bitangent * eps + n * hb;
-    displacedNormalOS = normalize(cross(pt - displacedOS, pb - displacedOS));
+    displacedNormalOS = SafeNormalize(cross(pt - displacedOS, pb - displacedOS));
 }
 
 // Шевеление щупалец (только с включённым Sway, ключевое слово _TENTACLE_SWAY).
@@ -144,7 +144,7 @@ float3 IC_BumpFromHeight(float3 positionWS, float3 n, float h, float strength)
     float3 r2 = cross(n, dpdx);
     float det = dot(dpdx, r1);
     float3 grad = sign(det) * (dhdx * r1 + dhdy * r2);
-    return normalize(abs(det) * n - grad);
+    return SafeNormalize(abs(det) * n - grad);
 }
 
 #endif

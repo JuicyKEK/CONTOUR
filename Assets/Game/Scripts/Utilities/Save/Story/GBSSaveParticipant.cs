@@ -14,9 +14,9 @@ namespace Game.Scripts.Utilities.Save.Story
 
         public bool HasSave => m_ProgressSave != null && m_ProgressSave.HasSave;
 
-        public void Save()
+        public bool Save()
         {
-            m_ProgressSave?.SaveProgress();
+            return m_ProgressSave != null && m_ProgressSave.SaveProgress();
         }
 
         public void DeleteSave()

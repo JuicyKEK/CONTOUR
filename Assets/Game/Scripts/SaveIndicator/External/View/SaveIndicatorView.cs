@@ -7,8 +7,9 @@ using UnityEngine.UI;
 namespace Game.Scripts.SaveIndicator.External.View
 {
     /// <summary>
-    /// Значок "Игра сохранена" (картинка + надпись). Сам не решает, когда показываться, - только примитивы
-    /// (мгновенно показать/скрыть, fade всего блока, кадр значка на момент времени), которыми управляет
+    /// Значок "Игра сохранена" (картинка + надпись), он же - надпись о неудаче (без картинки). Сам не решает, когда
+    /// показываться, - только примитивы (мгновенно показать/скрыть, fade всего блока, удалось ли сохранение, кадр
+    /// значка на момент времени), которыми управляет
     /// <see cref="Controllers.SaveIndicatorController"/> (получает вид через [Inject]).
     /// Один кадр - статичная картинка, несколько - спрайтовая анимация. Пока кадров нет, картинка выключена.
     /// </summary>
@@ -31,11 +32,26 @@ namespace Game.Scripts.SaveIndicator.External.View
         [Tooltip("Надпись рядом со значком.")]
         [SerializeField] private string m_Message = "Игра сохранена";
 
+        [Tooltip("Надпись на том же месте, если сохранить не удалось (показывается без значка).")]
+        [SerializeField] private string m_FailedMessage = "Не удалось сохранить игру";
+
+        private bool m_IsSaved = true;
+
         private void Awake()
         {
+            SetSaveResult(true);
+        }
+
+        /// <summary>
+        /// Что показывать: игра сохранена (надпись и первый кадр значка) или сохранить не удалось (только надпись).
+        /// </summary>
+        public void SetSaveResult(bool isSaved)
+        {
+            m_IsSaved = isSaved;
+
             if (m_Text != null)
             {
-                m_Text.text = m_Message;
+                m_Text.text = isSaved ? m_Message : m_FailedMessage;
             }
 
             SetIconTime(0f);
@@ -70,6 +86,7 @@ namespace Game.Scripts.SaveIndicator.External.View
 
         /// <summary>
         /// Показать кадр значка, который идёт через time секунд от начала показа (кадры идут по кругу).
+        /// Пока показана неудача, картинка выключена.
         /// </summary>
         public void SetIconTime(float time)
         {
@@ -82,7 +99,7 @@ namespace Game.Scripts.SaveIndicator.External.View
             int frame = frameCount > 1 ? Mathf.FloorToInt(time * m_FramesPerSecond) % frameCount : 0;
             var sprite = frameCount > 0 ? m_Frames[frame] : null;
             m_Icon.sprite = sprite;
-            m_Icon.enabled = sprite != null;
+            m_Icon.enabled = m_IsSaved && sprite != null;
         }
     }
 }

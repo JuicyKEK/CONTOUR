@@ -120,8 +120,7 @@ namespace Game.Scripts.LocationScene.External.Controllers
             }
         }
 
-        [ContextMenu("Save")]
-        public void Save()
+        public bool Save()
         {
             string locationId = m_CheckpointLocationId;
             string checkpointId = m_CheckpointId;
@@ -135,7 +134,7 @@ namespace Game.Scripts.LocationScene.External.Controllers
                 {
                     Debug.LogError("[PlayerCheckpoint] Чекпоинт не назначен и текущая локация неизвестна - " +
                                    "местоположение игрока не сохранено.", this);
-                    return;
+                    return false;
                 }
 
                 locationId = location.LocationId;
@@ -148,10 +147,13 @@ namespace Game.Scripts.LocationScene.External.Controllers
                 CheckpointId = checkpointId
             };
 
-            if (JsonSaveFile.TryWrite(m_FileName, data, this))
+            if (!JsonSaveFile.TryWrite(m_FileName, data, this))
             {
-                Log($"в сохранение записан чекпоинт '{checkpointId}' на локации '{locationId}'");
+                return false;
             }
+
+            Log($"в сохранение записан чекпоинт '{checkpointId}' на локации '{locationId}'");
+            return true;
         }
 
         [ContextMenu("Delete Save")]
@@ -254,6 +256,12 @@ namespace Game.Scripts.LocationScene.External.Controllers
             }
 
             return result;
+        }
+
+        [ContextMenu("Save")]
+        private void SaveFromContextMenu()
+        {
+            Save();
         }
 
         private void Log(string message)

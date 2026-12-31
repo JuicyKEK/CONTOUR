@@ -79,6 +79,12 @@ namespace Game.Scripts.InteractionObjects.Controllers
         
         private void PlaySoundTryOpen()
         {
+            // По двери бьёт монстр со своим звуком удара - звучит он.
+            if (m_SoundPlay.IsTrySoundReplaced)
+            {
+                return;
+            }
+
             RandomizePitchSound();
 
             m_AudioSource.resource = m_SoundClipsTryOpen;

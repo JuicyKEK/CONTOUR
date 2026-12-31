@@ -16,6 +16,7 @@ GameObject:
   - component: {fileID: 1628405223409168335}
   - component: {fileID: 186594358102342046}
   - component: {fileID: 2558750107147931074}
+  - component: {fileID: 3244085444772236060}
   m_Layer: 0
   m_Name: CanteenValve
   m_TagString: Untagged
@@ -164,6 +165,23 @@ MonoBehaviour:
   m_StateId: 
   m_Hold: {fileID: 2586885702211675846}
   m_DropItems: {fileID: 0}
+--- !u!114 &3244085444772236060
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1008791434862720640}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f386ca13652f3b8603894410d404e9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.PlayerHands.View.HandsOnHoldView
+  m_Part: {fileID: 0}
+  m_PartName: Wheel
+  m_Hold: {fileID: 2586885702211675846}
+  m_Effort: {x: 0.25, y: 0.5}
+  m_IsSlippingWhenDone: 0
 --- !u!1 &2734625104890158669
 GameObject:
   m_ObjectHideFlags: 0

@@ -81,13 +81,12 @@ namespace Game.Scripts.InfectionZone.External.Controllers
         {
         }
 
-        [ContextMenu("Save")]
-        public void Save()
+        public bool Save()
         {
             if (m_Registry == null)
             {
                 Debug.LogError("[InfectionZoneSaveController] Реестр зон не заинжекчен - сохранение невозможно.", this);
-                return;
+                return false;
             }
 
             foreach (var zone in m_Registry.Zones)
@@ -103,7 +102,7 @@ namespace Game.Scripts.InfectionZone.External.Controllers
             }
 
             data.Zones.Sort((a, b) => string.CompareOrdinal(a.ZoneId, b.ZoneId));
-            JsonSaveFile.TryWrite(m_FileName, data, this);
+            return JsonSaveFile.TryWrite(m_FileName, data, this);
         }
 
         public bool Load()
@@ -168,6 +167,12 @@ namespace Game.Scripts.InfectionZone.External.Controllers
         {
             JsonSaveFile.Delete(m_FileName, this);
             m_SavedLevels.Clear();
+        }
+
+        [ContextMenu("Save")]
+        private void SaveFromContextMenu()
+        {
+            Save();
         }
 
         [ContextMenu("Load")]

@@ -1001,13 +1001,21 @@ PrefabInstance:
       propertyPath: m_Name
       value: SettingsMenu
       objectReference: {fileID: 0}
+    - target: {fileID: 771897760065568597, guid: 6f21b5cb62a03e94dbf954b7b9cf29d3, type: 3}
+      propertyPath: m_IsActive
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 4804249902845186168, guid: 6f21b5cb62a03e94dbf954b7b9cf29d3, type: 3}
       propertyPath: m_SizeDelta.y
       value: 120
       objectReference: {fileID: 0}
     - target: {fileID: 4804249902845186168, guid: 6f21b5cb62a03e94dbf954b7b9cf29d3, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 396
+      objectReference: {fileID: 0}
+    - target: {fileID: 4804249902845186168, guid: 6f21b5cb62a03e94dbf954b7b9cf29d3, type: 3}
       propertyPath: m_AnchoredPosition.y
-      value: -250
+      value: -134
       objectReference: {fileID: 0}
     - target: {fileID: 6125695282750151603, guid: 6f21b5cb62a03e94dbf954b7b9cf29d3, type: 3}
       propertyPath: m_Pivot.x
@@ -1088,6 +1096,10 @@ PrefabInstance:
     - target: {fileID: 6125695282750151603, guid: 6f21b5cb62a03e94dbf954b7b9cf29d3, type: 3}
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: 6351902120047016387, guid: 6f21b5cb62a03e94dbf954b7b9cf29d3, type: 3}
+      propertyPath: m_HorizontalAlignment
+      value: 1
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
@@ -2364,7 +2376,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 243.24023, y: -126}
+  m_AnchoredPosition: {x: 396, y: 120}
   m_SizeDelta: {x: 486.4859, y: 120}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &124863667
@@ -9439,7 +9451,7 @@ AudioSource:
   m_audioClip: {fileID: 0}
   m_Resource: {fileID: 8300000, guid: f1eb32fe910f5474c9addd28ae9ed74c, type: 3}
   m_PlayOnAwake: 1
-  m_Volume: 0.6
+  m_Volume: 0.403
   m_Pitch: 1
   Loop: 1
   Mute: 0
@@ -10597,7 +10609,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 243.24023, y: -374}
+  m_AnchoredPosition: {x: 396, y: -258}
   m_SizeDelta: {x: 486.4859, y: 120}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &602700064
@@ -11098,7 +11110,7 @@ MonoBehaviour:
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 0
-  m_HorizontalAlignment: 2
+  m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
@@ -12847,7 +12859,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0e94628508014b8388d55e2d99cf7ff0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Instructions.Controllers.AudioTapePickup
-  m_TapeDefinition: {fileID: 11400000, guid: 776a466655b81f64eb723fc12341b6ea, type: 2}
+  m_TapeDefinition: {fileID: 0}
 --- !u!65 &674803512
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -15495,7 +15507,7 @@ MonoBehaviour:
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 0
-  m_HorizontalAlignment: 2
+  m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
@@ -23566,7 +23578,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0e94628508014b8388d55e2d99cf7ff0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Instructions.Controllers.AudioTapePickup
-  m_TapeDefinition: {fileID: 11400000, guid: 776a466655b81f64eb723fc12341b6ea, type: 2}
+  m_TapeDefinition: {fileID: 0}
 --- !u!65 &1118368208
 BoxCollider:
   m_ObjectHideFlags: 0
@@ -29267,7 +29279,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0.5}
   m_AnchorMax: {x: 0, y: 0.5}
-  m_AnchoredPosition: {x: 243.24023, y: -2}
+  m_AnchoredPosition: {x: 396, y: -2}
   m_SizeDelta: {x: 486.4859, y: 120}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1260415033
@@ -32362,7 +32374,7 @@ MonoBehaviour:
   m_fontSizeMin: 18
   m_fontSizeMax: 72
   m_fontStyle: 0
-  m_HorizontalAlignment: 2
+  m_HorizontalAlignment: 1
   m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
@@ -38796,6 +38808,10 @@ PrefabInstance:
     - target: {fileID: 2864383471779157431, guid: fb1351580f39eed479c293152f6caf87, type: 3}
       propertyPath: m_Name
       value: StoryTestPoints
+      objectReference: {fileID: 0}
+    - target: {fileID: 4024372556721263752, guid: fb1351580f39eed479c293152f6caf87, type: 3}
+      propertyPath: m_IncludeInBuild
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 6817646749943529650, guid: fb1351580f39eed479c293152f6caf87, type: 3}
       propertyPath: m_TextStyleHashCode
@@ -50754,7 +50770,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 0e94628508014b8388d55e2d99cf7ff0, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Instructions.Controllers.AudioTapePickup
-  m_TapeDefinition: {fileID: 11400000, guid: 776a466655b81f64eb723fc12341b6ea, type: 2}
+  m_TapeDefinition: {fileID: 0}
 --- !u!114 &5991503627840739416
 MonoBehaviour:
   m_ObjectHideFlags: 0

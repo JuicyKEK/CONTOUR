@@ -242,4 +242,19 @@ namespace Game.Scripts.NPC.Runtime.Data
         public string AnimatorState => NpcClipInfo.StateName(Clip);
         public float Duration => NpcClipInfo.Length(Clip);
     }
+
+    /// <summary>
+    /// С какой скоростью идёт сама анимация шага: по ней бот подбирает скорость клипа под свою (NpcAnimatorDriver), чтобы
+    /// ступня стояла на полу.
+    /// </summary>
+    [Serializable]
+    public struct NpcWalkClipSpeed
+    {
+        [Tooltip("Состояние аниматора (например 'Patrol_Calm').")]
+        public string State;
+
+        [Tooltip("Сколько метров модель проходит за секунду клипа при масштабе бота 1 (с такой скоростью ступня, пока стоит " +
+                 "на полу, едет в клипе назад). Больше - ноги медленнее и начинают скользить, меньше - быстрее, чем едет бот.")]
+        [Min(0.01f)] public float ClipSpeed;
+    }
 }

@@ -1641,6 +1641,7 @@ Transform:
   - {fileID: 729019489}
   - {fileID: 2118240509}
   - {fileID: 1585424791}
+  - {fileID: 1877212512}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1379094856
@@ -1769,7 +1770,7 @@ MonoBehaviour:
   m_RenderPostProcessing: 1
   m_Antialiasing: 2
   m_AntialiasingQuality: 2
-  m_StopNaN: 0
+  m_StopNaN: 1
   m_Dithering: 0
   m_ClearDepth: 1
   m_AllowXRRendering: 1
@@ -1855,7 +1856,7 @@ Transform:
   m_GameObject: {fileID: 1416243293}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 1.5262101, y: 1.44, z: 7.618}
+  m_LocalPosition: {x: 1.5262101, y: 1.54, z: 7.618}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -2330,6 +2331,70 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d0f84ad273c546c38b49c94486ce9b4a, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.InputController.InputController
+--- !u!1 &1877212511
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1877212512}
+  - component: {fileID: 1877212514}
+  - component: {fileID: 1877212513}
+  m_Layer: 0
+  m_Name: Music
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1877212512
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1877212511}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1363198931}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1877212513
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1877212511}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 48f6fbd2405255b58374d17eaa7d8853, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Music.View.MusicPlayerView
+  m_Catalog: {fileID: 11400000, guid: e3a46fe3a4536624bb410a319952f99d, type: 2}
+  m_MixerGroup: {fileID: 8845345643138066872, guid: ca819e38f7f8136409c8890b48b9a451, type: 2}
+  m_Volume: 1
+  m_SetFadeSeconds: 5
+  m_CassetteVolume: 0.3
+  m_CassetteFadeSeconds: 1.5
+--- !u!114 &1877212514
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1877212511}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3f01a20a23775d87aee7b2b1090e55be, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Music.Controllers.MusicLevelController
+  m_Rules: {fileID: 11400000, guid: 44f60d8d3f8e317498630e34ca5563e3, type: 2}
 --- !u!1001 &2016103923
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -2383,6 +2448,10 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 437179154}
     - target: {fileID: 6321455367056393362, guid: 4ce7bfec69b9f2c49858805f471ead44, type: 3}
+      propertyPath: m_Pages.Array.size
+      value: 4
+      objectReference: {fileID: 0}
+    - target: {fileID: 6321455367056393362, guid: 4ce7bfec69b9f2c49858805f471ead44, type: 3}
       propertyPath: m_PanelRectTransform
       value: 
       objectReference: {fileID: 437179153}
@@ -2390,6 +2459,22 @@ PrefabInstance:
       propertyPath: m_CassettePlayerModel
       value: 
       objectReference: {fileID: 697882933}
+    - target: {fileID: 6321455367056393362, guid: 4ce7bfec69b9f2c49858805f471ead44, type: 3}
+      propertyPath: 'm_Pages.Array.data[0]'
+      value: 
+      objectReference: {fileID: 11400000, guid: c48e48f9090951345acffddf27772022, type: 2}
+    - target: {fileID: 6321455367056393362, guid: 4ce7bfec69b9f2c49858805f471ead44, type: 3}
+      propertyPath: 'm_Pages.Array.data[1]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 734ea44795adfa5429e4b7e85fee4907, type: 2}
+    - target: {fileID: 6321455367056393362, guid: 4ce7bfec69b9f2c49858805f471ead44, type: 3}
+      propertyPath: 'm_Pages.Array.data[2]'
+      value: 
+      objectReference: {fileID: 11400000, guid: bf1fae9c17d427749b71b071e69ef4ad, type: 2}
+    - target: {fileID: 6321455367056393362, guid: 4ce7bfec69b9f2c49858805f471ead44, type: 3}
+      propertyPath: 'm_Pages.Array.data[3]'
+      value: 
+      objectReference: {fileID: 11400000, guid: b7c00a93015154d4ba787657973900e8, type: 2}
     - target: {fileID: 7791961489835084671, guid: 4ce7bfec69b9f2c49858805f471ead44, type: 3}
       propertyPath: m_Name
       value: CassettePlayerController
@@ -2831,6 +2916,14 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 0}
     m_Modifications:
+    - target: {fileID: 729479374099054030, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 581
+      objectReference: {fileID: 0}
+    - target: {fileID: 1310537653738504024, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
+      propertyPath: m_HorizontalAlignment
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 1408484502779349303, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
       propertyPath: m_HideWhilePaused.Array.size
       value: 7
@@ -2863,6 +2956,10 @@ PrefabInstance:
       propertyPath: 'm_HideWhilePaused.Array.data[6]'
       value: 
       objectReference: {fileID: 3159330643533664736}
+    - target: {fileID: 3754529646174315477, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
+      propertyPath: m_HorizontalAlignment
+      value: 1
+      objectReference: {fileID: 0}
     - target: {fileID: 4028699029207903529, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
       propertyPath: m_Pivot.x
       value: 0
@@ -2943,9 +3040,25 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4345719065817574944, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 581
+      objectReference: {fileID: 0}
+    - target: {fileID: 5086423624109998838, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
+      propertyPath: m_AnchoredPosition.x
+      value: 581
+      objectReference: {fileID: 0}
     - target: {fileID: 6396436161272665207, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
       propertyPath: m_Name
       value: PauseMenu
+      objectReference: {fileID: 0}
+    - target: {fileID: 7697746692343547540, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
+      propertyPath: m_HorizontalAlignment
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 7794251573546303322, guid: bdc3b03d305d42f49bed010b2909714c, type: 3}
+      propertyPath: m_IsActive
+      value: 0
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []

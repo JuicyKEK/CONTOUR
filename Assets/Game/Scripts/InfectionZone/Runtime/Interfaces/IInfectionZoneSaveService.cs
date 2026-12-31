@@ -15,8 +15,9 @@ namespace Game.Scripts.InfectionZone.Runtime.Interfaces
 
         /// <summary>
         /// Сохраняет уровни заражения всех зон в JSON-файл. Вызывается на чекпоинтах.
+        /// Возвращает false, если записать не удалось.
         /// </summary>
-        void Save();
+        bool Save();
 
         /// <summary>
         /// Загружает сохранение и выставляет зонам сохранённые уровни заражения.

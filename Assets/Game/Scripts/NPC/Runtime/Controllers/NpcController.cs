@@ -629,6 +629,7 @@ namespace Game.Scripts.NPC.Runtime.Controllers
             m_AnimatorDriver.SetRunClipSpeed(animations is INpcRunAnimationSpeed run ? run.RunClipSpeed : 0f);
             m_AnimatorDriver.SetTransitionClips(animations is INpcTransitionAnimations transitions ? transitions.TransitionClips : null);
             m_AnimatorDriver.SetWalkStates(animations is INpcWalkAnimations walk ? walk.WalkStates : null);
+            m_AnimatorDriver.SetWalkClipSpeeds(animations is INpcWalkAnimationSpeed walkSpeed ? walkSpeed.WalkClipSpeeds : null);
             m_Climb.Bind(m_Agent, animations as INpcClimbAnimations);
             m_BodyAim.Bind(animator);
             m_Audio?.SetProfile(CurrentSounds);
@@ -1123,6 +1124,24 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         }
 
         /// <summary>
+        /// Дёрнуть запертую дверь: она трясётся (InteractionDoorView), но не открывается, бот играет действие
+        /// 'DoorLockedTry'. Звучит удар бота, а если в профиле звуков его нет - сама дверь (InteractionDoorSound).
+        /// </summary>
+        public void TryLockedDoor(IInteractionDoor door, bool isChasing)
+        {
+            const string key = "DoorLockedTry";
+
+            if (m_Definition.CanOpenDoors)
+            {
+                var sounds = CurrentSounds;
+                bool hasOwnSound = sounds != null && sounds.TryGetAction(key, out var action) && NpcActionSound.HasAny(action);
+                door.TryOpenBy(GetDoorOpener(isChasing), hasOwnSound);
+            }
+
+            PlayAnimationSound(key);
+        }
+
+        /// <summary>
         /// Удар попал (вызывает состояние атаки): удар или убийство - по NpcTypeDefinitionSO.AttackKind.
         /// </summary>
         public void ApplyAttack()
@@ -1388,6 +1407,18 @@ namespace Game.Scripts.NPC.Runtime.Controllers
         public void StopVoice()
         {
             m_Audio?.StopVoice();
+        }
+
+        /// <summary>
+        /// Слышно ли бота с других этажей. Нет - только на своём, что бы ни стояло в профиле звуков. В сейв не пишется:
+        /// после загрузки ставит граф бота (шаг "NPC/Set Heard From Other Floors").
+        /// </summary>
+        public void SetHeardFromOtherFloors(bool isHeard)
+        {
+            if (m_Audio != null)
+            {
+                m_Audio.IsHeardFromOtherFloors = isHeard;
+            }
         }
 
         /// <summary>Шаг (событие анимации, NpcAnimationEventRelay).</summary>

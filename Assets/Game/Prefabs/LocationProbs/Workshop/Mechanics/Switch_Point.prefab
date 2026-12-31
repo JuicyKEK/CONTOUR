@@ -280,6 +280,7 @@ GameObject:
   - component: {fileID: 1862979211994117210}
   - component: {fileID: 238213201189058223}
   - component: {fileID: 4158254891912925122}
+  - component: {fileID: 8111619387526653380}
   m_Layer: 0
   m_Name: Mechanics
   m_TagString: Untagged
@@ -427,6 +428,23 @@ MonoBehaviour:
   m_StateId: 
   m_Hold: {fileID: 490062939700713808}
   m_DropItems: {fileID: 0}
+--- !u!114 &8111619387526653380
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5325630783465604176}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f386ca13652f3b8603894410d404e9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.PlayerHands.View.HandsOnHoldView
+  m_Part: {fileID: 8949563235319318010}
+  m_PartName: Lever
+  m_Hold: {fileID: 490062939700713808}
+  m_Effort: {x: 0.3, y: 0.6}
+  m_IsSlippingWhenDone: 0
 --- !u!1 &6234968905032248472
 GameObject:
   m_ObjectHideFlags: 0
@@ -651,6 +669,11 @@ PrefabInstance:
 --- !u!4 &6668415072960245719 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 8387697973814930737, guid: 3ff1492ca8c56bc4e8ce2b00dc456ad1, type: 3}
+  m_PrefabInstance: {fileID: 2949276060894053094}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &8949563235319318010 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6115556976202991388, guid: 3ff1492ca8c56bc4e8ce2b00dc456ad1, type: 3}
   m_PrefabInstance: {fileID: 2949276060894053094}
   m_PrefabAsset: {fileID: 0}
 --- !u!1001 &4060289766690423874

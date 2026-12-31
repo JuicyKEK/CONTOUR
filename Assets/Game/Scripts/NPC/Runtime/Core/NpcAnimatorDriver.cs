@@ -29,6 +29,7 @@ namespace Game.Scripts.NPC.Runtime.Core
     ///
     /// Задана скорость клипа бега (профиль бота, RunClipSpeed) - каждый кадр выставляется и RunSpeedMultiplier =
     /// скорость / (скорость клипа × масштаб модели): в контроллере он - множитель скорости состояния бега, ноги не скользят.
+    /// То же с шагом: заданы скорости клипов шага (WalkClipSpeeds) - WalkSpeedMultiplier, по клипу состояния, которое играет.
     /// </summary>
     public class NpcAnimatorDriver
     {
@@ -37,12 +38,14 @@ namespace Game.Scripts.NPC.Runtime.Core
         public const string AggressiveParameter = "IsAggressive";
         public const string AngerParameter = "Anger";
         public const string RunSpeedMultiplierParameter = "RunSpeedMultiplier";
+        public const string WalkSpeedMultiplierParameter = "WalkSpeedMultiplier";
 
         private static readonly int s_SpeedHash = Animator.StringToHash(SpeedParameter);
         private static readonly int s_StateHash = Animator.StringToHash(StateParameter);
         private static readonly int s_AggressiveHash = Animator.StringToHash(AggressiveParameter);
         private static readonly int s_AngerHash = Animator.StringToHash(AngerParameter);
         private static readonly int s_RunSpeedMultiplierHash = Animator.StringToHash(RunSpeedMultiplierParameter);
+        private static readonly int s_WalkSpeedMultiplierHash = Animator.StringToHash(WalkSpeedMultiplierParameter);
 
         private const float StateFadeSeconds = 0.25f;
         private const float MovingSpeed = 0.1f;
@@ -51,6 +54,7 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         private readonly Dictionary<int, AnimatorControllerParameterType> m_Parameters = new();
         private readonly HashSet<int> m_WalkStates = new();
+        private readonly Dictionary<int, float> m_WalkClipSpeeds = new(); // состояние - м/с при масштабе 1
         private Animator m_Animator;
         private RuntimeAnimatorController m_BoundController;
         private int m_ReturnStateHash; // куда вернуться, когда бот пойдёт после действия-состояния (0 - некуда)
@@ -78,6 +82,8 @@ namespace Game.Scripts.NPC.Runtime.Core
 
         /// <summary>Сколько секунд ещё идёт промежуточная анимация до состояния, в которое бот переходит (0 - он уже в нём).</summary>
         public float SecondsToNextState => m_NextStateHash != 0 ? m_NextStateTime : 0f;
+
+        private float ModelScale => Mathf.Max(Mathf.Abs(m_Animator.transform.lossyScale.z), 0.01f);
 
         /// <summary>Анимация сейчас стоит на месте - тело не должно ехать.</summary>
         public bool IsHoldingBody => m_BodyHoldTime > 0f;
@@ -118,6 +124,27 @@ namespace Game.Scripts.NPC.Runtime.Core
         public void SetRunClipSpeed(float clipSpeed)
         {
             m_RunClipSpeed = Mathf.Max(0f, clipSpeed);
+        }
+
+        /// <summary>
+        /// Скорости клипов шага из профиля бота. Нет - WalkSpeedMultiplier не выставляется.
+        /// </summary>
+        public void SetWalkClipSpeeds(IReadOnlyList<NpcWalkClipSpeed> clips)
+        {
+            m_WalkClipSpeeds.Clear();
+
+            if (clips == null)
+            {
+                return;
+            }
+
+            foreach (var clip in clips)
+            {
+                if (!string.IsNullOrEmpty(clip.State) && clip.ClipSpeed > 0f)
+                {
+                    m_WalkClipSpeeds[Animator.StringToHash(clip.State)] = clip.ClipSpeed;
+                }
+            }
         }
 
         /// <summary>
@@ -185,6 +212,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             SetBool(s_AggressiveHash, isAggressive);
             SetFloat(s_AngerHash, anger);
             UpdateRunSpeedMultiplier(speed);
+            UpdateWalkSpeedMultiplier(speed, desiredSpeed);
         }
 
         // Промежуточная анимация доиграла - то состояние, ради которого она шла.
@@ -217,8 +245,31 @@ namespace Game.Scripts.NPC.Runtime.Core
                 return;
             }
 
-            float scale = Mathf.Abs(m_Animator.transform.lossyScale.z);
-            SetFloat(s_RunSpeedMultiplierHash, speed / (m_RunClipSpeed * Mathf.Max(scale, 0.01f)));
+            SetFloat(s_RunSpeedMultiplierHash, speed / (m_RunClipSpeed * ModelScale));
+        }
+
+        /// <summary>
+        /// Множитель скорости шага - так же, по клипу состояния, в котором аниматор сейчас или в которое переходит. Ещё не
+        /// тронулся или на миг встал на развороте - шаг в темпе скорости, с которой бот хочет идти. Уходит из шага -
+        /// множитель не трогаем: бег рядом не должен раскручивать ноги.
+        /// </summary>
+        private void UpdateWalkSpeedMultiplier(float speed, float desiredSpeed)
+        {
+            float stepSpeed = speed > MovingSpeed ? speed : desiredSpeed;
+
+            if (m_WalkClipSpeeds.Count == 0 || stepSpeed <= MovingSpeed)
+            {
+                return;
+            }
+
+            var info = m_Animator.IsInTransition(0)
+                ? m_Animator.GetNextAnimatorStateInfo(0)
+                : m_Animator.GetCurrentAnimatorStateInfo(0);
+
+            if (m_WalkClipSpeeds.TryGetValue(info.shortNameHash, out float clipSpeed))
+            {
+                SetFloat(s_WalkSpeedMultiplierHash, stepSpeed / (clipSpeed * ModelScale));
+            }
         }
 
         /// <summary>

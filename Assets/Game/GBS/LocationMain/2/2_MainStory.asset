@@ -140,11 +140,13 @@ MonoBehaviour:
         m_Actions:
         - rid: 272131855289679979
         - rid: 272131855289679980
+        - rid: 1143133249829601364
         - rid: 272131855289679981
         - rid: 272131855289679982
         - rid: 272131855289679983
         - rid: 272131855289679984
         - rid: 272131855289679985
+        - rid: 1143133249829601365
         - rid: 272131855289679986
         - rid: 272131855289679987
         - rid: 272131855289679988
@@ -284,7 +286,7 @@ MonoBehaviour:
     - rid: 272131855289679980
       type: {class: WaitSeconds, ns: GBS.Steps, asm: GBS}
       data:
-        m_Seconds: 2
+        m_Seconds: 3
     - rid: 272131855289679981
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
@@ -292,7 +294,7 @@ MonoBehaviour:
     - rid: 272131855289679982
       type: {class: WaitSeconds, ns: GBS.Steps, asm: GBS}
       data:
-        m_Seconds: 2
+        m_Seconds: 4.6
     - rid: 272131855289679983
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
@@ -418,13 +420,14 @@ MonoBehaviour:
       type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
       data:
         m_Id: 6d0f7c52-3b1e-4a86-9f27-5c8e14b7a390
-        m_NodeName: "2.2.1 \u0421\u0435\u0439\u0432: \u0434\u0432\u0435\u0440\u044C \u0432\u044B\u0431\u0438\u0442\u0430"
+        m_NodeName: "2.2.1 \u0421\u0435\u0439\u0432: \u0434\u0432\u0435\u0440\u044C
+          \u0432\u044B\u0431\u0438\u0442\u0430"
         m_Position: {x: 1680, y: -360}
         m_Actions:
         - rid: 272131855289680012
         - rid: 272131855289680013
         - rid: 272131855289680014
-        - rid: 272131855289680015
+        - rid: 1143133249829601366
         m_Branches:
         - m_Id: e2a94d17-80c6-4f3b-b5d1-7a3f62c9084e
           m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
@@ -445,7 +448,17 @@ MonoBehaviour:
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
         m_Key: 2_Story/Monster/Spawn
-    - rid: 272131855289680015
+    - rid: 1143133249829601364
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/PipeHead/Shown
+        m_Value: 1
+    - rid: 1143133249829601365
       type: {class: InvokeSceneReaction, ns: GBS.Steps, asm: GBS}
       data:
-        m_Key: 2_Story/PipeHead/Chew
+        m_Key: 2_Story/PipeHead/Stop
+    - rid: 1143133249829601366
+      type: {class: SetFlag, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: 2_Story/PipeHead/Shown
+        m_Value: 1

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using GBS.Save;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -39,34 +40,28 @@ namespace Game.Scripts.Utilities.Save
 
         /// <summary>
         /// Сохраняет данные в файл. Пишет во временный файл и подменяет им сохранение, чтобы падение
-        /// посреди записи не оставило игрока с повреждённым файлом. Ошибки пишутся в лог.
+        /// посреди записи не оставило игрока с повреждённым файлом; если файл занят другой программой,
+        /// повторяет попытку (<see cref="SafeTextFile"/>). Ошибки пишутся в лог.
         /// </summary>
         public static bool TryWrite<T>(string fileName, T data, Object context = null)
         {
             string path = GetPath(fileName);
-            string tempPath = path + ".tmp";
+            Exception error;
 
             try
             {
-                Directory.CreateDirectory(Path.GetDirectoryName(path));
-                File.WriteAllText(tempPath, JsonUtility.ToJson(data, true));
-
-                if (File.Exists(path))
+                if (SafeTextFile.TryWrite(path, JsonUtility.ToJson(data, true), out error))
                 {
-                    File.Replace(tempPath, path, null);
+                    return true;
                 }
-                else
-                {
-                    File.Move(tempPath, path);
-                }
-
-                return true;
             }
             catch (Exception exception)
             {
-                Debug.LogError($"[JsonSaveFile] Не удалось записать сохранение '{path}': {exception}", context);
-                return false;
+                error = exception;
             }
+
+            Debug.LogError($"[JsonSaveFile] Не удалось записать сохранение '{path}': {error}", context);
+            return false;
         }
 
         /// <summary>
@@ -83,9 +78,15 @@ namespace Game.Scripts.Utilities.Save
                 return false;
             }
 
+            if (!SafeTextFile.TryRead(path, out string json, out var error))
+            {
+                Debug.LogError($"[JsonSaveFile] Не удалось прочитать сохранение '{path}': {error}", context);
+                return false;
+            }
+
             try
             {
-                data = JsonUtility.FromJson<T>(File.ReadAllText(path));
+                data = JsonUtility.FromJson<T>(json);
             }
             catch (Exception exception)
             {
@@ -103,8 +104,7 @@ namespace Game.Scripts.Utilities.Save
         }
 
         /// <summary>
-        /// Есть ли хотя бы один файл сохранения. Для мест, где механик-участников сохранения ещё нет
-        /// (например, кнопка "Загрузить игру" в главном меню).
+        /// Есть ли хотя бы один файл сохранения. Можно ли с него продолжить игру, не проверяет.
         /// </summary>
         public static bool HasAnySave()
         {

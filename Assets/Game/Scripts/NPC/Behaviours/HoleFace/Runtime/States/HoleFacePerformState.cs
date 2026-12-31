@@ -23,7 +23,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
         {
-            return blackboard.PerformKey == m_LookAroundKey && m_Truce.Tick(blackboard.CanSeePlayer, deltaTime)
+            return blackboard.PerformKey == m_LookAroundKey && m_Truce.IsMet(blackboard)
                 ? HoleFaceChaseTruce.Accept(blackboard)
                 : base.Tick(blackboard, deltaTime);
         }

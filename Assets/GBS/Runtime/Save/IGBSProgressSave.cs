@@ -7,7 +7,10 @@ namespace GBS.Save
     {
         bool HasSave { get; }
 
-        void SaveProgress();
+        /// <summary>
+        /// Записывает прогресс сюжета. false - не записано (причина в логе).
+        /// </summary>
+        bool SaveProgress();
 
         void DeleteSave();
     }

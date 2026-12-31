@@ -5,7 +5,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
 {
     /// <summary>
     /// Погоня HoleFace (подменяет стандартную Chase) - та же погоня, но со скоростью текущей ступени (HoleFaceEscalation).
-    /// Терял игрока из виду, а увидел - тот смотрит на букет: подходит и осматривает его (HoleFaceChaseTruce).
+    /// Игрок смотрит на букет - погоня кончается: бот подходит и осматривает его (HoleFaceChaseTruce).
     /// </summary>
     public class HoleFaceChaseState : NpcChaseState
     {
@@ -27,7 +27,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace
 
         public override NpcStateId? Tick(NpcBlackboard blackboard, float deltaTime)
         {
-            return m_Truce.Tick(blackboard.CanSeePlayer, deltaTime)
+            return m_Truce.IsMet(blackboard)
                 ? HoleFaceChaseTruce.Accept(blackboard)
                 : base.Tick(blackboard, deltaTime);
         }

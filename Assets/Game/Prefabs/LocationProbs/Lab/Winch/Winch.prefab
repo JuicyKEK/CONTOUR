@@ -293,9 +293,62 @@ MonoBehaviour:
   m_JawL: {fileID: 1359371122340455214}
   m_JawR: {fileID: 8366641777240541737}
   m_JawAxis: {x: 0, y: 1, z: 0}
+  m_IsGripByTarget: 0
   m_CircleLine: {fileID: 8982117840650177439}
   m_LoopAudio: {fileID: 1752559805755336208}
   m_ShotAudio: {fileID: 8222399144252047431}
+--- !u!1 &464862718606057395
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1882432325391689601}
+  - component: {fileID: 7996024416848258109}
+  m_Layer: 0
+  m_Name: Grip_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1882432325391689601
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 464862718606057395}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.14521316, y: -0, z: -0, w: 0.9894004}
+  m_LocalPosition: {x: 0.28, y: 0.21000004, z: -0.27999997}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 5661156792587211101}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &7996024416848258109
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 464862718606057395}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f643c4a085450e4f6210bd96cd8ca5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.PlayerHands.View.HandGrip
+  m_Side: 0
+  m_Kind: 0
+  m_FreeTurn: 35
+  m_TurnShare: 0
+  m_Slide: 0
+  m_RegripAngle: 0
+  m_Axis: {x: 0, y: 0, z: 1}
+  m_RegripTime: 0.3
 --- !u!1 &2441258840099868625
 GameObject:
   m_ObjectHideFlags: 0
@@ -515,6 +568,58 @@ LineRenderer:
   m_UseWorldSpace: 0
   m_Loop: 1
   m_ApplyActiveColorSpace: 1
+--- !u!1 &4800459798891994173
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 2128919732066261111}
+  - component: {fileID: 3913197325222210363}
+  m_Layer: 0
+  m_Name: Grip_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &2128919732066261111
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4800459798891994173}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0.102681205, y: 0.10268121, z: -0.6996118, w: 0.6996117}
+  m_LocalPosition: {x: 0, y: 0.69, z: 0.20700002}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 6387765386673316118}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &3913197325222210363
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4800459798891994173}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f643c4a085450e4f6210bd96cd8ca5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.PlayerHands.View.HandGrip
+  m_Side: 0
+  m_Kind: 0
+  m_FreeTurn: 60
+  m_TurnShare: 1
+  m_Slide: 0
+  m_RegripAngle: 0
+  m_Axis: {x: 0, y: 0, z: 1}
+  m_RegripTime: 0.3
 --- !u!1 &5545181855941391190
 GameObject:
   m_ObjectHideFlags: 0
@@ -612,6 +717,7 @@ GameObject:
   - component: {fileID: 5426528891821186626}
   - component: {fileID: 4695617621178239861}
   - component: {fileID: 3110978028170229345}
+  - component: {fileID: 8324133806609192928}
   m_Layer: 0
   m_Name: LeverUse
   m_TagString: Untagged
@@ -668,6 +774,21 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d1177733e9d09734394fa46a881eb620, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Lab.Controllers.WinchLever
+--- !u!114 &8324133806609192928
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5797304035568192621}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc87990c0ed055414768b388b01e7f53, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.PlayerHands.View.HandsOnPressView
+  m_Part: {fileID: 6387765386673316118}
+  m_PartName: Lever
+  m_StayTime: 0.45
 --- !u!1 &7499665679153412347
 GameObject:
   m_ObjectHideFlags: 0
@@ -679,6 +800,7 @@ GameObject:
   - component: {fileID: 4512795849440960360}
   - component: {fileID: 307899886578398787}
   - component: {fileID: 9126380742397397005}
+  - component: {fileID: 4549831865289112266}
   m_Layer: 0
   m_Name: CrankUse
   m_TagString: Untagged
@@ -741,6 +863,23 @@ MonoBehaviour:
   m_IsCompletedOnStart: 0
   m_LookLimitLeft: 45
   m_LookLimitRight: 30
+--- !u!114 &4549831865289112266
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7499665679153412347}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f386ca13652f3b8603894410d404e9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.PlayerHands.View.HandsOnHoldView
+  m_Part: {fileID: 5661156792587211101}
+  m_PartName: Crank
+  m_Hold: {fileID: 9126380742397397005}
+  m_Effort: {x: 0.25, y: 0.45}
+  m_IsSlippingWhenDone: 0
 --- !u!1001 &611604664534517896
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -872,7 +1011,13 @@ PrefabInstance:
       objectReference: {fileID: 0}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
-    m_AddedGameObjects: []
+    m_AddedGameObjects:
+    - targetCorrespondingSourceObject: {fileID: 1582191134432302098, guid: e7bb1c33bfd94e8abbc4c1744ecec7b0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1882432325391689601}
+    - targetCorrespondingSourceObject: {fileID: -8953001399111801767, guid: e7bb1c33bfd94e8abbc4c1744ecec7b0, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 2128919732066261111}
     m_AddedComponents: []
   m_SourcePrefab: {fileID: 100100000, guid: e7bb1c33bfd94e8abbc4c1744ecec7b0, type: 3}
 --- !u!4 &127230465382021471 stripped

@@ -17,6 +17,7 @@ GameObject:
   - component: {fileID: 1966344492410237007}
   - component: {fileID: 4283884743721351180}
   - component: {fileID: 7924815947930744293}
+  - component: {fileID: 5840239663088895673}
   m_Layer: 0
   m_Name: Mechanics
   m_TagString: Untagged
@@ -185,6 +186,23 @@ MonoBehaviour:
   m_Axis: {x: 1, y: 0, z: 0}
   m_TurnsPerMinute: 260
   m_Rise: 4
+--- !u!114 &5840239663088895673
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 325829171335095323}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f386ca13652f3b8603894410d404e9d2, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.PlayerHands.View.HandsOnHoldView
+  m_Part: {fileID: 0}
+  m_PartName: Crank
+  m_Hold: {fileID: 1327023997109233737}
+  m_Effort: {x: 0.3, y: 0.5}
+  m_IsSlippingWhenDone: 0
 --- !u!1 &1659710651685489066
 GameObject:
   m_ObjectHideFlags: 0

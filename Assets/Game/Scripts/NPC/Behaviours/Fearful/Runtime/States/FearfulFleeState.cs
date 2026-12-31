@@ -7,14 +7,15 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
 {
     /// <summary>
     /// Бегство через проходы, не вплотную к стенам (BodyPathRunner). Перед сдачей несколько раз проверяем выходы из помещения.
-    /// Сдаётся только там, где выход перегорожен креслом-каталкой (FearfulContext.IsRoomClosed), иначе проскакивает мимо игрока.
+    /// Мимо игрока ближе Min Pass Radius не бежит: другого пути нет - сдаётся.
     /// </summary>
     public class FearfulFleeState : NpcPanicState
     {
         private const float RecalcInterval = 0.5f;
         private const float BlockedInterval = 0.2f;
-        // Проскакивая ближе этого (м) к игроку, путь проверяем каждый кадр: он может шагнуть навстречу.
-        private const float SlipCheckDistance = 1.5f;
+        // Ближе этого (м) игрок успевает встать на пути: проверяем его чаще, а рядом с игроком - каждый кадр.
+        private const float WatchDistance = 4f;
+        private const float WatchInterval = 0.1f;
         private readonly FearfulContext m_Context;
         private EscapeRoute m_Route;
         private float m_RecalcTimer;
@@ -110,10 +111,10 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 {
                     m_RecalcTimer = 0f;
                 }
-                else if (m_Context.Senses.PlayerDistance < 4f)
+                else if (m_Context.Senses.PlayerDistance < WatchDistance)
                 {
-                    bool isPassing = m_Route.SlipRadius > 0f && m_Context.Senses.PlayerDistance < SlipCheckDistance;
-                    m_RecalcTimer = Mathf.Min(m_RecalcTimer, isPassing ? 0f : 0.1f);
+                    bool isBeside = m_Context.Senses.PlayerDistance < m_Context.Settings.PassRadius;
+                    m_RecalcTimer = Mathf.Min(m_RecalcTimer, isBeside ? 0f : WatchInterval);
                 }
             }
 
@@ -164,26 +165,11 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 RecalculateFleeDestination(blackboard);
                 if (!m_Moving && m_BlockedSeconds > 0f)
                 {
-                    if (m_Context.IsRoomClosed(blackboard))
-                    {
-                        return NpcStateId.Cower;
-                    }
-
-                    Slip(blackboard);
+                    return NpcStateId.Cower;
                 }
             }
 
             return null;
-        }
-
-        // Выходы свободны - сдаваться рано. Просвета мимо игрока нет - ждёт, пока он отойдёт.
-        private void Slip(NpcBlackboard blackboard)
-        {
-            m_BlockedSeconds = 0f;
-            if (m_Context.Escape.TrySlip(m_Context.CreateQuery(blackboard), out m_Route))
-            {
-                StartLeg(blackboard);
-            }
         }
 
         protected override void RecalculateFleeDestination(NpcBlackboard blackboard)
@@ -221,6 +207,8 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
                 }
             }
 
+            // Первый побег не удался - дальше без его запретов.
+            m_FirstRun = false;
             m_RecalcTimer = BlockedInterval;
             m_Context.Runner.Release(blackboard.Agent);
             NpcNavigation.Halt(blackboard.Agent);
@@ -239,12 +227,6 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         {
             var query = m_Context.CreateQuery(blackboard);
             query.FirstRun = m_FirstRun;
-            if (m_Route.SlipRadius > 0f && !m_Context.Passages.HasClosed(query.CurrentArea))
-            {
-                query.FirstRun = false;
-                query.HoldRadius = m_Route.SlipRadius;
-            }
-
             return query;
         }
 
@@ -252,7 +234,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         private bool CanContinueLeg(CornerQuery query)
         {
             var runner = m_Context.Runner;
-            return (runner.TryGetRest(query, out var rest) && CornerPaths.IsSafe(query, rest, true, out _, out _)) ||
+            return runner.IsRestSafe(query) ||
                    (CornerPaths.TryGetSafePath(query, m_Route.Next, out _) && runner.TryStart(query, m_Route.Next));
         }
 

@@ -116,6 +116,10 @@ namespace Game.Scripts.Scares
         [Tooltip("Звук удара зубов: клип проигрывается при каждом ударе.")]
         [SerializeField] private AudioSource m_ChatterAudio;
 
+        [Tooltip("Звуки одного удара зубов (удар - в самом начале клипа): на каждый удар случайный из списка, не тот же " +
+                 "дважды подряд. Пусто - клип самого источника звука.")]
+        [SerializeField] private AudioClip[] m_ChatterClips;
+
         [Header("Крик (по сюжету)")]
         [Tooltip("Насколько широко раскрывается рот при крике, градусы (в 1.5 раза шире самого широкого раскрытия при стуке).")]
         [SerializeField] private float m_ScreamOpen = 33f;
@@ -196,7 +200,7 @@ namespace Game.Scripts.Scares
             m_ModeSubscription = m_Model.Mode
                 .Skip(1)
                 .Subscribe(OnModeChanged);
-            m_Sound = new StaringFaceSoundView(m_Model.Mode, m_TeethClacked, m_ChatterAudio, m_ScreamAudio);
+            m_Sound = new StaringFaceSoundView(m_Model.Mode, m_TeethClacked, m_ChatterAudio, m_ChatterClips, m_ScreamAudio);
         }
 
         public void MethodStart()

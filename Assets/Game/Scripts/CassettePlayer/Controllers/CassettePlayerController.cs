@@ -12,7 +12,7 @@ using UnityEngine;
 namespace Game.Scripts.Instructions.Controllers
 {
     /// <summary>
-    /// Кассетный плеер: по TAB открывает/закрывает панель (слева макет проигрывателя,
+    /// Кассетный плеер: по TAB открывает/закрывает панель, по Esc закрывает (слева макет проигрывателя,
     /// справа страницы-тоглы, на каждой странице разделы с найденными/ненайденными кассетами).
     /// Пока панель открыта, движение камеры заблокировано и виден курсор мыши.
     ///
@@ -20,7 +20,7 @@ namespace Game.Scripts.Instructions.Controllers
     /// (<see cref="ICassettePlayer"/>): панель CassettePlayerView и модель в руках CassettePlayerModelView. Панель берёт
     /// отсюда страницы кассет (<see cref="ICassettePages"/>) и зовёт команды (<see cref="ICassettePlayerCommands"/>).
     ///
-    /// Важно: повторное нажатие TAB (закрытие панели) НЕ останавливает проигрывание -
+    /// Важно: закрытие панели (TAB ещё раз или Esc) НЕ останавливает проигрывание -
     /// кассета продолжает играть в фоне.
     ///
     /// Пауза - кассета стоит, вместо паузы кнопка Play, которая продолжает с того же места. Доиграла - тоже
@@ -74,6 +74,7 @@ namespace Game.Scripts.Instructions.Controllers
             CollectPagesAndTapes();
             RegistryCaseToStart();
             m_InputActions.AddPressingButtonTabAction(ToggleOpen);
+            m_InputActions.AddPressingMouseESCAction(OnEscPressed);
         }
 
         /// <summary>
@@ -187,6 +188,17 @@ namespace Game.Scripts.Instructions.Controllers
             else
             {
                 Open();
+            }
+        }
+
+        /// <summary>
+        /// Меню паузы это же нажатие не открывает: кадром раньше курсор был занят панелью (PauseMenuGate).
+        /// </summary>
+        private void OnEscPressed()
+        {
+            if (m_IsOpen.Value)
+            {
+                Close();
             }
         }
 

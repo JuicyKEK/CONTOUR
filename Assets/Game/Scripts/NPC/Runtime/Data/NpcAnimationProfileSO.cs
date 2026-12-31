@@ -26,7 +26,8 @@ namespace Game.Scripts.NPC.Runtime.Data
     ///
     /// Параметры аниматора, которые бот выставляет сам каждый кадр, если они есть в контроллере:
     /// Speed (float, м/с), State (int, NpcStateId), IsAggressive (bool), Anger (float 0..1),
-    /// RunSpeedMultiplier (float, множитель скорости бега - только если задана скорость клипа бега, INpcRunAnimationSpeed).
+    /// RunSpeedMultiplier (float, множитель скорости бега - только если задана скорость клипа бега, INpcRunAnimationSpeed),
+    /// WalkSpeedMultiplier (float, множитель скорости шага - только если заданы скорости клипов шага, INpcWalkAnimationSpeed).
     /// </summary>
     [CreateAssetMenu(menuName = "NPC/Animation Profile", fileName = "NpcAnimationProfile")]
     public class NpcAnimationProfileSO : ScriptableObject

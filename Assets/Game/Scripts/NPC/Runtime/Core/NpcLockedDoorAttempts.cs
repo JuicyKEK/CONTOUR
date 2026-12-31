@@ -54,13 +54,7 @@ namespace Game.Scripts.NPC.Runtime.Core
             m_Tries++;
             m_Timer = definition.KnockInterval;
 
-            if (definition.CanOpenDoors)
-            {
-                // Дверь дёргается и звучит (InteractionDoorView/InteractionDoorSound), но не открывается.
-                door.TryOpenBy(blackboard.Controller.GetDoorOpener(false));
-            }
-
-            blackboard.Controller.PlayAnimationSound("DoorLockedTry");
+            blackboard.Controller.TryLockedDoor(door, false);
             return false;
         }
     }

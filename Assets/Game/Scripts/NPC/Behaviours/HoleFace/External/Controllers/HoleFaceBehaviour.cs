@@ -13,15 +13,16 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
 {
     /// <summary>
     /// Поведение HoleFace в магазине (слова владельца; память, подозрение, слух и маршрут к игроку согласованы с ним;
-    /// пункты 8 и 9 - по его просьбе сделать бота ещё сложнее): ходит по залу и проверяет, выбирает ли игрок букет - смотрит ли на букет (прицел, не окно подбора).
+    /// пункт 8 - по его просьбе сделать бота ещё сложнее): ходит по залу и проверяет, выбирает ли игрок букет - смотрит ли на
+    /// букет (прицел, не окно подбора). Пока он видит, что игрок смотрит на букет, он не нападает - в любом состоянии и на
+    /// любой букет; отвёл взгляд меньше чем на Gaze Hold Seconds - всё ещё смотрит (HoleFaceBouquetCheck).
     ///  1. Увидел игрока, который не смотрит на букет, - останавливается и даёт ему Notice Seconds навестись на букет;
     ///     навёлся - расслабляется и идёт дальше.
     ///  2. Не навёлся - медленно крадётся к игроку (Approach Speed); навёлся за Approach Seconds - бот подходит и
     ///     осматривает его Inspect Seconds, потом разворачивается и идёт дальше.
     ///  3. Не навёлся ни за первое, ни за второе время или отвёл взгляд от букета после него - погоня, чтобы убить.
-    ///     Теряет игрока, только если не видел его Lose After Seconds. Игрок забежал за угол, и бот, снова увидев его, в
-    ///     первые Chase Look Seconds застал его глядящим на букет - погоня кончается, бот подходит и осматривает его, как в
-    ///     пункте 2 (HoleFaceChaseTruce).
+    ///     Теряет игрока, только если не видел его Lose After Seconds. Игрок посмотрел на букет - погоня кончается, бот
+    ///     подходит и осматривает его, как в пункте 2 (HoleFaceChaseTruce). Уже схватил - не отпускает.
     ///  4. Игрок ушёл из виду до конца первого или второго времени - бот помнит его Memory Seconds: стоит лицом туда, где
     ///     видел его последним (или идёт туда), и отсчёт не сбрасывается. Снова увидел - продолжает с того же места (время
     ///     вышло, а игрок не смотрит на букет - сразу следующий шаг). Не увидел (или погоня его потеряла) - бежит туда, где
@@ -34,9 +35,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
     ///     PlayerNoiseController на игроке) - бежит на звук, как в пункте 4.
     ///  7. Обходит зал рядом с игроком (Prowl Settings): большую часть времени он неподалёку, время от времени проходит там,
     ///     откуда игрока видно, и подходит к нему самому; остальное время - по дальним точкам маршрута (HoleFaceProwl).
-    ///  8. Букет не спасает дважды подряд: увидев взгляд на тот же букет, что и в прошлый раз, бот не проходит мимо - нужен
-    ///     другой (HoleFaceBouquetCheck).
-    ///  9. Нарастание: с каждым букетом на столе (SetDeliveredBouquets) первое и второе время короче, подход и погоня быстрее
+    ///  8. Нарастание: с каждым букетом на столе (SetDeliveredBouquets) первое и второе время короче, подход и погоня быстрее
     ///     (Stages). Скорость обхода не меняется: быстрее 1.7 м/с аниматор включает бег.
     /// Тип бота - агрессия "Ручное переключение", не агрессивный на старте: агрессия включается погоней и снимается, когда
     /// бот потерял игрока. Команды режиссёра магазина: Activate, Freeze, Resume, Vanish, LeaveOutOfSight.
@@ -47,6 +46,9 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         [Header("Проверка: игрок смотрит на букет")]
         [Tooltip("Букеты, на которые должен смотреть игрок (каталог букетов мини-игры).")]
         [SerializeField] private ItemCategorySO m_Bouquets;
+        [Tooltip("Игрок отвёл взгляд меньше чем на столько секунд - для бота он всё ещё смотрит: прицел дрогнул, скользнул по " +
+                 "краю полки. Во всех состояниях.")]
+        [SerializeField, Min(0f)] private float m_GazeHoldSeconds = 0.5f;
 
         [Header("1. Заметил игрока")]
         [Tooltip("Сколько секунд бот стоит и ждёт, наведётся ли игрок на букет.")]
@@ -57,8 +59,8 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         [Header("2. Идёт к игроку")]
         [Tooltip("Сколько секунд от начала подхода у игрока, чтобы навестись на букет.")]
         [SerializeField, Min(0f)] private float m_ApproachSeconds = 1.5f;
-        [Tooltip("С какой скоростью крадётся к игроку, м/с. Анимация ходьбы рассчитана примерно на 0.37 м/с: быстрее - ноги " +
-                 "начнут скользить.")]
+        [Tooltip("С какой скоростью крадётся к игроку, м/с. Анимация ходьбы подстраивается под неё (профиль анимаций, " +
+                 "Walk Clip Speeds).")]
         [SerializeField, Min(0.05f)] private float m_ApproachSpeed = 0.4f;
         [Tooltip("На каком расстоянии от игрока (м) бот останавливается и осматривает его.")]
         [SerializeField, Min(0f)] private float m_InspectDistance = 1.5f;
@@ -74,11 +76,6 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
         [Header("3. Погоня")]
         [Tooltip("Погоня теряет игрока, если не видела его столько секунд подряд.")]
         [SerializeField, Min(0f)] private float m_LoseAfterSeconds = 30f;
-        [Tooltip("Игрок забежал за угол, и бот увидел его снова: столько секунд он, не переставая бежать, следит, смотрит ли " +
-                 "игрок на букет. Смотрит - погоня кончается, бот подходит и осматривает его. 0 - не прощает.")]
-        [SerializeField, Min(0f)] private float m_ChaseLookSeconds = 0.6f;
-        [Tooltip("Не видел игрока меньше стольких секунд - не терял его (игрок мелькнул за краем полки): не прощает.")]
-        [SerializeField, Min(0f)] private float m_ChaseHiddenSeconds = 0.25f;
 
         [Header("4. Потерял игрока")]
         [Tooltip("До погони: сколько секунд бот помнит игрока, которого не видит (первое и второе время не сбрасываются).")]
@@ -120,12 +117,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
             Spread = 0.2f
         };
 
-        [Header("8. Букет не спасает дважды подряд")]
-        [Tooltip("Игрок отвёл взгляд от спасшего его букета дольше чем на столько секунд - в следующий раз этот букет не " +
-                 "засчитывается, нужен другой. Меньше - прицел дрогнул: букет ещё спасает.")]
-        [SerializeField, Min(0f)] private float m_BouquetAwaySeconds = 0.5f;
-
-        [Header("9. Нарастание (с каждым букетом на столе)")]
+        [Header("8. Нарастание (с каждым букетом на столе)")]
         [Tooltip("Строка 0 - на столе один букет, строка 1 - два. Пока букетов нет - Approach Speed выше, " +
                  "скорость погони - из типа бота. Пусто - бот не меняется.")]
         [SerializeField] private HoleFaceStage[] m_Stages =
@@ -177,7 +169,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
                                  "HoleFace игрока не слышит.", this);
             }
 
-            m_BouquetCheck = new HoleFaceBouquetCheck(m_Gaze, m_Bouquets, m_BouquetAwaySeconds);
+            m_BouquetCheck = new HoleFaceBouquetCheck(m_Gaze, m_Bouquets, m_GazeHoldSeconds);
             var check = m_BouquetCheck;
             var hearing = new NpcHearing(m_Noise, transform, m_HearingMaxHeight).AddTo(m_Disposables);
             m_Suspicion = new NpcSuspicion(m_SuspicionMaxSteps, m_SuspicionStep, m_SuspicionMinScale, m_SuspicionDecaySeconds)
@@ -186,7 +178,7 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
             var approachWindow = new NpcCheckWindow(m_ApproachSeconds, m_MemorySeconds, m_Suspicion);
             m_Escalation = new HoleFaceEscalation(CreateStartStage(blackboard), m_Stages);
             ApplyStage();
-            m_Truce = new HoleFaceChaseTruce(check, m_ChaseHiddenSeconds, m_ChaseLookSeconds);
+            m_Truce = new HoleFaceChaseTruce(check);
             m_Prowl = new HoleFaceProwl(new HoleFaceHall(blackboard), m_ProwlSettings, () => UnityEngine.Random.value);
 
             stateMachine.Register(new HoleFacePatrolState(check, hearing, m_Prowl));
@@ -325,11 +317,6 @@ namespace Game.Scripts.NPC.Behaviours.HoleFace.Controllers
             if (Npc.CurrentState == Blackboard.CalmState && !Blackboard.IsAggressive)
             {
                 m_Suspicion.CoolDown(Time.deltaTime);
-
-                if (Npc.CanSeePlayer)
-                {
-                    m_BouquetCheck.AcceptGazed();
-                }
             }
 
             m_BouquetCheck.Tick(Time.deltaTime);

@@ -22,8 +22,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public Vector2[] Exits;
         [Tooltip("Не прокладывать первый побег через эту область.")]
         public bool AvoidOnFirstRun;
-        [Tooltip("Проёмы помещения. Один перегорожен креслом-каталкой, другой держит игрок - бежать некуда, монстр сдаётся. " +
-                 "Ни один не перегорожен - не сдаётся.")]
+        [Tooltip("Проёмы помещения. Один перегорожен креслом-каталкой, другой держит игрок - бежать некуда, монстр сдаётся.")]
         public FearfulPassage[] Passages;
     }
 
@@ -36,7 +35,6 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
         public float NoticeDistance;
         public float ConfirmSeconds;
         public float MinPassRadius;
-        public float SlipRadius;
         public float HoldRadius;
         public float BlockerGap;
         public Vector2 FirstVia;
@@ -123,7 +121,7 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             m_Query.Settings = Settings;
             m_Query.Passages = Passages;
             m_Query.Clearance = m_Clearance;
-            // Один выход перегорожен креслом - другой держит игрок: вплотную мимо него уже не проскочить.
+            // Один выход перегорожен креслом - другой игрок держит и издалека.
             m_Query.HoldRadius = Passages.HasClosed(m_Query.CurrentArea) ? Settings.HoldRadius : Settings.MinPassRadius;
             return m_Query;
         }
@@ -134,12 +132,6 @@ namespace Game.Scripts.NPC.Behaviours.Fearful
             var query = CreateQuery(blackboard);
             query.HoldRadius = Settings.MinPassRadius;
             return query;
-        }
-
-        /// <summary>Монстр в помещении, где выход перегорожен креслом: только там он может сдаться.</summary>
-        public bool IsRoomClosed(NpcBlackboard blackboard)
-        {
-            return Passages.HasClosed(CreateQuery(blackboard).CurrentArea);
         }
 
         public bool TryPickRelocation(NpcBlackboard blackboard)

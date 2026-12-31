@@ -65,17 +65,19 @@ namespace Game.Scripts.Audio
         }
 
         /// <param name="height">На сколько метров источники выше или ниже слушателя.</param>
-        public void Update(FloorHearingSettings settings, float height)
+        /// <param name="isOwnFloorOnly">С соседнего этажа тоже не слышно.</param>
+        public void Update(FloorHearingSettings settings, float height, bool isOwnFloorOnly = false)
         {
             float level = settings.FloorHeight > 0f ? GetLevel(Mathf.Abs(height) / settings.FloorHeight) : 0f;
+            float nextFloorDistance = isOwnFloorOnly ? 0f : settings.NextFloorDistance;
 
-            if (level == m_Level)
+            if (level == m_Level && nextFloorDistance == m_NextFloorDistance)
             {
                 return;
             }
 
             m_Level = level;
-            m_NextFloorDistance = settings.NextFloorDistance;
+            m_NextFloorDistance = nextFloorDistance;
 
             foreach (var entry in m_Entries)
             {

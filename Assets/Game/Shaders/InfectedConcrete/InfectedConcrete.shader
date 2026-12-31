@@ -264,7 +264,7 @@ Shader "Custom/InfectedConcrete"
                 tX = float3(tX.xy + n.zy, abs(tX.z) * n.x);
                 tY = float3(tY.xy + n.xz, abs(tY.z) * n.y);
                 tZ = float3(tZ.xy + n.xy, abs(tZ.z) * n.z);
-                return normalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
+                return SafeNormalize(tX.zyx * w.x + tY.xzy * w.y + tZ.xyz * w.z);
             }
 
             half4 frag(Varyings input) : SV_Target
@@ -272,7 +272,7 @@ Shader "Custom/InfectedConcrete"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
 
-                float3 nOS = normalize(input.normalOS);
+                float3 nOS = SafeNormalize(input.normalOS);
                 float3 w = TriplanarWeights(nOS);
                 IC_VeinSample veins = IC_Veins(input.positionOS);
 
@@ -290,7 +290,7 @@ Shader "Custom/InfectedConcrete"
                 half3 skinAlbedo = TRIPLANAR_SAMPLE(_SkinMap, sampler_SkinMap, ps, w).rgb * _SkinTint.rgb;
                 float3 skinN = TriplanarNormal(TEXTURE2D_ARGS(_SkinNormal, sampler_SkinNormal), ps, nOS, w, 1.0);
                 albedo = lerp(albedo, skinAlbedo, skin);
-                concreteN = normalize(lerp(concreteN, skinN, skin));
+                concreteN = SafeNormalize(lerp(concreteN, skinN, skin));
                 smoothness = lerp(smoothness, _SkinSmoothness, skin);
                 clearCoat = max(clearCoat, skin * 0.7);
 
@@ -318,9 +318,9 @@ Shader "Custom/InfectedConcrete"
             #endif
 
                 // Нормаль: сдвинутая поверхность + текстура бетона/кожи + мелкий рельеф вен (и волдырей) в пикселе
-                float3 displacedN = normalize(input.normalWS);
+                float3 displacedN = SafeNormalize(input.normalWS);
                 float3 detailOS = concreteN - nOS;
-                float3 normalWS = normalize(displacedN + TransformObjectToWorldNormal(detailOS, false) * (1.0 - veins.core));
+                float3 normalWS = SafeNormalize(displacedN + TransformObjectToWorldNormal(detailOS, false) * (1.0 - veins.core));
                 normalWS = IC_BumpFromHeight(input.positionWS, normalWS, veins.height + blister * _BlisterHeight, _DetailBump);
 
                 InputData inputData = (InputData)0;
@@ -513,7 +513,7 @@ Shader "Custom/InfectedConcrete"
 
             half4 NormalsFrag(Varyings input) : SV_Target
             {
-                float3 normalWS = normalize(input.normalWS);
+                float3 normalWS = SafeNormalize(input.normalWS);
             #if defined(_GBUFFER_NORMALS_OCT)
                 float2 octNormalWS = PackNormalOctQuadEncode(normalWS);
                 float2 remapped = saturate(octNormalWS * 0.5 + 0.5);

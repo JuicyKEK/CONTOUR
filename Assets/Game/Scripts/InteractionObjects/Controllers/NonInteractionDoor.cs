@@ -6,7 +6,16 @@ namespace Game.Scripts.InteractionObjects.Controllers
 {
     public class NonInteractionDoor : MonoBehaviour, IInteractionSimpleDoor
     {
-        public ReadOnlyReactiveProperty<bool> IsOpen => _isOpen;
+        // На выключенном объекте (этажи комплекса в билде загружаются выключенными) Awake ещё не было, а на состояние уже
+        // подписываются: свойство создаёт его само.
+        public ReadOnlyReactiveProperty<bool> IsOpen
+        {
+            get
+            {
+                EnsureState();
+                return _isOpen;
+            }
+        }
         
         [SerializeField] private bool _isLocked;
         [SerializeField] private bool _isOpenOnStart;

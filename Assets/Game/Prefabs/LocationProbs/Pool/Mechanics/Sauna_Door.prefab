@@ -1,5 +1,57 @@
 %YAML 1.1
 %TAG !u! tag:unity3d.com,2011:
+--- !u!1 &3185119423878128378
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 4768647454621258574}
+  - component: {fileID: 418226402717176003}
+  m_Layer: 0
+  m_Name: Grip_R
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &4768647454621258574
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3185119423878128378}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: 0.95749474, z: 0.28845093, w: 0}
+  m_LocalPosition: {x: 0.01999998, y: 0, z: 0.045000006}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 1043490171374519511}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &418226402717176003
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3185119423878128378}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7f643c4a085450e4f6210bd96cd8ca5d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.PlayerHands.View.HandGrip
+  m_Side: 0
+  m_Kind: 3
+  m_FreeTurn: 25
+  m_TurnShare: 1
+  m_Slide: 0
+  m_RegripAngle: 0
+  m_Axis: {x: 0, y: 0, z: 1}
+  m_RegripTime: 0.3
 --- !u!1 &4346043481767525258
 GameObject:
   m_ObjectHideFlags: 0
@@ -14,6 +66,7 @@ GameObject:
   - component: {fileID: 7901871727669216771}
   - component: {fileID: 7846853248141586438}
   - component: {fileID: 5307124012600519426}
+  - component: {fileID: 1975211963813385718}
   m_Layer: 0
   m_Name: Bolt
   m_TagString: Untagged
@@ -35,6 +88,7 @@ Transform:
   m_ConstrainProportionsScale: 0
   m_Children:
   - {fileID: 5665422445460813707}
+  - {fileID: 4768647454621258574}
   m_Father: {fileID: 470136202620583376}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!65 &176336004989417606
@@ -219,6 +273,21 @@ MonoBehaviour:
   m_IsSelectRandomSound: 0
   m_SoundClips:
   - {fileID: 8300000, guid: f13a18cd4ac1ba04e9f6f52564587b91, type: 3}
+--- !u!114 &1975211963813385718
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4346043481767525258}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bc87990c0ed055414768b388b01e7f53, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.PlayerHands.View.HandsOnPressView
+  m_Part: {fileID: 1043490171374519511}
+  m_PartName: 
+  m_StayTime: 0.33
 --- !u!1 &5549858241876122786
 GameObject:
   m_ObjectHideFlags: 0

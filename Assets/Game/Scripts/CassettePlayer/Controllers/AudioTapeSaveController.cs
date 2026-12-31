@@ -51,13 +51,12 @@ namespace Game.Scripts.Instructions.Controllers
         {
         }
 
-        [ContextMenu("Save")]
-        public void Save()
+        public bool Save()
         {
             if (m_Registry == null)
             {
                 Debug.LogError("[AudioTapeSaveController] Реестр кассет не заинжекчен - сохранение невозможно.", this);
-                return;
+                return false;
             }
 
             var data = new AudioTapeSaveData();
@@ -68,7 +67,7 @@ namespace Game.Scripts.Instructions.Controllers
             data.CompletedTapeIds.AddRange(m_Registry.CompletedTapeIds);
             data.CompletedTapeIds.Sort(StringComparer.Ordinal);
 
-            JsonSaveFile.TryWrite(m_FileName, data, this);
+            return JsonSaveFile.TryWrite(m_FileName, data, this);
         }
 
         public bool Load()
@@ -94,6 +93,12 @@ namespace Game.Scripts.Instructions.Controllers
         public void DeleteSave()
         {
             JsonSaveFile.Delete(m_FileName, this);
+        }
+
+        [ContextMenu("Save")]
+        private void SaveFromContextMenu()
+        {
+            Save();
         }
 
         [ContextMenu("Load")]
