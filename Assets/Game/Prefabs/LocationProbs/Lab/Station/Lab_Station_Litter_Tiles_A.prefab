@@ -51,7 +51,7 @@ MeshRenderer:
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
-  m_DynamicOccludee: 0
+  m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 0
@@ -99,6 +99,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7442910156077550492}
+  - component: {fileID: 8789126147785763965}
   m_Layer: 0
   m_Name: Lab_Station_Litter_Tiles_A
   m_TagString: Untagged
@@ -122,3 +123,22 @@ Transform:
   - {fileID: 2124049275162648855}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &8789126147785763965
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1988608285837787210}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: -0.009330332, y: 0.02272031, z: 0.05989158}
+  m_Size: 0.98796487
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.024
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 7021169983481845638}
+  m_Enabled: 1

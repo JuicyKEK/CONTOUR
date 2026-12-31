@@ -1486,6 +1486,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.SaveIndicator.External.Controllers.SaveIndicatorController
   m_ShowDuration: 2
+  m_FailedShowDuration: 4
   m_FadeDuration: 0.3
 --- !u!1001 &1117620783
 PrefabInstance:
@@ -1501,7 +1502,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 3235658947858098660, guid: 3f51eb24cf4a8314bbf7566edbfdd702, type: 3}
       propertyPath: m_Graphs.Array.size
-      value: 11
+      value: 13
       objectReference: {fileID: 0}
     - target: {fileID: 3235658947858098660, guid: 3f51eb24cf4a8314bbf7566edbfdd702, type: 3}
       propertyPath: 'm_Graphs.Array.data[0]'
@@ -1547,6 +1548,14 @@ PrefabInstance:
       propertyPath: 'm_Graphs.Array.data[10]'
       value: 
       objectReference: {fileID: 11400000, guid: 5d725a9d5c38fc548baace33b6daa7d1, type: 2}
+    - target: {fileID: 3235658947858098660, guid: 3f51eb24cf4a8314bbf7566edbfdd702, type: 3}
+      propertyPath: 'm_Graphs.Array.data[11]'
+      value: 
+      objectReference: {fileID: 11400000, guid: e808243b3a592b34997c9330b8dc214f, type: 2}
+    - target: {fileID: 3235658947858098660, guid: 3f51eb24cf4a8314bbf7566edbfdd702, type: 3}
+      propertyPath: 'm_Graphs.Array.data[12]'
+      value: 
+      objectReference: {fileID: 11400000, guid: 5f2b13da8dc207244895ce71d4d3497a, type: 2}
     - target: {fileID: 7121814318337527533, guid: 3f51eb24cf4a8314bbf7566edbfdd702, type: 3}
       propertyPath: m_LocalPosition.x
       value: 2.45576
@@ -2713,18 +2722,6 @@ GameObject:
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
   m_IsActive: 0
---- !u!114 &1064163338589507428
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2036987700}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 14be183ecbd2c4243a22ff62ab276578, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Localization.View.LocalizedText
 --- !u!224 &2036987701
 RectTransform:
   m_ObjectHideFlags: 0
@@ -2908,6 +2905,18 @@ MonoBehaviour:
   m_StartTimeoutSeconds: 10
   m_LogPrewarm: 1
   m_SeriesPauseSeconds: 10
+--- !u!114 &1064163338589507428
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2036987700}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 14be183ecbd2c4243a22ff62ab276578, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::Game.Scripts.Localization.View.LocalizedText
 --- !u!1001 &3081325160625190839
 PrefabInstance:
   m_ObjectHideFlags: 0

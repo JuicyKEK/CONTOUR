@@ -105,7 +105,7 @@ MeshRenderer:
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
-  m_DynamicOccludee: 0
+  m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 0
@@ -153,6 +153,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 4774945236726542252}
+  - component: {fileID: 2238682566009964016}
   m_Layer: 0
   m_Name: Lab_Tunnel_Rubble_B
   m_TagString: Untagged
@@ -177,3 +178,22 @@ Transform:
   - {fileID: 8683675090142158065}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &2238682566009964016
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7628323624094452479}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: -0.012642443, y: 0.19336468, z: -0.12892658}
+  m_Size: 1.137754
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.024
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 818494105171867112}
+  m_Enabled: 1

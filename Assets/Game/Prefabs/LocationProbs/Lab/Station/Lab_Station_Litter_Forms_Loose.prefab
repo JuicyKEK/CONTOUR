@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 2654438798996168690}
+  - component: {fileID: 6626564442877458649}
   m_Layer: 0
   m_Name: Lab_Station_Litter_Forms_Loose
   m_TagString: Untagged
@@ -32,6 +33,25 @@ Transform:
   - {fileID: 604668351177501080}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &6626564442877458649
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1627463420544552171}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0.05078867, y: 0.03517364, z: 0.0018687844}
+  m_Size: 0.9029651
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.024
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 1734429516303536903}
+  m_Enabled: 1
 --- !u!1 &2686593015871771915
 GameObject:
   m_ObjectHideFlags: 0
@@ -83,7 +103,7 @@ MeshRenderer:
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
-  m_DynamicOccludee: 0
+  m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 0

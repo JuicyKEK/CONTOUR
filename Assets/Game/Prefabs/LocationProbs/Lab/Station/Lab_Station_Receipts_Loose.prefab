@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7250956249920901497}
+  - component: {fileID: 913894888063363442}
   m_Layer: 0
   m_Name: Lab_Station_Receipts_Loose
   m_TagString: Untagged
@@ -32,6 +33,25 @@ Transform:
   - {fileID: 6872403006185637972}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &913894888063363442
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 6844610141892164811}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0.028491765, y: 0.007987447, z: 0.029434443}
+  m_Size: 0.7412124
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.024
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 1670925676908785558}
+  m_Enabled: 1
 --- !u!1 &9200784411913439606
 GameObject:
   m_ObjectHideFlags: 0
@@ -83,7 +103,7 @@ MeshRenderer:
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
-  m_DynamicOccludee: 0
+  m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 0

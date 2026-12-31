@@ -1,0 +1,181 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 11887c1e3c753f140bb3b94f0c944a2e, type: 3}
+  m_Name: 9_Saves
+  m_EditorClassIdentifier: GBS::GBS.Data.GBSGraphSO
+  m_GraphId: 2b144cab-d66b-4814-a650-ae8434062236
+  m_GraphName: 9_Saves
+  m_Nodes:
+  - rid: 1143133250050326772
+  - rid: 1143133250050326773
+  - rid: 1143133250050326774
+  - rid: 1143133250050326775
+  - rid: 1143133250050326776
+  - rid: 1143133250050326777
+  - rid: 1143133250050326778
+  m_Edges:
+  - m_FromNodeId: 087608c8-42ed-4298-b645-f005753de621
+    m_FromPortId: out
+    m_ToNodeId: 434bcc13-ba02-4fbf-95c8-34458f31b6a3
+    m_ToPortId: in
+  - m_FromNodeId: 434bcc13-ba02-4fbf-95c8-34458f31b6a3
+    m_FromPortId: 1a77b063-0baa-4970-a78e-94c35785c21e
+    m_ToNodeId: 75456211-50b2-4576-b3de-e524bb77c528
+    m_ToPortId: in
+  - m_FromNodeId: 75456211-50b2-4576-b3de-e524bb77c528
+    m_FromPortId: 9f91f482-616f-41db-94f6-1030e98cb108
+    m_ToNodeId: c178e18a-dbdb-4bec-9d02-49f482af9fdd
+    m_ToPortId: in
+  - m_FromNodeId: c178e18a-dbdb-4bec-9d02-49f482af9fdd
+    m_FromPortId: 3ea3f2fb-42ff-42c1-b6bb-3f66e77daca2
+    m_ToNodeId: 39f1a301-6f85-4fc1-bd33-db8807c265d7
+    m_ToPortId: in
+  - m_FromNodeId: 39f1a301-6f85-4fc1-bd33-db8807c265d7
+    m_FromPortId: 7b60e523-8c14-4f6f-a608-b3f0aeee88a0
+    m_ToNodeId: 8f907ba7-73a7-4b8a-be62-734a950ede86
+    m_ToPortId: in
+  - m_FromNodeId: 39f1a301-6f85-4fc1-bd33-db8807c265d7
+    m_FromPortId: acf9a0a8-0d18-44a2-a9af-c5fc1c6bb216
+    m_ToNodeId: e7c02380-dc17-4682-b8f7-4972d7cd723b
+    m_ToPortId: in
+  - m_FromNodeId: 8f907ba7-73a7-4b8a-be62-734a950ede86
+    m_FromPortId: f46de256-9f88-4ae5-8d85-035a24e3a9f0
+    m_ToNodeId: e7c02380-dc17-4682-b8f7-4972d7cd723b
+    m_ToPortId: in
+  references:
+    version: 2
+    RefIds:
+    - rid: -2
+      type: {class: , ns: , asm: }
+    - rid: 1143133250050326772
+      type: {class: GBSStartNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 087608c8-42ed-4298-b645-f005753de621
+        m_NodeName: Start
+        m_Position: {x: 0, y: 0}
+    - rid: 1143133250050326773
+      type: {class: GBSEndNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: e7c02380-dc17-4682-b8f7-4972d7cd723b
+        m_NodeName: End
+        m_Position: {x: 2760, y: 0}
+        m_OutcomeKey: 
+        m_OnCompleteActions: []
+    - rid: 1143133250050326774
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 434bcc13-ba02-4fbf-95c8-34458f31b6a3
+        m_NodeName: "\u0416\u0434\u0451\u043C, \u043F\u043E\u043A\u0430 \u0434\u043E\u043C\u0430
+          \u0437\u0430\u0433\u0440\u0443\u0437\u044F\u0442\u0441\u044F"
+        m_Position: {x: 460, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 1a77b063-0baa-4970-a78e-94c35785c21e
+          m_BranchName: "\u0414\u043E\u043C\u0430 \u0437\u0430\u0433\u0440\u0443\u0436\u0435\u043D\u044B"
+          m_InlineCondition:
+            rid: 1143133250050326779
+    - rid: 1143133250050326775
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 75456211-50b2-4576-b3de-e524bb77c528
+        m_NodeName: "\u0414\u043E\u043C\u0430: \u0431\u0430\u043B\u043A\u043E\u043D
+          \u0443 \u0434\u0432\u0435\u0440\u0438"
+        m_Position: {x: 920, y: 0}
+        m_Actions:
+        - rid: 1143133250050326780
+        - rid: 1143133250050326781
+        m_Branches:
+        - m_Id: 9f91f482-616f-41db-94f6-1030e98cb108
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143133250050326776
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: c178e18a-dbdb-4bec-9d02-49f482af9fdd
+        m_NodeName: "\u0416\u0434\u0451\u043C \u044D\u0442\u0430\u0436 4"
+        m_Position: {x: 1380, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 3ea3f2fb-42ff-42c1-b6bb-3f66e77daca2
+          m_BranchName: "\u0418\u0433\u0440\u043E\u043A \u0432 \u043A\u043E\u0440\u0438\u0434\u043E\u0440\u0435
+            \u044D\u0442\u0430\u0436\u0430 4"
+          m_InlineCondition:
+            rid: 1143133250050326782
+    - rid: 1143133250050326777
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 39f1a301-6f85-4fc1-bd33-db8807c265d7
+        m_NodeName: "\u042D\u0442\u0430\u0436 4: \u0436\u0434\u0451\u043C, \u043F\u043E\u043A\u0430
+          \u043D\u0438\u043A\u0442\u043E \u043D\u0435 \u0433\u043E\u043D\u0438\u0442\u0441\u044F"
+        m_Position: {x: 1840, y: 0}
+        m_Actions: []
+        m_Branches:
+        - m_Id: 7b60e523-8c14-4f6f-a608-b3f0aeee88a0
+          m_BranchName: "\u0421\u043F\u043E\u043A\u043E\u0439\u043D\u043E"
+          m_InlineCondition:
+            rid: 1143133250050326783
+        - m_Id: acf9a0a8-0d18-44a2-a9af-c5fc1c6bb216
+          m_BranchName: "\u0423\u0436\u0435 \u043D\u0430 \u044D\u0442\u0430\u0436\u0435
+            1, \u044D\u0442\u043E\u0442 \u0441\u0435\u0439\u0432 \u043D\u0435 \u043D\u0443\u0436\u0435\u043D"
+          m_InlineCondition:
+            rid: 1143133250050326784
+    - rid: 1143133250050326778
+      type: {class: GBSStoryNodeData, ns: GBS.Data, asm: GBS}
+      data:
+        m_Id: 8f907ba7-73a7-4b8a-be62-734a950ede86
+        m_NodeName: "\u0414\u043E\u043C\u0430: \u044D\u0442\u0430\u0436 4"
+        m_Position: {x: 2300, y: 0}
+        m_Actions:
+        - rid: 1143133250050326785
+        - rid: 1143133250050326786
+        m_Branches:
+        - m_Id: f46de256-9f88-4ae5-8d85-035a24e3a9f0
+          m_BranchName: "\u0421\u0440\u0430\u0437\u0443"
+          m_InlineCondition:
+            rid: -2
+    - rid: 1143133250050326779
+      type: {class: SignalRaised, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Houses/Passage/Done
+        m_OnlyAfterNodeEnter: 1
+    - rid: 1143133250050326780
+      type: {class: SetPlayerCheckpoint, ns: Game.Scripts.LocationScene.Story, asm: Assembly-CSharp}
+      data:
+        m_CheckpointId: Houses/Balcony
+    - rid: 1143133250050326781
+      type: {class: SaveGameOnce, ns: Game.Scripts.Utilities.Save.Story, asm: Assembly-CSharp}
+      data:
+        m_SavedFlag: Houses/Balcony/Saved
+    - rid: 1143133250050326782
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Houses/Floor4/Entered
+        m_Expected: 1
+    - rid: 1143133250050326783
+      type: {class: NobodyHuntsPlayer, ns: Game.Scripts.NPC.Story, asm: Assembly-CSharp}
+      data:
+        m_CalmSeconds: 3
+        m_Checkpoint: Houses/Floor4
+    - rid: 1143133250050326784
+      type: {class: FlagIs, ns: GBS.Steps, asm: GBS}
+      data:
+        m_Key: Houses/Floor1/Entered
+        m_Expected: 1
+    - rid: 1143133250050326785
+      type: {class: SetPlayerCheckpoint, ns: Game.Scripts.LocationScene.Story, asm: Assembly-CSharp}
+      data:
+        m_CheckpointId: Houses/Floor4
+    - rid: 1143133250050326786
+      type: {class: SaveGameOnce, ns: Game.Scripts.Utilities.Save.Story, asm: Assembly-CSharp}
+      data:
+        m_SavedFlag: Houses/Floor4/Saved

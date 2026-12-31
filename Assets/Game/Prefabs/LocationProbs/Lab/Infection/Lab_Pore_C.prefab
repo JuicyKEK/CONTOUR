@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 921472050845028036}
+  - component: {fileID: 9203723734294149026}
   m_Layer: 0
   m_Name: Lab_Pore_C
   m_TagString: Untagged
@@ -32,6 +33,25 @@ Transform:
   - {fileID: 4268955616885649033}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &9203723734294149026
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4033251012136565715}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0.025292963, y: -0.038303852, z: 0.032851968}
+  m_Size: 1.3152797
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.024
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 8000875811158310310}
+  m_Enabled: 1
 --- !u!1 &5006339911653609472
 GameObject:
   m_ObjectHideFlags: 0
@@ -83,7 +103,7 @@ MeshRenderer:
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
-  m_DynamicOccludee: 0
+  m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 0

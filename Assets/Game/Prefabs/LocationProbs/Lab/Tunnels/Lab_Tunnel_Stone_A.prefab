@@ -63,6 +63,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 7597215463325369687}
+  - component: {fileID: 9132125413263020493}
   m_Layer: 0
   m_Name: Lab_Tunnel_Stone_A
   m_TagString: Untagged
@@ -87,6 +88,25 @@ Transform:
   - {fileID: 869410235397206884}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &9132125413263020493
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 5637803271045923319}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: -0.009539455, y: 0.21610099, z: 0.0060542524}
+  m_Size: 0.65437037
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.024
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 6203773924776914440}
+  m_Enabled: 1
 --- !u!1 &8035284786778001678
 GameObject:
   m_ObjectHideFlags: 0
@@ -138,7 +158,7 @@ MeshRenderer:
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
-  m_DynamicOccludee: 0
+  m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 0

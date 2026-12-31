@@ -9,6 +9,7 @@ GameObject:
   serializedVersion: 6
   m_Component:
   - component: {fileID: 3816938974133315589}
+  - component: {fileID: 7156702365122987580}
   m_Layer: 0
   m_Name: Lab_Station_Litter_Newspaper_Torn
   m_TagString: Untagged
@@ -32,6 +33,25 @@ Transform:
   - {fileID: 2539069145717808845}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!205 &7156702365122987580
+LODGroup:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3325375625238931646}
+  serializedVersion: 2
+  m_LocalReferencePoint: {x: 0.027771354, y: 0.0464781, z: 0.08948341}
+  m_Size: 0.97471625
+  m_FadeMode: 0
+  m_AnimateCrossFading: 0
+  m_LastLODIsBillboard: 0
+  m_LODs:
+  - screenRelativeHeight: 0.024
+    fadeTransitionWidth: 0
+    renderers:
+    - renderer: {fileID: 7429759475192297656}
+  m_Enabled: 1
 --- !u!1 &4353738206120629503
 GameObject:
   m_ObjectHideFlags: 0
@@ -83,7 +103,7 @@ MeshRenderer:
   m_Enabled: 1
   m_CastShadows: 1
   m_ReceiveShadows: 1
-  m_DynamicOccludee: 0
+  m_DynamicOccludee: 1
   m_StaticShadowCaster: 0
   m_MotionVectors: 1
   m_LightProbeUsage: 0
