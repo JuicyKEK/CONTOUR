@@ -169,7 +169,7 @@ namespace Game.Scripts.Houses.Controllers
             }
 
             float armAngle = side > 0f ? -m_Settings.LookArmAngle : m_Settings.LookArmAngle;
-            return new ColossusTarget(target.Point, target.Outward, armAngle, target.Strength);
+            return new ColossusTarget(target.Point, target.Outward, armAngle, target.Strength, target.IsAlongWall);
         }
 
         private void ForgetLedge()

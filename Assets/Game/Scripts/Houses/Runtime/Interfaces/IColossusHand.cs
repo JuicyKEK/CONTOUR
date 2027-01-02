@@ -18,6 +18,9 @@ namespace Game.Scripts.Houses.Runtime.Interfaces
         Vector3 Position { get; }
         Quaternion Rotation { get; }
 
+        /// <summary>Идёт к точке удара вдоль стены: <see cref="ColossusTarget.IsAlongWall"/>.</summary>
+        bool IsAlongWall { get; }
+
         /// <summary>Ладонь коснулась стены.</summary>
         Observable<ColossusTarget> Impacted { get; }
 

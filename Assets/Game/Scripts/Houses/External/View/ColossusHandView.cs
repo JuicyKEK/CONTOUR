@@ -9,7 +9,8 @@ namespace Game.Scripts.Houses.View
 {
     /// <summary>
     /// Модель руки колосса: стоит там, где велит контроллер, и играет клип шага - состояние аниматора с именем шага
-    /// (Rise, Slam, Rest, Retreat, Catch). Пока рука внизу в тумане (Idle), модель выключена.
+    /// (Rise, Slam, Rest, Retreat, Catch). Пока рука внизу в тумане (Idle), модель выключена. Уступу у стены с дверью нужен
+    /// подход вдоль дома - модель до касания сдвинута по кривым Along Wall.
     /// </summary>
     [JDIMonoController]
     [SequenceParticipant(152)]
@@ -17,6 +18,7 @@ namespace Game.Scripts.Houses.View
     {
         [Tooltip("Модель руки: корень с аниматором.")]
         [SerializeField] private Animator m_Animator;
+        [SerializeField] private ColossusHandSettingsSO m_Settings;
 
         [Inject] private IColossusHand m_Hand;
 
@@ -49,7 +51,25 @@ namespace Game.Scripts.Houses.View
 
         private void Place()
         {
-            m_Animator.transform.SetPositionAndRotation(m_Hand.Position, m_Hand.Rotation);
+            var position = m_Hand.Position;
+            var rotation = m_Hand.Rotation;
+
+            if (m_Hand.IsAlongWall && m_Hand.Stage.CurrentValue is (ColossusStage.Rise or ColossusStage.Slam))
+            {
+                var shift = m_Settings.GetAlongWallShift(GetApproachTime());
+                position += rotation * shift.position;
+                rotation *= shift.rotation;
+            }
+
+            m_Animator.transform.SetPositionAndRotation(position, rotation);
+        }
+
+        // Клип шага начат в кадре, когда начался шаг, поэтому его время - StageTime.
+        private float GetApproachTime()
+        {
+            return m_Hand.Stage.CurrentValue == ColossusStage.Rise
+                ? Mathf.Min(m_Hand.StageTime, m_Settings.RiseSeconds)
+                : m_Settings.RiseSeconds + m_Hand.StageTime;
         }
 
         private void OnDestroy()

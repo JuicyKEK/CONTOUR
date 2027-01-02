@@ -47,6 +47,16 @@ namespace Game.Scripts.Houses.Runtime.Data
         [Tooltip("...и сколько секунд темно, пока слышен удар, до возврата к сохранению.")]
         [Min(0f)] public float SlamDarkSeconds = 1.6f;
 
+        [Header("Подход вдоль стены (уступы с галочкой Is Along Wall)")]
+        [Tooltip("Сдвиг всей руки вдоль неё самой, м: меньше нуля - к плечу. По горизонтали - секунды от начала подъёма. К касанию " +
+                 "(Rise + Contact) все три кривые приходят в 0. Подобраны по модели руки, дома и стены с дверью вместе с клипами " +
+                 "Rise и Slam: поменялся клип - подобрать заново.")]
+        public AnimationCurve AlongWallShift = new();
+        [Tooltip("Сдвиг к дому, м: больше нуля - ближе к стене дома.")]
+        public AnimationCurve AlongWallPress = new();
+        [Tooltip("Наклон руки, градусы: больше нуля - пальцы к стене.")]
+        public AnimationCurve AlongWallTilt = new();
+
         [Header("Падение")]
         [Tooltip("Игрок пролетел вниз от последней опоры больше этого - рука его ловит, м.")]
         [Min(1f)] public float FallMeters = 4.5f;
@@ -70,5 +80,12 @@ namespace Game.Scripts.Houses.Runtime.Data
         [Min(0f)] public float LampRadius = 12f;
         [Tooltip("Удар: пыль с потолка сыплется не дальше этого от игрока, м.")]
         [Min(0f)] public float DustRadius = 12f;
+
+        /// <summary>Подход вдоль стены: насколько рука сдвинута и повёрнута в своих осях через столько секунд от начала подъёма.</summary>
+        public Pose GetAlongWallShift(float seconds)
+        {
+            var shift = new Vector3(0f, AlongWallShift.Evaluate(seconds), AlongWallPress.Evaluate(seconds));
+            return new Pose(shift, Quaternion.AngleAxis(AlongWallTilt.Evaluate(seconds), Vector3.right));
+        }
     }
 }

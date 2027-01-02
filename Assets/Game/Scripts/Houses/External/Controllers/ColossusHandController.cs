@@ -38,6 +38,7 @@ namespace Game.Scripts.Houses.Controllers
         public float StageTime { get; private set; }
         public Vector3 Position { get; private set; }
         public Quaternion Rotation { get; private set; } = Quaternion.identity;
+        public bool IsAlongWall => m_Target.IsAlongWall;
         public Observable<ColossusTarget> Impacted => m_Impacted;
         public bool IsFree => m_Stage.Value == ColossusStage.Idle && CanAppear();
 
@@ -68,7 +69,7 @@ namespace Game.Scripts.Houses.Controllers
             if (m_Stage.Value == ColossusStage.Rise && Vector3.Dot(target.Outward, m_Target.Outward) > SameWallDot)
             {
                 // Рука уже поднимается с одной стороны - с неё и придёт.
-                m_Target = new ColossusTarget(target.Point, m_Target.Outward, m_Target.ArmAngle, m_Target.Strength);
+                m_Target = m_Target.WithPoint(target.Point);
             }
         }
 
@@ -124,7 +125,7 @@ namespace Game.Scripts.Houses.Controllers
             }
 
             m_HasTouched = true;
-            m_Impacted.OnNext(new ColossusTarget(Position, m_Target.Outward, m_Target.ArmAngle, m_Target.Strength));
+            m_Impacted.OnNext(m_Target.WithPoint(Position));
         }
 
         private void EnterAfter(float seconds, ColossusStage next)
